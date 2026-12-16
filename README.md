@@ -22,6 +22,7 @@ On the phone, inside Chrome. Nothing is sent anywhere. Use **Settings → Back u
 | `sw.js` | Lets the app work offline and pick up updates. Bump `CACHE_VERSION` on every change |
 | `manifest.json`, `*.png` | App name and icons |
 | `claude/` | Claude's working notes (`FORGE_STATE.md`). Never copied to the copies |
+| `tests/`, `.github/`, `package.json`, `playwright.config.js` | Smoke tests that run on every pull request (`npm test` to run them by hand). Not part of the app; never copied to the copies |
 
 ## Copies
 
@@ -31,6 +32,6 @@ On the phone, inside Chrome. Nothing is sent anywhere. Use **Settings → Back u
 | `Forge-Uncle` | Jonny's uncle | [lumen-drogulus.github.io/Forge-Uncle](https://lumen-drogulus.github.io/Forge-Uncle/) |
 | `Forge-JonnyBo` | Jonny's son and his wife, one phone each | [lumen-drogulus.github.io/Forge-JonnyBo](https://lumen-drogulus.github.io/Forge-JonnyBo/) |
 
-To update a copy, copy every file over it **except `js/config.js`, `guide.html`, `README.md` and the `claude/` folder**. Copies are updated only after a change is merged into main. Logged workouts are untouched: they live on the phones, not in these files.
+To update a copy, copy every file over it **except `js/config.js`, `guide.html`, `README.md`, the `claude/` and `tests/` folders, `.github/`, `package.json`, `package-lock.json`, `playwright.config.js` and `.gitignore`**. Copies are updated only after a change is merged into main. Logged workouts are untouched: they live on the phones, not in these files.
 
 All copies share one web address, and the phone keeps one storage box per address. So each phone opens exactly one copy; testing another copy happens in a Chrome guest window.

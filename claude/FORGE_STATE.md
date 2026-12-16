@@ -47,7 +47,7 @@ Copies are per program, not per person. Data lives on each phone.
 
 Shared origin. Every repo on the account is served from lumen-drogulus.github.io, and browser storage is per address, so copies on one device share the `forge_*` keys. One copy per phone; test other copies in a Chrome guest window.
 
-Update rule. Copy every file except `js/config.js`, `guide.html`, `README.md` and the `claude/` folder. `sw.js` comes along, so the version bump updates the phones on their next launch with a connection. The cloud session has no rsync; copy main's `git ls-files` minus those with cp, then `git status` in the copy should list only the files the release changed (proof the copy was in step).
+Update rule. Copy every file except `js/config.js`, `guide.html`, `README.md`, the `claude/` and `tests/` folders, `.github/`, `package.json`, `package-lock.json`, `playwright.config.js` and `.gitignore`. `sw.js` comes along, so the version bump updates the phones on their next launch with a connection. The cloud session has no rsync; copy main's `git ls-files` minus those with cp, then `git status` in the copy should list only the files the release changed (proof the copy was in step).
 
 ## Working rules
 
@@ -71,6 +71,8 @@ Bump `CACHE_VERSION` in `sw.js` on every release. Any new file in the precache l
 Never hand-edit `js/figures.js` or `js/moves.js`. Change the source, rebuild, ship (see `FIGURE_GUIDE.md`).
 
 What's new card: add a new entry at the top of `RELEASES` in `app.js` for each release with notes. List only what a user would notice or act on. A small fix can ship without one (v0.35.1, v0.38.1, v0.38.2).
+
+Smoke tests (since December 16): `tests/smoke.spec.js` runs five checks on every pull request (GitHub Action "Smoke tests"): app loads, start a workout, log a set, end and see the recap, offline reload. A red X on the pull request means one broke; don't ask Jonny to merge until it is green. Run them by hand with `npm install` then `npm test`. They cover the core path only, so the manual checks below still apply.
 
 Test in headless Chrome at 390 × 844 before opening the pull request, and at 360 wide (the uncle's Moto G Play); check both Jonny's config and the uncle's. To seed test data, write `forge_*` keys from another page on the same address (README.md), then load `index.html`; seeding on the app page itself gets overwritten on reload. To reach a move fast: `FORGE.pickDay('push-a')`, `FORGE.startWorkout()`, `FORGE.goToExercise(i)`. End asks for confirmation: a test must accept the dialog or the recap never shows. The What's new card appears 2 s after load (behind the splash): wait for it.
 
