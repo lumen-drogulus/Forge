@@ -10,7 +10,7 @@ This file lives in the Forge repo at `claude/FORGE_STATE.md` since December 16. 
 
 | Doc | What it holds | Changes |
 |---|---|---|
-| `claude/FORGE_STATE.md` | This page: current state, rules, pending, quirks | Every release, in the release's pull request |
+| `claude/FORGE_STATE.md` | This page: current state, rules, quirks, what was closed. Open work is in GitHub Issues | Every release, in the release's pull request |
 | `claude/FORGE_HISTORY.md` | Release history from v0.33 on, newest first | One new entry at the top per release |
 | `claude/FORGE_LOG.md` | Frozen archive, v0.1 to v0.32. Its Part 2 is the full early history. Its Part 1 is superseded by this page, but still the deep reference for the figure engine, the function list and platform learnings | Never edited again |
 | `claude/PROGRAM.md` | The program day by day, generated from `js/data.js` (no tips) | Regenerate after any program change |
@@ -268,53 +268,11 @@ Figure gallery artifacts: "FORGE Kettlebell Figures" (v0.37, the last full galle
 
 ## Pending
 
-### High
+Open work lives in GitHub Issues: https://github.com/lumen-drogulus/Forge/issues (moved there December 16, #2 to #22).
 
-Archive the Apps Script deployment (Jonny). See Data and records.
+Labels: `high`, `medium`, `low` for priority; `jonny` for things only Jonny can do; `idea` for things offered but not approved. Add new work as an issue, not here. Close the issue in the pull request that fixes it ("Closes #N" in the description).
 
-JonnyBo start-up. Both phones: export from the old Upper/Lower app if wanted, uninstall it, install the new one, Clear all data, body weight. Then delete the two old Upper/Lower repos (only Jonny can delete repos). Deleting first kills the export.
-
-Uncle heads-up. His default size moved from Extended to Normal in v0.33; v0.31 changed his neck work and v0.38 took it off his days (it's under More moves). The cards told him once each.
-
-### Medium
-
-Guides: add the recap (finish screen, End, calendar Recap ›), v0.36 (Plates loads your weight, reps reset each set), the kettlebell day (bonus, rose, log one bell), v0.38 (neck work moved to More moves, two new moves), v0.39 (Add a set), v0.40 (Add exercise filters) and v0.41 (20 new moves, rowing machine) to the uncle's and JonnyBo's `guide.html`.
-
-Fold the figure add-ons into a new `FIGURES_SRC_BACKUP.txt` when a session can afford one full read of it (~520 KB). Five add-ons now.
-
-Coaching, offered October 2, not approved: prescribe the next set from the rep range and last session; one-tap effort mark on the last set; sets per muscle over 7 days from the figure muscle tags; a field-flag button for mid-workout notes.
-
-Cardio history: no chart or record yet; the history sheet skips cardio, and the recap shows cardio with no arrow.
-
-Neutral-grip bar on the seated row: the pick assumes the two-handle bar in close, medium and wide; unconfirmed against Jonny's gym.
-
-Mid-workout size switch: parked; Add exercise covers most of it. Would need the log, skipped list and current index remapped by id, with extras kept on the end.
-
-Mid-workout back gesture still leaves the app (state is kept). Stepping back to the overview would be friendlier.
-
-Guide in the app: a Settings link to `guide.html`, and a guide for main. Offered, not approved.
-
-### Low
-
-Sets scrolled off the tile row can't be tapped to edit (v0.39). With more than four sets only the latest four show. A mis-typed early set on a long run of extras can only be fixed from where the history sheet or calendar allows. There is still no delete-set, only edit.
-
-Cancel edit's 6 px overlap (unchecked). `.cancel-edit-btn` has `margin-top: -6px`, which put the Save set button's bottom edge over the button below it when Cancel extra set briefly used that class in a v0.39 test (it now uses `.add-set-btn`, margin 10 px). The real Cancel edit button has not been looked at.
-
-Other end-on bars from the side: the EZ-bar reverse curl and EZ-bar skull crusher also draw the bar end-on as a plate (`barEndR`). Both already have a second view (FRONT and SPOTTER) that shows the bar, so they were left alone. Revisit only if Jonny says one reads as a dumbbell.
-
-Kettlebell figures, possible second views: floor press from above (the 45° elbow only reads there); goblet squat from the front (elbows inside the knees). Not offered yet.
-
-YouTube links: 30 watch links never verified; the figures now carry the demo job. Candidate to drop. The eight kettlebell moves and the two v0.38 moves link to YouTube searches.
-
-Side-view cable handles draw as a dot.
-
-More angle presets (lunges, dips, rows from above), if wanted.
-
-Pallof press figure reads weakly.
-
-Unassisted pull-ups and dips: log as BW+0, not plain BW (see quirks). A proper fix would keep both records.
-
-Plates button on paired, cable and BW± moves plates a number that isn't on a bar. Hide it there if it confuses anyone (kettlebell moves already hide it).
+What was finished stays below, as a record.
 
 ### Closed on December 16
 
