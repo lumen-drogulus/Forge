@@ -4,6 +4,8 @@ Read this first. It is what is true right now. Update it in the same pull reques
 
 Last updated: December 16, 2026 (v0.41, cache v39)
 
+A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
+
 ## How the docs fit together
 
 This file lives in the Forge repo at `claude/FORGE_STATE.md` since December 16. The other docs below are still Claude Project docs until they are moved here too.
@@ -31,7 +33,13 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-All three are on v0.41, byte-identical except `js/config.js`, `guide.html` and `README.md`. All three take every update, program changes included (Jonny's rule).
+All three are on v0.41, byte-identical except `js/config.js`, `guide.html` and `README.md`.
+
+Who gets updates (Jonny, December 16):
+
+- **Main** gets every merged change first.
+- **Uncle** uses the app often, so nothing may break his copy or change what he sees without warning. His copy is updated only after the release has been field-checked on Jonny's phone, and only when Jonny says so. Anything he would notice needs a What's new card, written for him.
+- **JonnyBo** is frozen at v0.41 and no longer updated. It isn't being used; letting it lag or break is fine. Don't spend time on it.
 
 | Copy | Who | Commit | Config |
 |---|---|---|---|
@@ -41,7 +49,7 @@ All three are on v0.41, byte-identical except `js/config.js`, `guide.html` and `
 
 Live at `lumen-drogulus.github.io/<repo>/`, guides at `.../guide.html` (copies only; main has none). The guides don't mention the recap, v0.36, the kettlebell day or v0.38 yet.
 
-JonnyBo is active again (November 13). Program unchanged at Jonny's call ("as-is"); revisit only if they ask. The kettlebell day and the v0.38 neck swap reached them too (every copy takes every update). Both phones are Android.
+JonnyBo: frozen at v0.41 since December 16 (not in use). Both phones are Android.
 
 Copies are per program, not per person. Data lives on each phone.
 
@@ -58,13 +66,17 @@ How a change ships:
 1. Claude pulls main, works on a `claude/...` branch, tests, and pushes the branch.
 2. Claude opens a pull request with a short plain-language summary and tells Jonny it is ready to merge.
 3. Jonny reviews and merges. Until he merges, nothing reaches main, the live app or the copies.
-4. After the merge, and only then, the release goes out to the copies (see Update rule). Copies always take what is on main, never an unmerged branch.
+4. After the merge, and only then, a release can go out to the Uncle copy, once Jonny has field-checked it and says go (see Who gets updates). Copies always take what is on main, never an unmerged branch.
 
 One pull request per job. When two jobs touch the same file, the second waits for the first to merge, or is built on top of it and says so.
 
 Repo access in a cloud session: attach each repo with push access first (one at a time; clone each before adding the next). The attach tool names the clone folder in lower case (`/home/claude/forge`); a plain clone into `Forge` is a different folder on Linux.
 
-Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good). The two-release cap starts fresh at v0.42: nothing before it counts toward the cap.
+Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
+
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42.
+
+Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
 Bump `CACHE_VERSION` in `sw.js` on every release. Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
 
