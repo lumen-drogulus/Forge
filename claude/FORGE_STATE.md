@@ -1,8 +1,8 @@
-# FORGE: current state (v0.41)
+# FORGE: current state (v0.42)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 16, 2026 (v0.41, cache v39)
+Last updated: December 16, 2026 (v0.42, cache v40)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-All three are on v0.41, byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.42 once its pull request merges; Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -96,16 +96,17 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 
 | File | What it is |
 |---|---|
-| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `figures.js`, `moves.js`, `app.js` |
+| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `programs.js`, `figures.js`, `moves.js`, `app.js` |
 | `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, sheetsWebhookUrl, sheetsViewUrl, halveDumbbellHistory? }` |
-| `js/data.js` | The program (shape below), about 1,280 lines |
+| `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,040 lines |
+| `js/programs.js` | The program format, `GOALS`, the PH-PPL program and `buildProgram()` (v0.42), about 480 lines |
 | `js/app.js` | Everything the app does, about 4,850 lines |
 | `js/figures.js`, `js/moves.js` | Figure engine and figures. Built files |
 | `css/styles.css` | Styles, with the `@font-face` rules at the top, about 1,770 lines |
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v39. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v40. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -134,19 +135,42 @@ Calendar codes: day code plus size mark, − light, ✱ normal, + extended. ✕ 
 
 Day-by-day detail: `claude/PROGRAM.md`.
 
-## data.js shape (v0.34, kb added v0.37, library v0.38)
+## Programs as data (v0.42)
+
+Phase 1, first slice. Every program, preset or (later) built by someone, uses one format in `js/programs.js`. It is plain JSON-able data, so a custom program can be saved next to the logs.
 
 ```
-MOVES = { [id]: { name, cats, weightMode, video, tip, pair?, trackMode?, kb? } }   every move once
+PROGRAMS = { [programId]: { id, name, cycle: [dayId], alternates: [dayId], days: { [dayId]: day } } }
+day  = { name, code, goal, label?, color?, summary?, bonus?, minutes: { light, normal, extended },
+         warmup: { name, duration, movements: [ { name, fig, text } ] }, exercises: [ slot ] }
+slot = { move, tier, role, sets?, reps?, rpe?, rest?, tip?, finisherProgression? }
+GOALS = { power | hypertrophy | calisthenics | kettlebell: { type, label, color, summary, roles: { [role]: { sets, reps, rpe, rest } } } }
+ROLES = primer, main, secondary, accessory, core, finisher
+EQUIPMENT = barbell, ez-bar, dumbbell, kettlebell, cable, machine, bench, rack, pullup-bar, dip-bars, plate
+```
+
+- Rep ranges come from the goal: a slot's role (main, accessory...) looks up sets, reps, RPE and rest in its day's goal. Anything written on the slot wins. PH-PPL was hand-tuned, so most of its slots carry overrides (90 of 123, mostly reps); a program built from scratch would take the goal's numbers as they are.
+- `primer` and `finisher` roles set `isPrimer` / `isFinisher`. Back & Core is goal power with its own label, colour and summary. `bonus: true` on an alternate = `advancesByDefault: false`.
+- Equipment is on the move (`MOVES[id].equip`, every move tagged), not the slot. `[]` means nothing but the floor or a wall. The tag lists what the common setup needs (bench dips: a bench; inverted rows: bar in a rack). Nothing reads it yet; it is there for home-gym versions.
+- `buildProgram(p)` turns a program into the old shapes (`programName`, `cycleDays`, `alternates`, `workouts`), so `app.js` did not change. `ACTIVE_PROGRAM` picks which one; there is one.
+- Built exercise objects gain `role` (and `equip` from the move). Logs never store exercise objects, so saved data is untouched.
+- Guard: `tests/program.spec.js` checks the built FORGE_DATA equals a v0.41 snapshot (`tests/fixtures/ph-ppl-v041.json`), ignoring only `role` and `equip`, and that every program, goal and move tag is valid. Changing PH-PPL on purpose means rebuilding that snapshot in the same pull request and saying so.
+- Not yet: the new splits (next pull request), choosing a program, custom programs, any equipment filter, a per-move "each side" flag (the "ea" in reps is still typed per slot).
+
+## data.js shape (v0.34, kb added v0.37, library v0.38, days moved out v0.42)
+
+```
+MOVES = { [id]: { name, cats, equip, weightMode, video, tip, pair?, trackMode?, kb? } }   every move once
 FORGE_DATA = {
-  programName, sheetsWebhookUrl, sheetsViewUrl,   (addresses read from config.js)
+  programName,                                    (built from programs.js, v0.42)
+  sheetsWebhookUrl, sheetsViewUrl,                (addresses read from config.js)
   cycleDays: [ { id, name, type, label, color, code } ],
   alternates: { [id]: { ...same, advancesByDefault } },
   attachments: { [id]: { kind, why, count? } },   cable attachment per move (v0.30)
-  workouts: { [dayId]: { id, name, type, label, code?, goal,
+  workouts: { [dayId]: { id, name, type, label, code?, goal,      (cycleDays, alternates, workouts built from programs.js, v0.42)
     minutesBySize: { light, normal, extended },
     warmup: { name, duration, movements: [ { name, fig, text } ] },
-    exercises: [ [id, { tier, sets, reps, rpe, rest, isPrimer?, isFinisher?, finisherProgression?, tip? }] ] } },
+    exercises: [ [id, { tier, sets, reps, rpe, rest, role, isPrimer?, isFinisher?, finisherProgression?, tip? }] ] } },
   library: [ [id, { tier, sets, reps, rpe, rest }] ],   moves on no day (v0.38)
   cardio: [ { id, name, trackMode: "cardio", dist: { label, unit }, level: { label, unit }, tip, ... } ],
   calculateE1RM(weight, reps)
@@ -472,6 +496,10 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.42
+
+No app logic changed; `app.js` untouched. New `js/programs.js`: `EQUIPMENT`, `ROLES`, `GOALS`, `PROGRAMS`, `ACTIVE_PROGRAM`, `buildProgram(p)`. `data.js` lost `programName`, `cycleDays`, `alternates` and `workouts` (now built), gained `equip` on every move. `index.html` and the `sw.js` precache list load `programs.js` after `data.js`. No What's new card (nothing a user would notice).
 
 ### v0.41
 
