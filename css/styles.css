@@ -1419,6 +1419,8 @@ button { font: inherit; color: inherit; }
 .plate-hint { text-align: center; font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); margin-bottom: 14px; }
 .plate-hint.plate-miss { color: var(--acc); }
 .plate-btn-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
+.plate-btn-row.kg7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }   /* v0.45: the kg set has seven plates */
+.plate-btn-row.kg7 .plate-btn { font-size: 14px; padding: 0; }
 .plate-btn {
   height: 48px;
   background: none;
