@@ -1,0 +1,558 @@
+# FORGE: current state (v0.41)
+
+Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
+
+Last updated: December 16, 2026 (v0.41, cache v39)
+
+## How the docs fit together
+
+This file lives in the Forge repo at `claude/FORGE_STATE.md` since December 16. The other docs below are still Claude Project docs until they are moved here too.
+
+| Doc | What it holds | Changes |
+|---|---|---|
+| `claude/FORGE_STATE.md` | This page: current state, rules, pending, quirks | Every release, in the release's pull request |
+| `claude/FORGE_HISTORY.md` | Release history from v0.33 on, newest first | One new entry at the top per release |
+| `claude/FORGE_LOG.md` | Frozen archive, v0.1 to v0.32. Its Part 2 is the full early history. Its Part 1 is superseded by this page, but still the deep reference for the figure engine, the function list and platform learnings | Never edited again |
+| `claude/PROGRAM.md` | The program day by day, generated from `js/data.js` (no tips) | Regenerate after any program change |
+| `claude/FIGURE_GUIDE.md` | How to build or change a figure | Rarely |
+| `claude/FIGURE_SPEC.md` | Pose research, figures up to v0.31 | Frozen |
+| `claude/FIGURE_SPEC_2.md` | Pose research, figures from v0.33 on | Append per new figure |
+| `claude/FIGURES_SRC_BACKUP.txt` | Figure source and build script, as of v0.36 (443 KB with the add-ons folded in, too big to rewrite through a session) | Not rewritten; changes go in add-ons |
+| `claude/FIGURES_SRC_V037.txt`, `claude/FIGURES_SRC_V037_B.txt` | v0.37 add-on: the kettlebell figures (part 1); gallery and test tools (part 2) | One add-on per figure release |
+| `claude/FIGURES_SRC_V038.txt` | v0.38 add-on: `_engine_3d.js` (the shins muscle), the cable lateral raise and tibialis raise figures, the gallery list | One add-on per figure release |
+| `claude/FIGURES_SRC_V039.txt` | v0.38.1 add-on (named V039, the code comments say v0.39): `moves_93_size_shift.js` with the old wrist curl removed, and `moves_99_v039.js` with the new one | One add-on per figure release |
+| `claude/FIGURES_SRC_V041.txt` | v0.41 add-on: `moves_99_v041.js` (19 figures) and `moves_99_v041_views.js` (8 second angles) | One add-on per figure release |
+
+Restoring the figure source: split `FIGURES_SRC_BACKUP.txt` into a folder, then split each add-on into the same folder in release order (V037, V037_B, V038, V039, V041; later files overwrite earlier ones). The result rebuilds `figures.js` and `moves.js` byte for byte (checked at v0.38.1). When the add-ons pile up, fold them into a new base in a session that can afford one full read of it.
+
+Shortcut when the add-ons come back inline (v0.38.1): `project_read` returns small docs as text in the reply, not as a file, so there is nothing on disk to split. The add-on sources can be cut straight out of the deployed built files instead: `_engine_3d.js` is the part of `figures.js` between the `_engine_core.js` text and `const LIB = {`; the `moves_9x` files are the tail of `moves.js` after the backup's own `moves_*.js` files. Rebuild and cmp against the repo to prove it.
+
+Why the split (November 13): project docs can only be replaced whole and can't be downloaded, so a 110 KB log could not be edited without retyping it. Keep every project doc small enough to rewrite safely. Uploading a file from disk needs it read in full in one go first (around 40 KB is the comfortable limit per doc). Docs in the repo don't have this limit: they are edited line by line like code.
+
+## Copies
+
+All three are on v0.41, byte-identical except `js/config.js`, `guide.html` and `README.md`. All three take every update, program changes included (Jonny's rule).
+
+| Copy | Who | Commit | Config |
+|---|---|---|---|
+| lumen-drogulus/Forge (main) | Jonny | 33015dc | Owner "Jonny", Sheets blank since v0.34 |
+| lumen-drogulus/Forge-Uncle | Jonny's uncle (Android, Moto G Play) | 8609d9f | Sheets blank; `halveDumbbellHistory` lists nine ids (see Per-hand dumbbells) |
+| lumen-drogulus/Forge-JonnyBo | Jonny's son and daughter-in-law, one Android phone each | 6a76889 | Owner "JonnyBo", Sheets blank, no halving switch |
+
+Live at `lumen-drogulus.github.io/<repo>/`, guides at `.../guide.html` (copies only; main has none). The guides don't mention the recap, v0.36, the kettlebell day or v0.38 yet.
+
+JonnyBo is active again (November 13). Program unchanged at Jonny's call ("as-is"); revisit only if they ask. The kettlebell day and the v0.38 neck swap reached them too (every copy takes every update). Both phones are Android.
+
+Copies are per program, not per person. Data lives on each phone.
+
+Shared origin. Every repo on the account is served from lumen-drogulus.github.io, and browser storage is per address, so copies on one device share the `forge_*` keys. One copy per phone; test other copies in a Chrome guest window.
+
+Update rule. Copy every file except `js/config.js`, `guide.html`, `README.md` and the `claude/` folder. `sw.js` comes along, so the version bump updates the phones on their next launch with a connection. The cloud session has no rsync; copy main's `git ls-files` minus those with cp, then `git status` in the copy should list only the files the release changed (proof the copy was in step).
+
+## Working rules
+
+Main is protected (ruleset "main-protection", since December 16). Changes reach it only through a pull request that Jonny merges. Nobody pushes to main directly, Claude included.
+
+How a change ships:
+
+1. Claude pulls main, works on a `claude/...` branch, tests, and pushes the branch.
+2. Claude opens a pull request with a short plain-language summary and tells Jonny it is ready to merge.
+3. Jonny reviews and merges. Until he merges, nothing reaches main, the live app or the copies.
+4. After the merge, and only then, the release goes out to the copies (see Update rule). Copies always take what is on main, never an unmerged branch.
+
+One pull request per job. When two jobs touch the same file, the second waits for the first to merge, or is built on top of it and says so.
+
+Repo access in a cloud session: attach each repo with push access first (one at a time; clone each before adding the next). The attach tool names the clone folder in lower case (`/home/claude/forge`); a plain clone into `Forge` is a different folder on Linux.
+
+Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good). The two-release cap starts fresh at v0.42: nothing before it counts toward the cap.
+
+Bump `CACHE_VERSION` in `sw.js` on every release. Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
+
+Never hand-edit `js/figures.js` or `js/moves.js`. Change the source, rebuild, ship (see `FIGURE_GUIDE.md`).
+
+What's new card: add a new entry at the top of `RELEASES` in `app.js` for each release with notes. List only what a user would notice or act on. A small fix can ship without one (v0.35.1, v0.38.1, v0.38.2).
+
+Test in headless Chrome at 390 × 844 before opening the pull request, and at 360 wide (the uncle's Moto G Play); check both Jonny's config and the uncle's. To seed test data, write `forge_*` keys from another page on the same address (README.md), then load `index.html`; seeding on the app page itself gets overwritten on reload. To reach a move fast: `FORGE.pickDay('push-a')`, `FORGE.startWorkout()`, `FORGE.goToExercise(i)`. End asks for confirmation: a test must accept the dialog or the recap never shows. The What's new card appears 2 s after load (behind the splash): wait for it.
+
+The cloud session can't reach lumen-drogulus.github.io (shell or fetch) or the Pages API. Confirm deploys on the phones.
+
+Jonny's collaboration notes: confirm intent before building; plain language; no em dashes; brief explanation per change; nothing reaches main until he merges the pull request. He dictates, so expect sound-alikes ("Wispr" was Wrist Curl).
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `figures.js`, `moves.js`, `app.js` |
+| `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, sheetsWebhookUrl, sheetsViewUrl, halveDumbbellHistory? }` |
+| `js/data.js` | The program (shape below), about 1,280 lines |
+| `js/app.js` | Everything the app does, about 4,850 lines |
+| `js/figures.js`, `js/moves.js` | Figure engine and figures. Built files |
+| `css/styles.css` | Styles, with the `@font-face` rules at the top, about 1,770 lines |
+| `css/figures.css` | Figure styles |
+| `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
+| `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
+| `sw.js` | Service worker, cache v39. Network first for app code, cache first for the rest |
+| `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
+| Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
+| `claude/` | Claude's docs (this file). Never copied to the copies |
+
+## Program
+
+Cycle: Push A (P1), Pull A (B1), Legs A (L1), Push B (P2), Pull B (B2), Legs B (L2). A = power, B = hypertrophy. Rest is a calendar mark, not a slot.
+
+Alternates: Calisthenics Push (CP), Pull (CB), Legs (CL), Full Body (CF) count as the scheduled slot by default. Back & Core (C) and Kettlebell Full Body (KB, v0.37) are bonuses. The "Counts as" toggle overrides any of them.
+
+Kettlebell Full Body: done at the gym with a full rack of bells. Light 5 moves (swings, goblet squat, single-arm press, row, floor press), Normal adds clean, front-rack reverse lunge, suitcase carry, Extended adds Turkish get-up and windmill. ~35 / 60 / 80 min. Log one bell.
+
+No neck work on any day (v0.38). Each neck slot got a move that fits its day: DB lateral raises on Push A (Overhead Tricep Extension took their old Extended slot), Cable Lateral Raise on Push B, dead bug on Pull A, Pallof press on Pull B, Tibialis Raise on Legs A, reverse crunch on Legs B, dead bug / bird dog / hollow hold on Calisthenics Push / Pull / Full, rear delt flyes and hip thrust on Back & Core. Push days are push-only by Jonny's call (face pulls were considered for Push A and turned down). The four neck moves are in the library (Add exercise, More moves).
+
+Wrist curl is a barbell move (Pull B Extended). The tip says so since v0.38.1 and the figure shows the bar across both hands.
+
+Sizes (v0.33): cumulative tiers. On the six cycle days, Light ~60 min (22 sets; Legs A 24, Legs B 27), Normal ~85 (28 / 30 / 33), Extended ~105 (34 / 36 / 39). Alternates ~30 / 55 / 80 (KB 35 / 60 / 80; Back & Core 32 / 57 / 80). The estimates read long for Jonny. The size locks at start; the last size picked becomes the default.
+
+Added moves (v0.32): any move, or a cardio machine, can be added to the session in progress. It goes on the end of the list, lasts that session only, and can be removed until it has a set. Since v0.38 the list ends with More moves (the library).
+
+Cardio (v0.32): Treadmill (time, distance, incline %), Stair Stepper (time, floors, level), Bike and Elliptical (time, distance, resistance), Rowing Machine (v0.41: time, distance in m, damper). One entry per machine per session.
+
+The library (More moves) since v0.41: the four neck moves plus 20 common gym moves on no day: Conventional Deadlift, Single-Arm DB Row, Neutral-Grip Lat Pulldown, T-Bar / Machine Row, Straight-Arm Pulldown, DB Bench Press, Machine Chest Press, Pec Deck, Seated DB Shoulder Press, Machine Shoulder Press, Reverse Pec Deck, DB Curls, Cable Curl, Front Squat, Hack Squat, DB Reverse Lunge, Cable Glute Kickback, Leg Press Calf Raise, Plank, Side Plank. All have figures. Two names were close: the bodyweight `bw-lunge` is "Bodyweight Walking Lunges" since v0.41 (the dumbbell `walking-lunges` keeps "Walking Lunges").
+
+Calendar codes: day code plus size mark, − light, ✱ normal, + extended. ✕ rest, · empty past day, faded = projected. Marks from before November 12 use the old size meaning.
+
+Day-by-day detail: `claude/PROGRAM.md`.
+
+## data.js shape (v0.34, kb added v0.37, library v0.38)
+
+```
+MOVES = { [id]: { name, cats, weightMode, video, tip, pair?, trackMode?, kb? } }   every move once
+FORGE_DATA = {
+  programName, sheetsWebhookUrl, sheetsViewUrl,   (addresses read from config.js)
+  cycleDays: [ { id, name, type, label, color, code } ],
+  alternates: { [id]: { ...same, advancesByDefault } },
+  attachments: { [id]: { kind, why, count? } },   cable attachment per move (v0.30)
+  workouts: { [dayId]: { id, name, type, label, code?, goal,
+    minutesBySize: { light, normal, extended },
+    warmup: { name, duration, movements: [ { name, fig, text } ] },
+    exercises: [ [id, { tier, sets, reps, rpe, rest, isPrimer?, isFinisher?, finisherProgression?, tip? }] ] } },
+  library: [ [id, { tier, sets, reps, rpe, rest }] ],   moves on no day (v0.38)
+  cardio: [ { id, name, trackMode: "cardio", dist: { label, unit }, level: { label, unit }, tip, ... } ],
+  calculateE1RM(weight, reps)
+}
+```
+
+At load, each day's list and the library are turned into full exercise objects by `expandMoves()`: `{ id }` + `MOVES[id]` + the day's fields + `restLabel` ("70 sec", made from rest). One object per day, so the rest of the app sees the same shape as before.
+
+The library (v0.38): moves on no day's list but still in Add exercise (as More moves) and still readable in history and records. The numbers are what an added copy starts with. Holds the four neck moves. In `app.js`, `allMoveDefs()` returns every day's exercises then the library; every move lookup goes through it. A move removed from every day must go in the library, or it vanishes from Add and its history loses its definition.
+
+Edit a tip or video in `MOVES` and every day follows. A day may carry its own tip where the context differs: inverted rows on Calisthenics Pull and Full, assisted pistol squats on Calisthenics Legs (no rack in a no-gym session), suitcase carry on Kettlebell Full Body (use a bell).
+
+Same id, different numbers by day is normal: lateral raises 3 sets on Push A, 4 on Push B; swings 3 × 15 primer on Legs A, 4 × 15 main work on KB; dead bug 3 sets on Pull A and Back & Core, 2 on Calisthenics Push. An added move takes the first day's numbers.
+
+Ids never change. They key records, history, figures, attachments and saved toggles.
+
+`kb: true` (v0.37) marks a kettlebell move: the Plates button is off. On kb-swings and the eight KB-day moves.
+
+Day types and colours. `type` drives logic (only power compares the top set in the recap; everything else compares volume); `color` drives the tone. Back & Core is type power but violet. Kettlebell Full Body is type kettlebell, colour rose.
+
+`version`, `rpeGuide`, `progressionRules`, `estimatedMinutes` and every `image:` field were removed in v0.34 (unused). The RPE guide and progression rules live in `PROGRAM.md`.
+
+Fourteen moves carry `pair: true` (two dumbbells, log one): DB incline press, DB lateral raise, DB shrugs, DB hammer curls, farmer carry, Bulgarian split squat, walking lunges, rear delt flyes, chest-supported row, incline DB curl, and since v0.41 DB bench press, seated DB shoulder press, DB curls, DB reverse lunge. The single-arm DB row is not paired (one bell, logged per side). Check what the figure draws in `moves.js` to decide a new one, not the name or tip. No kettlebell move is paired (one bell); the cable lateral raise is one arm, not paired.
+
+`reps` with no digit in it ("to failure", "max time", "max each leg", "max ea") means no rep target. Since v0.36 that decides whether the reps box resets each set (see Exercise screen).
+
+## Exercise screen
+
+Weight box: first set opens on last time's heaviest set (`getPreviousExerciseData()`), later sets on the last set's weight.
+
+Reps box (v0.36): every new set opens on `getDefaultReps(ex.reps)`, the bottom of the target. Moves with no rep target carry the last set's count (their default of 8 is a placeholder). Editing a set shows its own reps. Timed moves carry seconds as before.
+
+Plates (v0.36): opens loaded for the number in the weight box, heaviest first (45, 35, 25, 15, 10, 5 per side) on the bar already picked. `state.plateCalc.target` holds that number; a bar switch re-solves for it; tapping plates or Clear drops it. A weight the plates can't make shows "No exact match for X. Closest: A or B" in the day accent with A loaded; under the bar shows "lighter than the bar". USE writes the total back to the box. Plate sizes and bar labels are lb only. Hidden on `kb: true` moves (v0.37), as on bodyweight and timed moves.
+
+Add a set (v0.39): on the Next exercise screen (all planned sets done), under the button. Not on cardio. Tap: one more slot for this move today, input mode with a "Set N · now" tile, Save "N / N", weight and reps prefill by the usual rules, rest timer starts. No cap; each tap adds one. Cancel extra set (under Save, only while the extra slot is empty) removes the slot and stops the timer; without it an open slot hides Next exercise. The count is `moreSets` on the move's entry in the active log (not the log's extras list of added moves); `slotCount(ex, log) = ex.sets + moreSets`. `saveWorkoutToStorage()` strips it, so saved logs hold just the sets done. Only the latest `MAX_SET_TILES` (4) tiles show, so a 4-set move with one extra shows sets 2 to 5. The header and overview rows keep the planned count.
+
+## Add exercise sheet (v0.40)
+
+Under the search box, two dropdowns (muscle group, workout) in one sticky header (`.add-head`), each with counts. Defaults "All muscle groups" / "All workouts" show the old grouped list (by the first workout that uses each move). Any dropdown set makes the list flat: by workout, in the workout's own order with every move at every size; by muscle group alone, A to Z; both, the intersection in the workout's order. Search combines with either. Filters reset on every open. `renderAddList()` redraws only the list, so the keyboard stays up.
+
+Muscle groups come from `cats` on each move in `MOVES` (`data.js`): chest, back, shoulders, arms, quads, glutes ("Hips, glutes & hams"), calves ("Calves & shins"), core, neck, fullbody. A move can carry two (dips Chest and Arms). Cardio is made in code. A new move needs a `cats` line; with none it falls into an "Other" group (shown in the dropdown only if one exists) so it can't hide. The group list and labels are `CAT_LABELS` in `app.js`.
+
+Workout options: the ten cycle and alternate days, Back & Core, Kettlebell Full Body, and More moves (the library): `addDays()`.
+
+Rows show what an added copy starts with (`exDef()`, the first day's numbers), not the filtered workout's numbers (lateral raises read 3 sets under Push B though Push B runs 4).
+
+Declined: an equipment filter (Jonny, December 15).
+
+## Sheets and the phone keyboard (v0.38.2)
+
+Android's keyboard slides over the page without shrinking it, so anything pinned to the bottom of the screen ends up under the keys. The Add exercise sheet did exactly that once a search narrowed the list.
+
+`trackKeyboard()` (called at the end of `setupNavigation()`) listens to `window.visualViewport` resize and scroll, and sets the CSS variable `--kb` on `<html>` to the height the keyboard covers (`innerHeight - vv.height - vv.offsetTop`; under 80 px counts as 0, so toolbar wobble is ignored).
+
+`.info-panel.open` uses `bottom: var(--kb)` and `max-height: calc((100vh - var(--kb)) * 0.82)`. Every open sheet, and the plate panel (same class), sits on top of the keyboard. Closed sheets stay at bottom 0. No change when no keyboard is up.
+
+The Add exercise search box is `position: sticky` (top −10 px, the panel's top padding) with a panel-coloured shadow around it, so it stays at the top of the sheet while the list scrolls.
+
+## Data and records
+
+Every read and write goes through `Store` (the sandbox depends on it). `forge_logs` is the source of truth; the calendar is rebuilt from it on every boot and the rotation is derived from the calendar.
+
+Boot order: `migrateSizeShift()`, then `migrateCompletedDays()`, `applyBwModes()`, `migratePRs()`, `rebuildBwPRs()`, `migratePerHand()`, `refreshCycle()`. The same run after a restore or import.
+
+`migrateSizeShift()` (v0.33): once per phone, moves a saved size down one step (Extended to Normal, Normal to Light) and stamps `settings.sizeShift = 33`. Since v0.34 the default settings carry the stamp, so a new or cleared phone never runs it.
+
+Records: the best set actually done. Weight records rank on one scale (BW-80 < BW-60 < BW+0 < BW+25 < free load), then reps. Bodyweight-only moves rank by reps, holds by seconds. A set with no load (0 lb back extension) never makes a record. The first log of a move records silently.
+
+Records rebuilt from the log (v0.34): `rebuildRecords(ids)` works out each listed move's record again from every logged set plus the session in progress. Runs after a set edit, a deleted workout (calendar), and Clear today's workout. Only the moves touched are rebuilt. A move with no sets left loses its record. An edit that beats the old record still celebrates.
+
+e1RM is off every screen (v0.34). Records still store an e1rm number; nothing shows it.
+
+Recap (v0.35): the finish screen, reached by Complete workout or by End when anything was logged (End with nothing logged goes Home). Built by `recapData(entry)` from `forge_logs` only; nothing new is stored.
+
+- Each move is compared with its last session on the same day id, or on any day if this day never had it. Power days compare the top set; every other day (hypertrophy, calisthenics, Back & Core, kettlebell) compares volume. Both go through `histDelta()`.
+- PRs are `exerciseHistory()`'s `isPR`, so a first log never counts and a 0 lb load set never counts. The count is moves, not sets.
+- Ended early = any planned move with no sets: title "Logged", moves shown done / planned, a Not done list.
+- Load moved shows on non-power days only (Jonny's call), with the % change over the same moves as last time. It counts both hands on paired moves and bodyweight minus assist on BW± moves.
+- Time compares with the last session of the same day id, only when not ended early.
+- Calendar: day sheet rows backed by a log get a Recap › link (`openRecap(uid)`); manual marks and rest days don't. It opens in the info panel with Back to the day, no Next up, no Done.
+
+Per-hand dumbbells (v0.28): paired moves store one dumbbell's weight and show 2×45 × 10. The uncle's `config.js` lists the nine ids his old totals were halved for; never set the switch to true, which would halve any move flagged later.
+
+Google Sheets: off on all copies since v0.34. Main's addresses were blanked. The address is now read from `config.js` only (old phones also kept one in their saved settings, which would have kept syncing). The code is still there and works if an address is put back. The spreadsheet itself keeps its history. Jonny to do: archive the Apps Script deployment (Extensions > Apps Script > Deploy > Manage deployments > Archive); the old address is still in git history.
+
+Backups: Settings → Back up data opens the share menu with a .txt (Android won't share .json); Restore from backup reads .txt or .json. The Home nudge shows on every copy now: 7 days after the first workout with no backup, then every 14 days.
+
+Clear all data (v0.34): removes only `forge_*` keys, then marks the current release as seen, so a cleared phone set up from scratch gets no What's new card.
+
+What's new card: a phone shows one card listing every release newer than its `seenRelease`, newest first, up to `RELEASE_SHOW_MAX = 5` (v0.37; was 3). One Got it stamps the newest. A sixth missed release drops silently. A phone with no data stamps silently and shows nothing. The card scrolls inside itself; Got it sits at the bottom.
+
+## State shape (localStorage, forge_ prefix)
+
+```
+logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name, sets, completed, added? } ], completedAt, durationMin, extras? } ] }
+prs            { [id]: { name, mode: 'weight', weight, entered, weightMode, reps, e1rm, date, prVersion: 3, perHand? }
+                     | { name, mode: 'reps', bestReps, date, prVersion: 3 }
+                     | { name, mode: 'time', bestTime, isTime, date, prVersion: 2 } }
+settings       { bodyWeight, weightUnit, workoutSize, sizeShift, bwModes, restVolume, restVibrate }
+completedDays  [ { date, type, dayId, size, completedAt, slotId, manual? } ]   rebuilt every boot
+activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, skippedExercises, activeWorkoutLog, workoutStartTime } | null   cleared on the recap screen (v0.34)
+lastBackup     ISO time of the last share or download
+seenRelease    "v0.41"   (v0.38.1 and v0.38.2 had no card)
+```
+
+Set: `{ weight, entered, reps, repsDisplay, display, timestamp, perHand? }`. `weight` is total load on BW± moves and one hand on paired moves. Timed moves keep seconds in `reps`. Cardio sets: `{ weight: 0, reps: 0, display, cardio: { min, dist, level } }`.
+
+A log keeps every planned move, empty ones included (`sets: []`); the recap's Not done list depends on it.
+
+While a session runs, a move's entry may carry `moreSets` (extra slots from Add a set, v0.39). It is stripped on save, so `forge_logs` never has it.
+
+A bonus workout (Back & Core, Kettlebell) is saved with `slotId: null`, so the rotation doesn't move.
+
+In memory only: `state.recapEntry` holds the log entry just saved, for the recap; cleared by `resetWorkoutState()`. `state.plateCalc = { bar, plates, target }`, reset on reload.
+
+Sandbox: a copy of every `forge_*` key in sessionStorage `forge_sandbox`.
+
+## Design
+
+"Machined": background #0E0F11, surfaces #121417 / #16181B / #1D2025, rules #23262B / #2B2F35, 2px corners. Day colours amber #F5A524 power, cyan #22C3E6 hypertrophy, green #4ADE80 calisthenics, violet #A78BFA Back & Core, rose #F472B6 kettlebell (v0.37), grey #8A9099 rest. Colour only where something is happening. Trend colours: green up, red #F87171 down, grey level.
+
+Tone names. `toneOf()` gives the short name (pwr, hyp, cal, core, kb, rest; used by `.cal-code` and `.sheet-add`); `toneClass()` gives the long one (power, hypertrophy, calisthenics, core, kettlebell; sets `--acc`). A new day colour needs both, the four `classList.remove` lists, `HIST_TONE`, the calendar legend, the Key sheet, and the gallery's TONE / LABEL and CSS.
+
+Fonts: Barlow Condensed (display), Barlow (body), JetBrains Mono (numbers, labels), all from `fonts/` since v0.34.
+
+Icons (v0.34): `<i class="ti ti-NAME">` as before. `css/icons.css` draws each as a mask filled with the text colour, so size and colour follow the surrounding text like the old icon font. To add one, copy its SVG from tabler.io/icons (outline) into a new `.ti-NAME { --ti: url("data:image/svg+xml,...") }` line. Dynamic names in use: square, square-check, player-play, player-stop, check, plus.
+
+Logo: split square, amber over cyan, black cross-peen hammer on the seam; no hammer at 32 px and below.
+
+Recap mockup: Design canvas "FORGE post-workout recap mockup" (two screens). The shipped screen differs: the date sits in the subtitle on calendar recaps only, the arrows say "vol" on volume days, Load moved is off on power days.
+
+Figure gallery artifacts: "FORGE Kettlebell Figures" (v0.37, the last full gallery), "FORGE Camera Angles" (v0.30), "FORGE Figure Pilot" (v0.20). v0.38's two figures were reviewed as a contact sheet in chat (publishing the gallery was refused in that session). v0.38.1's wrist curl was reviewed as an in-app screenshot at 360 wide.
+
+## Pending
+
+### High
+
+Archive the Apps Script deployment (Jonny). See Data and records.
+
+JonnyBo start-up. Both phones: export from the old Upper/Lower app if wanted, uninstall it, install the new one, Clear all data, body weight. Then delete the two old Upper/Lower repos (only Jonny can delete repos). Deleting first kills the export.
+
+Uncle heads-up. His default size moved from Extended to Normal in v0.33; v0.31 changed his neck work and v0.38 took it off his days (it's under More moves). The cards told him once each.
+
+### Medium
+
+Guides: add the recap (finish screen, End, calendar Recap ›), v0.36 (Plates loads your weight, reps reset each set), the kettlebell day (bonus, rose, log one bell), v0.38 (neck work moved to More moves, two new moves), v0.39 (Add a set), v0.40 (Add exercise filters) and v0.41 (20 new moves, rowing machine) to the uncle's and JonnyBo's `guide.html`.
+
+Fold the figure add-ons into a new `FIGURES_SRC_BACKUP.txt` when a session can afford one full read of it (~520 KB). Five add-ons now.
+
+Coaching, offered October 2, not approved: prescribe the next set from the rep range and last session; one-tap effort mark on the last set; sets per muscle over 7 days from the figure muscle tags; a field-flag button for mid-workout notes.
+
+Cardio history: no chart or record yet; the history sheet skips cardio, and the recap shows cardio with no arrow.
+
+Neutral-grip bar on the seated row: the pick assumes the two-handle bar in close, medium and wide; unconfirmed against Jonny's gym.
+
+Mid-workout size switch: parked; Add exercise covers most of it. Would need the log, skipped list and current index remapped by id, with extras kept on the end.
+
+Mid-workout back gesture still leaves the app (state is kept). Stepping back to the overview would be friendlier.
+
+Guide in the app: a Settings link to `guide.html`, and a guide for main. Offered, not approved.
+
+### Low
+
+Sets scrolled off the tile row can't be tapped to edit (v0.39). With more than four sets only the latest four show. A mis-typed early set on a long run of extras can only be fixed from where the history sheet or calendar allows. There is still no delete-set, only edit.
+
+Cancel edit's 6 px overlap (unchecked). `.cancel-edit-btn` has `margin-top: -6px`, which put the Save set button's bottom edge over the button below it when Cancel extra set briefly used that class in a v0.39 test (it now uses `.add-set-btn`, margin 10 px). The real Cancel edit button has not been looked at.
+
+Other end-on bars from the side: the EZ-bar reverse curl and EZ-bar skull crusher also draw the bar end-on as a plate (`barEndR`). Both already have a second view (FRONT and SPOTTER) that shows the bar, so they were left alone. Revisit only if Jonny says one reads as a dumbbell.
+
+Kettlebell figures, possible second views: floor press from above (the 45° elbow only reads there); goblet squat from the front (elbows inside the knees). Not offered yet.
+
+YouTube links: 30 watch links never verified; the figures now carry the demo job. Candidate to drop. The eight kettlebell moves and the two v0.38 moves link to YouTube searches.
+
+Side-view cable handles draw as a dot.
+
+More angle presets (lunges, dips, rows from above), if wanted.
+
+Pallof press figure reads weakly.
+
+Unassisted pull-ups and dips: log as BW+0, not plain BW (see quirks). A proper fix would keep both records.
+
+Plates button on paired, cable and BW± moves plates a number that isn't on a bar. Hide it there if it confuses anyone (kettlebell moves already hide it).
+
+### Closed on December 16
+
+Field checks for v0.32 to v0.41 verified by Jonny: everything shipped works, the Moto G layout is fine, the cardio labels are good (Treadmill Incline %, Stair Stepper Floors). The gym checks are settled too: figures against the real machines (hack squat, T-bar row, leg press calf raise, kettlebell, cable lateral raise, tibialis raise, hip thrust), muscle group tags, Extended getting finished, forearm moves and pulls.
+
+### Closed on December 15 (v0.41)
+
+Add exercise short on common gym moves: 20 added with figures and 8 second angles, plus the rowing machine. The cardio question ("the one where you're skiing") answered: Elliptical.
+
+### Closed on December 11 (v0.38.2)
+
+Add exercise search results hid under the keyboard once the list got short (Jonny had to press Back to see and tap them): open sheets now sit on top of the keyboard; the search box stays put while the list scrolls.
+
+### Closed on December 7 (v0.38.1)
+
+Wrist curl figure read as a dumbbell (side camera put the bar end-on): turned to 3/4 front with the bar across both hands; tip names the barbell. Also answers the v0.33 question "wrist curl with a bar or dumbbells": a bar.
+
+### Closed on November 20 (v0.38)
+
+Neck work off every pre-made day with a replacement in each slot (push days push-only); neck moves kept in Add exercise through the new library; Cable Lateral Raise and Tibialis Raise with figures.
+
+### Closed on November 20 (v0.37)
+
+Kettlebell Full Body day with eight new moves and figures; Plates hidden on kettlebell moves; What's new shows up to five missed releases.
+
+### Closed on November 20 (v0.36)
+
+Plate calculator opens loaded for the suggested weight; reps reset to the target after every set.
+
+### Closed on November 20 (v0.35.1)
+
+Recent Workouts rows on the Tracker crushed and overlapping (broken on every copy since v0.29).
+
+### Closed on November 19 (v0.35)
+
+Post-workout recap; End reaching the finish screen; reopening a recap from the calendar.
+
+## Known quirks
+
+Sizes mean different lengths on different days: cycle days ~60 / 85 / 105, alternates ~30 / 55 / 80 (KB 35 / 60 / 80). Intended.
+
+Size locks at start. Workarounds: skip and End, or add missing moves with Add exercise. Picking a size on the start sheet also saves it as the default.
+
+A workout in progress at the old Light on a cycle day when a phone took v0.33 was not remapped. Nobody runs Light; moot now.
+
+A workout in progress when a phone takes v0.38 keeps its neck move (the log holds the plan it started with). Finish it or End; the next one is the new list.
+
+Records rebuild only the moves touched. Other records keep whatever they were.
+
+Switching a BW± move to plain BW turns its record into a reps record. Log unassisted sets as BW+0.
+
+e1RM on records is still stored and still moves with bodyweight on BW− moves. Hidden.
+
+Recap:
+
+- Power-day arrows follow the top set, so a heavier set for fewer reps reads up and a lighter set for more reps reads down. Volume days are the reverse case: more weight for far fewer reps can read down.
+- A move's first log shows "first log" with no arrow; a phone with no history shows no scoreboard and 0 PRs.
+- Load moved on BW± moves includes bodyweight, so it drifts with body weight (same as the history sheet).
+- Calendar recaps tag a PR that was a record at the time, even if beaten since.
+- The recap's "Next up" reads the rotation after the save, so a bonus workout (Back & Core, Kettlebell) shows the same next day as before it.
+- Done sits at the bottom of the list; on Extended it needs a scroll.
+
+Bonus day on the calendar: after a Back & Core or Kettlebell session, today shows the bonus code and the projection carries on from today's scheduled slot (tomorrow shows the slot after it). Same since Back & Core became a bonus.
+
+Kettlebell exercise header reads "Kettlebell Full Body · Kettlebell" (name, then label), like "Back & Core · Posterior & Core".
+
+Swings history is shared between Legs A (3 × 15 primer) and the KB day (4 × 15 main work); the recap compares with the last session on the same day first, so the primer doesn't drag the KB-day arrow.
+
+Toggle memory is per id. The same move under two ids (weighted-dips-a vs bench-dip) is picked separately.
+
+Two workouts on one day both show; three or more show the first plus "+n". A manual rest mark sits at noon.
+
+Partial workouts ended early show on the calendar.
+
+The rest timer does not survive a tab kill, or entering or leaving the sandbox. The plate calculator resets on reload.
+
+Rest countdown: the buzz only fires with the screen on and goes out 3.6 s before the end. Volume 0 with vibration off means a silent rest end.
+
+Splash is silent (no sound before the first tap) and was tuned on Jonny's phone; another phone may show a small jump at the handoff.
+
+Changing the app icon needs a new filename in `manifest.json` and a remove-and-reinstall.
+
+Plates shows on BW± moves; on paired moves its total is one dumbbell. Since v0.36 it auto-loads those numbers too (an added 25 on a 45 lb bar reads "lighter than the bar"). With no 2.5s, a +5 on a 45 lb bar often lands on a weight it can't make; the no-match line says so. It also shows on the cable lateral raise (a stack, not plates).
+
+Reps reset only to the bottom of a range (8 on "8-10"), never to what was done last session.
+
+Added moves last one session, don't change the calendar code, and can't be added twice.
+
+Keyboard lift (v0.38.2): the sheet jumps up with the keyboard rather than sliding (no transition on bottom). With the keyboard up a sheet is at most 82% of what's left above the keys, so a long list is a short scroll. Tested only with a simulated keyboard in headless Chrome.
+
+Cardio is one entry per machine per session, minutes typed, a level of 0 left off the line.
+
+Last time reads the most recent session of the move on any day when today's day doesn't have it.
+
+Figures: the left side works on one-sided moves; holds run fast-forwarded; the angle pick resets when the app closes; the 2D figures' second views are separate 3D drawings; reverse curl can't draw palms down; hip thrust is a generic machine. The cable lateral raise works the left arm with the stack on the body's right. The wrist curl (v0.38.1) is the only figure with no floor line; it sits on a shadow, because from 30° up a floor line read as a wall seam.
+
+Kettlebell figures: one bell, always in the left hand. The get-up skips the back-shin windshield wiper and keeps the head facing forward; one loop is about 14 s. The windmill's free hand reaches mid-shin. The clean's hip snap is the fastest motion of any figure but the explosive push-up.
+
+Warm-up figures: "Wrist circles and rocks" shows only the rocks; "Knee hugs and ankle rolls" only the hugs.
+
+v0.41 figures: the planks are static poses with a live timer (the Brace phase only ramps the muscle colour). The front squat's elbows sit about level at the top and drop a little with the torso lean at the bottom. The hack squat and leg press calf raise draw simplified machines. The single-arm DB row reuses the warm-up figure.
+
+History sheet: BW− volume drops as bodyweight drops; 0 lb sets count as zero load.
+
+Sandbox: survives a reload but not a full close; the hazard tape is the only reliable sign.
+
+A shared copy can't tell who holds the phone. One phone, one person. To re-sync two phones after a missed session, the one behind adds the missed workout on the calendar.
+
+Old-fork data under the shared origin shows odd records and an instant backup nudge until Clear all data.
+
+## Function list changes since the archive
+
+The archive's function reference (`FORGE_LOG.md` Part 1) still holds, with these changes:
+
+### v0.34
+
+Added: `recBetter(a, b)`, `recordOfSet(set, ex, mode)`, `rebuildRecords(ids)` (records from the log); `repsText(r)` ("10-12 reps", "12-15 reps each").
+
+Removed: `renderCycleBar()`, `closeDaySheet()`, the image fallback in `showInfo()`, the `estimatedMinutes` fallback in `minutesFor()`.
+
+Changed: `persistWorkoutState()` clears the active workout once the phase is complete; `finishExercise()`, `skipExercise()` and `warmupDone()` set `currentSetIndex` from the sets already logged; `logRestToday()` adds at most one rest per day; `clearData()` removes only `forge_*` keys and stamps `seenRelease`; `updateSet()`, `clearDayEntry()` and `clearToday()` call `rebuildRecords()`; `state.sheetsUrl` comes from `config.js` only.
+
+### v0.35
+
+Added: `recapData(entry)` (the numbers), `recapHtml(entry, past)` (the screen; past = opened from the calendar), `logForEntry(c)` (calendar entry to its log, or null), `openRecap(uid)` (exported on FORGE).
+
+Changed: `renderComplete(el)` renders `recapHtml(state.recapEntry, false)`; `completeWorkout()` stops the rest timer and stopwatch; `endWorkout()` calls `completeWorkout()` when anything was logged; `saveWorkoutToStorage()` sets `state.recapEntry`; `resetWorkoutState()` clears it; `openDaySheet()` rows backed by a log are a Recap button; `histDelta()` says "1 rep".
+
+CSS: the `.complete-screen` / `.complete-*` rules were replaced by `.recap` / `.rc-*`; `.complete-btn`, `.cs-v` and `.cs-l` are kept. New `.sheet-recap`, `.sheet-recap-go`, `.rc-back`.
+
+### v0.35.1
+
+CSS: the exercise history sheet's row rule is now `.hist-list .hist-row` (was bare `.hist-row`, which also styled the Tracker's Recent Workouts rows). Two classes share the name `hist-row`: Recent Workouts (`renderHistory`, flex, two lines) and the history sheet's session list (grid, 44px).
+
+### v0.36
+
+Added: `solvePlates()` (fills `state.plateCalc.plates` for target on the current bar, greedy heaviest first), `plateMissNote(pc, total, unit)` (the no-match line, or '').
+
+Changed: `openPlateCalc()` reads `#weight-input` into `state.plateCalc.target` and solves; `plateBar()` re-solves while a target is set; `plateAdd()`, `plateRemoveAt()` and `plateClear()` drop the target; `renderPlateCalc()` swaps the hint for the no-match line. `renderExercise()` sets the reps box from `getDefaultReps()` on every new set, carrying the last count only when `ex.reps` has no digit.
+
+CSS: new `.plate-hint.plate-miss` (accent colour).
+
+### v0.37
+
+Changed: `COLOR_TONE` gains `rose: 'kb'`; `toneOf()` maps type kettlebell to kb; `toneClass()` maps kb to kettlebell; the four tone `classList.remove` lists include kettlebell; `HIST_TONE` gains kettlebell; `renderExercise()` hides Plates when `ex.kb`; `RELEASE_SHOW_MAX` 3 → 5. Calendar legend, Key sheet and picker note text updated.
+
+CSS: `--rose`, `--rose-glow`, `.kettlebell`, `.cal-code.kb`, `.sheet-add.kb`.
+
+Figures: `src/moves_97_kettlebell.js` with shared helpers `kbAt`, `kbItem`, `rackGrip`, `RACK_DIR`. New test tools `jtrace.js` (a joint per frame), `jdist.js` (distance between two joints), `spread.js` (how far a planted joint wanders in a time window).
+
+### v0.38
+
+Added: `allMoveDefs()` (every day's exercise objects, then the library). In `data.js`: `expandMoves(list)` and `FORGE_DATA.library`.
+
+Changed: `exDef()`, `PAIRED_IDS`, `migratePRs()`, `applyBwModes()` and `renderPRs()` read `allMoveDefs()` instead of looping over `FORGE_DATA.workouts`; `addCatalog()` ends with a "More moves" group from the library.
+
+Figures: `src/moves_98_v038.js` (cable-lateral-raise, tibialis-raise); the shins muscle in `src/_engine_3d.js` (front of the shin, side-on only).
+
+### v0.38.1
+
+No app code changed. `data.js`: the wrist curl tip only.
+
+Figures: `src/moves_99_v039.js` holds wrist-curl, now a hand-built 3D figure (camera `camera3(30, 150, FLOOR_C, -30)`, frame from `autoFrame`), and a new helper `discZ(cam, c, r, th, cls)` (a round plate in the x-y plane, any camera). Its old `sideMove` block is gone from `src/moves_93_size_shift.js`. Being last in the build, wrist-curl is now the last entry in `FIGS`.
+
+### v0.38.2
+
+Added: `trackKeyboard()` (sets `--kb` from visualViewport), called at the end of `setupNavigation()`.
+
+CSS: `.info-panel.open` gains `bottom: var(--kb, 0px)` and a max-height that subtracts it; `.add-search` is sticky with a panel-coloured shadow.
+
+### v0.39
+
+Added: `slotCount(ex, log)` and `MAX_SET_TILES` (above `renderExercise`), `addSet()`, `cancelExtraSet()`; both on FORGE.
+
+Changed: `renderExercise()` takes `numSets` from `slotCount()`, draws only the latest `MAX_SET_TILES` tiles, shows Add a set on the Next exercise screen and Cancel extra set while an extra slot is open and empty; `saveSet()` starts the rest timer while `currentSetIndex < slotCount()`; `saveWorkoutToStorage()` strips `moreSets` from the saved entries; `RELEASES` gains v0.39.
+
+CSS: `.add-set-btn` (full width, 10 px top margin; on a `.skip-btn`).
+
+### v0.40
+
+Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block): `CAT_LABELS`, `LIBRARY_DAY`, `addFilter`, `catsOf(ex)`, `allAddMoves()`, `addDays()`, `addEsc()`, `addRowHtml(ex, inPlan)`, `renderAddList()`, `setAddFilter()` (on FORGE). `data.js`: `cats` on every `MOVES` entry.
+
+Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
+
+CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.41
+
+No app logic changed. `app.js`: `RELEASES` gains v0.41. `data.js`: 20 `MOVES` entries and library rows, the rower in cardio, the bw-lunge name.
+
+Figures: `src/moves_99_v041.js` (19 figures; new helper `seatedPressMachine(o)` for the two machine presses) and `src/moves_99_v041_views.js` (8 views via `addView` / `benchView`; new helper `dbAcross(cam, g, near)`, a dumbbell drawn across the body). The front squat exposes `FIG._openHands` (now a no-op) and the hack squat `FIG._plate` (foot plate geometry) for their views.
+
+## Platform learnings added since the archive
+
+Main is protected (December 16). A push to main is refused; push a `claude/...` branch and open a pull request. The session's GitHub CLI works through `gh api` (REST) only.
+
+Project docs can only be replaced whole and can't be downloaded. Keep each one small; never grow one big log.
+
+Uploading a doc from disk (`project_write` with `local_path`) needs the file read in full in one Read first. A read in two parts doesn't count. Around 40 KB fits one read; split anything bigger into parts, or into add-ons on top of an unchanged base.
+
+`project_read` puts large docs on disk but returns small ones inline (v0.38.1). Only the 410 KB backup came back as a file; the add-ons and these docs came back as text. Rewriting one means writing the whole text out again; see "Shortcut when the add-ons come back inline" above for the figure source.
+
+A cross-origin stylesheet or font loaded without CORS reaches the service worker as an opaque response (status 0), so a `status === 200` check never caches it. Self-host anything the app needs offline.
+
+Icons as CSS masks keep the icon-font markup and behaviour (size and colour from the text) with no font file.
+
+A shared settings default can trigger a migration. `getSettings()` hands back defaults when nothing is saved; a migration that saves them makes a new phone look like an old one. Put the "already migrated" stamp in the defaults.
+
+`history.back()` calls queue up. Opening and closing panels faster than the popstate arrives can step back out of the page. Tests need a pause between panel actions.
+
+Seeding test storage: the app writes its state on unload, so localStorage set on the app page and then reloaded gets overwritten. Seed from another page on the same address first.
+
+CSS class names are global. v0.29's history sheet reused `.hist-row` and silently restyled the Recent Workouts list for a month, on every phone, because nobody looked. Before naming a new class, search `styles.css` and `app.js` for it; scope new screen rules under their container.
+
+No rsync in the cloud session. Sync copies with `git ls-files` and cp.
+
+Figures: IK flips where a limb nearly straightens or points along its pole. Two v0.37 cases: the clean's arm passing straight as the hand target outran its reach, and the get-up's sweeping leg pointing straight down. Fix by driving the limb by angles (a designed elbow or knee with exact lengths), not by retuning the pole. Never blend two opposite directions with `mix3` (the middle is zero length); rotate by an angle instead.
+
+Figures: a side camera hides anything that points at it (v0.38.1). A barbell from the side is a plate end-on, indistinguishable from a dumbbell. Same rule as FIGURE_GUIDE 10.2, applied to equipment: pick the camera that puts the thing you need to recognise across the screen.
+
+Figures: a floor line only works from a low camera. From 30° up it cut across the shins like a wall seam; the wrist curl uses a shadow alone.
+
+The Add catalog and `exDef()` read the day lists, not `MOVES` (until v0.38). Taking a move off every day used to drop it from Add and blank its history lookups. Now: put it in the library.
+
+No local web server in some sessions (v0.38). `python3 -m http.server` was refused. Playwright can serve the checkout without one: `context.route('http://forge.test/**', ...)` answering each request from disk with the right content type, then `page.goto('http://forge.test/index.html')`. Seeding works the same way from `http://forge.test/seed.html` (a 404 page still has the origin's storage). Playwright lives at `/opt/npm-tools/node_modules` (NODE_PATH).
+
+Text-matched innerText checks miss CSS uppercase. The What's new card's "v0.38" reads "V0.38" in innerText. Compare case-insensitively.
+
+Android's keyboard doesn't shrink the page (v0.38.2). Since Chrome 108 the default is `interactive-widget=resizes-visual`: the keyboard covers the bottom of the layout, and `position: fixed; bottom: 0` lands under it. Fixed with visualViewport and a CSS variable, scoped to sheets, rather than `interactive-widget=resizes-content` in the viewport tag, which would re-lay out every screen whenever a keyboard opens.
+
+Faking a keyboard in headless Chrome (v0.38.2): `Object.defineProperty(visualViewport, 'height', { get: () => innerHeight - KB, configurable: true })`, then `visualViewport.dispatchEvent(new Event('resize'))`, plus a grey fixed div of height KB for the screenshot. Proves the layout math, not the real keyboard.
+
+Figure source files must sort after the ones they use (v0.41). The build concatenates `src/moves_*.js` by file name, and `moves_100_x.js` sorts before `moves_10_hard.js`. New files go after the last one: `moves_99_v041.js`, `moves_99_v041_views.js`. A duplicate function name in a later file silently replaces the earlier one (a duplicate const throws), so check new top-level names against the rest of the source.
+
+Check figure joints against real ranges, not just by eye (v0.41). Three rounds of front squat arms looked plausible in the render and were impossible: a 125° wrist bend and a forearm hanging from a level elbow. A per-frame pass now measures every elbow (interior angle 30° or more; the arm can't fold flatter), every wrist bend (90° or less from the forearm line) and every knee (bends toward the toes). For a position with a known look (front rack, hack squat grip), start from a reference picture and the coaching description, then solve the joints to fit inside those limits.
+
+The figure engine's hand is fixed at 9 cm (a closed fist, wrist: true mode). Don't fake reach with a longer hand; move the wrist.
+
+`project_write` edits can be refused for a doc uploaded from disk with `local_path` ("can't find the doc's whole text in your context"), even right after. Regenerate the file, read it in full, and upload it whole again.
+
+Checking a push in a shallow clone: `git fetch --depth=1 origin main` writes FETCH_HEAD, not origin/main (the clone's refspec doesn't track it). Use `git rev-parse FETCH_HEAD`. GitHub also answers pushes to the lower-case repo name with a "This repository moved" note; the push still lands.

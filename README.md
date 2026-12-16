@@ -2,7 +2,7 @@
 
 A workout planner and tracker for the PH-PPL program (Power/Hypertrophy Push-Pull-Legs). Runs in Chrome on Android and installs to the home screen like a regular app.
 
-Live at [lumen-drogulus.github.io/Forge](https://lumen-drogulus.github.io/Forge/). This is the main copy: every change lands here first, then goes out to the other copies.
+Live at [lumen-drogulus.github.io/Forge](https://lumen-drogulus.github.io/Forge/). This is the main copy: every change lands here first, through a pull request, then goes out to the other copies once it is merged.
 
 ## Where the data lives
 
@@ -21,6 +21,7 @@ On the phone, inside Chrome. Nothing is sent anywhere. Use **Settings → Back u
 | `fonts/` | Barlow Condensed, Barlow and JetBrains Mono, stored here so the app works with no signal |
 | `sw.js` | Lets the app work offline and pick up updates. Bump `CACHE_VERSION` on every change |
 | `manifest.json`, `*.png` | App name and icons |
+| `claude/` | Claude's working notes (`FORGE_STATE.md`). Never copied to the copies |
 
 ## Copies
 
@@ -30,6 +31,6 @@ On the phone, inside Chrome. Nothing is sent anywhere. Use **Settings → Back u
 | `Forge-Uncle` | Jonny's uncle | [lumen-drogulus.github.io/Forge-Uncle](https://lumen-drogulus.github.io/Forge-Uncle/) |
 | `Forge-JonnyBo` | Jonny's son and his wife, one phone each | [lumen-drogulus.github.io/Forge-JonnyBo](https://lumen-drogulus.github.io/Forge-JonnyBo/) |
 
-To update a copy, copy every file over it **except `js/config.js`, `guide.html` and `README.md`**. Logged workouts are untouched: they live on the phones, not in these files.
+To update a copy, copy every file over it **except `js/config.js`, `guide.html`, `README.md` and the `claude/` folder**. Copies are updated only after a change is merged into main. Logged workouts are untouched: they live on the phones, not in these files.
 
 All copies share one web address, and the phone keeps one storage box per address. So each phone opens exactly one copy; testing another copy happens in a Chrome guest window.
