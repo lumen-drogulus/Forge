@@ -52,6 +52,7 @@ test('an existing phone stays lb and miles, and reads as before', async ({ page 
   expect(t).toContain('BW+25 × 8');
   expect(t).toContain('2×25 × 12');
   expect(t).toContain('20 min · 2 mi · 3%');
+  expect(t).toContain('10 min · 2187 yd · L5');      // the rower follows Distance (v0.46)
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
   expect(s.weightUnit).toBe('lbs');
   expect(s.distUnit).toBeUndefined();
@@ -68,7 +69,7 @@ test('kg and km change what shows, never what is stored', async ({ page }) => {
   expect(t).toContain('BW+11.3 × 8');
   expect(t).toContain('2×11.3 × 12');
   expect(t).toContain('20 min · 3.22 km · 3%');
-  expect(t).toContain('10 min · 2000 m · L5');      // the rower keeps meters
+  expect(t).toContain('10 min · 2000 m · L5');      // km: the rower in meters
   await page.click('.nav-item[data-tab="prs"]');
   await expect(page.locator('#main-content')).toContainText('83.9 × 5');
   await units(page, 'lb', 'mi');
@@ -108,7 +109,7 @@ test('a set typed in kg is stored in lb and reads back exactly', async ({ page }
   await expect(page.locator('.si-data').first()).toHaveText('100 × 5');
 });
 
-test('treadmill in km stores miles; the rower stays in meters', async ({ page }) => {
+test('treadmill in km stores miles', async ({ page }) => {
   await seeded(page);
   await units(page, null, 'km');
   await page.click('.nav-item[data-tab="home"]');
@@ -126,4 +127,61 @@ test('treadmill in km stores miles; the rower stays in meters', async ({ page })
   expect(tm.cardio.dist).toBeCloseTo(5 / 1.609344, 9);
   expect(tm.display).toBe('25 min · 3.11 mi · 3%');
   await expect(page.locator('.si-data').first()).toContainText('5 km');
+});
+
+test('the rower follows Distance: yards typed are stored as meters', async ({ page }) => {
+  await seeded(page);
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.evaluate(() => { FORGE.addExercise('cardio-rower'); FORGE.dismissPanel(); });
+  await page.waitForTimeout(400);
+  await page.locator('.wo-item', { hasText: 'Rowing' }).click();
+  await expect(page.locator('.cardio-unit').nth(1)).toHaveText('yd');
+  await expect(page.locator('#cardio-dist')).toHaveValue('2187');   // last time's 2000 m
+  await expect(page.locator('.cardio-last-v')).toHaveText('10 min · 2187 yd · L5');
+  await page.locator('#cardio-min').fill('8');
+  await page.locator('#cardio-dist').fill('1750');
+  await page.locator('button.save-set-btn', { hasText: /save rowing/i }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_activeWorkout')));
+  const row = saved.activeWorkoutLog.exercises.find(e => e.id === 'cardio-rower').sets[0];
+  expect(row.cardio.dist).toBeCloseTo(1750 * 0.9144, 9);
+  expect(row.display).toBe('8 min · 1600 m · L5');
+  await expect(page.locator('.si-data').first()).toContainText('1750 yd');
+});
+
+// Jonny's report on v0.45: open an exercise, change units in Settings, go
+// back. The screen must already be in the new units, and what was typed
+// must carry over, converted.
+test('switching units mid-exercise shows at once and keeps what was typed', async ({ page }) => {
+  await seeded(page);
+  await page.evaluate(() => FORGE.pickDay('push-a'));
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
+  await page.locator('#weight-input').fill('135');
+  await page.locator('#reps-input').fill('7');
+  await units(page, 'kg');
+  await page.click('.nav-item[data-tab="home"]');
+  await page.click('.resume-card');
+  await expect(page.locator('label.load-label[for="weight-input"]')).toContainText('kg');
+  await expect(page.locator('#weight-input')).toHaveValue('61.2');
+  await expect(page.locator('#reps-input')).toHaveValue('7');
+  await expect(page.locator('.stat-value').first()).not.toContainText('lb');
+  // And back: 61.2 kg reads as 134.9 lb, not a new number.
+  await units(page, 'lb');
+  await page.click('.nav-item[data-tab="home"]');
+  await page.click('.resume-card');
+  await expect(page.locator('#weight-input')).toHaveValue('134.9');
+
+  // The rower, the way Jonny hit it: yards on screen, switch to km, meters.
+  await page.evaluate(() => { FORGE.backToOverview(); FORGE.addExercise('cardio-rower'); FORGE.dismissPanel(); });
+  await page.waitForTimeout(400);
+  await page.locator('.wo-item', { hasText: 'Rowing' }).click();
+  await page.locator('#cardio-dist').fill('1000');
+  await units(page, null, 'km');
+  await page.click('.nav-item[data-tab="home"]');
+  await page.click('.resume-card');
+  await expect(page.locator('.cardio-unit').nth(1)).toHaveText('m');
+  await expect(page.locator('#cardio-dist')).toHaveValue('914');
+  await expect(page.locator('.cardio-last-v')).toHaveText('10 min · 2000 m · L5');
 });

@@ -26,7 +26,8 @@
     countsAsSlot: null,      // true/false override for "counts toward the cycle"
     sheetsUrl: '',           // Google Sheets webhook URL
     weightUnit: 'lbs',      // 'lbs' or 'kg': how weights show (storage is always lb), v0.45
-    distUnit: 'mi',         // 'mi' or 'km': how treadmill/bike/elliptical distance shows, v0.45
+    distUnit: 'mi',         // 'mi' or 'km': how cardio distance shows (v0.45; rower too from v0.46)
+    inputDraft: null,       // typed values kept across a tab switch, v0.46
     workoutStartTime: null,
     calendarMonth: new Date().getMonth(),
     calendarYear: new Date().getFullYear(),
@@ -389,7 +390,7 @@
     const parts = [];
     const d = shown ? distOf(ex) : { unit: (ex && ex.dist && ex.dist.unit) || 'mi', f: 1 };
     if (c.min) parts.push(cardioNum(c.min) + ' min');
-    if (c.dist) parts.push(cardioNum(c.dist * d.f) + ' ' + d.unit);
+    if (c.dist) parts.push(distNum(c.dist * d.f, d.unit) + ' ' + d.unit);
     if (c.level) parts.push(ex.level && ex.level.unit === '%' ? cardioNum(c.level) + '%' : 'L' + cardioNum(c.level));
     return parts.join(' \u00b7 ');
   }
@@ -399,7 +400,8 @@
     const done = log.sets.length >= ex.sets && !editing;
     const lastLog = lastExLog(ex.id, day.id);
     const lastSet = lastLog ? lastLog.sets[lastLog.sets.length - 1] : null;
-    const pre = (editing && editing.cardio) || (lastSet && lastSet.cardio) || {};
+    const draft = takeDraft();
+    const pre = (draft && draft.cardio) || (editing && editing.cardio) || (lastSet && lastSet.cardio) || {};
     const dist = distOf(ex);
     const level = ex.level || { label: 'Resistance', unit: 'level' };
     const ticks = plan.map((p, i) => {
@@ -452,7 +454,7 @@
       ` : `
         <div class="load-block cardio-block ${typeClass}">
           ${box('cardio-min', 'Time', 'min', pre.min, 'decimal')}
-          ${box('cardio-dist', dist.label, dist.unit, pre.dist ? cardioNum(pre.dist * dist.f) : pre.dist, 'decimal')}
+          ${box('cardio-dist', dist.label, dist.unit, pre.dist ? distNum(pre.dist * dist.f, dist.unit) : pre.dist, 'decimal')}
           ${box('cardio-level', level.label, level.unit, pre.level, 'decimal')}
         </div>
         <button class="save-set-btn ${typeClass}" onclick="${editing ? 'FORGE.updateSet()' : 'FORGE.saveSet()'}">
@@ -472,7 +474,8 @@
       return isFinite(v) && v > 0 ? cardioNum(v) : 0;
     };
     const c = { min: read('cardio-min'), dist: read('cardio-dist'), level: read('cardio-level') };
-    // Typed in km: store miles, unrounded, so it reads back as typed.
+    // Typed in km or yards: store the machine's unit, unrounded, so it reads
+    // back as typed.
     const df = distOf(ex).f;
     if (df !== 1 && c.dist) {
       const el = document.getElementById('cardio-dist');
@@ -1087,7 +1090,7 @@ Store.saveActiveWorkout({
             </span>
           </div>
           <div class="settings-help">
-            Switch any time: your history and records are stored once and shown in whichever you pick. The rower stays in meters and the stair stepper in floors, the way the machines count.
+            Switch any time, even mid-workout: your history and records are stored once and shown in whichever you pick. Distance covers the rower too (yards or meters). The stair stepper stays in floors.
           </div>
         </div>`;
   }
@@ -1182,6 +1185,10 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.46', items: [
+      ['Rowing machine in yards', 'The rower now follows the Distance setting too: yards on miles, meters on km. Your rows are still saved in meters, so switching changes nothing in your history. Most rowers count in meters, so if yours does, set Distance to km.'],
+      ['Units switch at once', 'Change units in Settings in the middle of an exercise and it shows in the new units when you go back. Anything you had typed carries over, converted.'],
+    ] },
     { id: 'v0.45', items: [
       ['Units, in Settings', 'Weight in lb or kg, distance in miles or km. Yours stay lb and miles unless you change them. Switching only changes how numbers are shown: your history and records stay exactly as they are.'],
     ] },
@@ -1468,6 +1475,7 @@ Store.saveActiveWorkout({
     updateHeaderDate();
 
     const main = document.getElementById('main-content');
+    captureDraft();
     main.scrollTop = 0;
     switch(tab) {
       case 'home': renderHome(main); break;
@@ -2249,6 +2257,7 @@ Store.saveActiveWorkout({
   // showed before v0.45 (stored display text, raw typed numbers).
   const LB_PER_KG = 2.20462262185;
   const KM_PER_MI = 1.609344;
+  const M_PER_YD = 0.9144;
   function isKg() { return state.weightUnit === 'kg'; }
   function wUnit() { return isKg() ? 'kg' : 'lb'; }
   // lb in, the number to show out (kg to 0.1). lb passes through untouched.
@@ -2263,13 +2272,51 @@ Store.saveActiveWorkout({
   function lbText(lb) { return isKg() ? fmtLoad(lb) : String(lb); }
   // The +/- buttons: 5 lb, or 2.5 kg (the smallest pair of plates).
   function wStep() { return isKg() ? 2.5 : 5; }
-  // Cardio distance: only miles convert (to km). Meters and floors are what
-  // the machines show in either system, so they stay.
+  // Cardio distance follows the Distance switch (v0.46): miles or km for the
+  // treadmill, bike and elliptical; yards or meters for the rower. Floors are
+  // floors either way. Stored numbers stay in the machine's own unit.
   function distOf(ex) {
     const d = (ex && ex.dist) || { label: 'Distance', unit: 'mi' };
     if (d.unit === 'mi' && state.distUnit === 'km') return { label: d.label, unit: 'km', f: KM_PER_MI };
+    if (d.unit === 'm' && state.distUnit !== 'km') return { label: d.label, unit: 'yd', f: 1 / M_PER_YD };
     return { label: d.label, unit: d.unit, f: 1 };
   }
+  // What's typed on an open exercise, kept in stored units when you leave
+  // for another tab, so it comes back (in the new units, if you switched
+  // them in Settings) instead of being wiped. Used once, by the next render
+  // of the same exercise and set. v0.46.
+  function captureDraft() {
+    if (!state.workoutActive || state.workoutPhase !== 'exercise') return;
+    const num = id => {
+      const el = document.getElementById(id);
+      if (!el || el.value.trim() === '') return null;
+      const v = parseFloat(el.value);
+      return isFinite(v) ? v : null;
+    };
+    const ex = activeExercises()[state.currentExerciseIndex];
+    if (!ex) return;
+    const d = { ex: state.currentExerciseIndex, set: state.currentSetIndex, edit: state.editingSetIndex };
+    if (isCardio(ex)) {
+      if (!document.getElementById('cardio-min')) return;
+      const dist = num('cardio-dist');
+      d.cardio = { min: num('cardio-min') || 0, dist: dist ? dist / distOf(ex).f : 0, level: num('cardio-level') || 0 };
+    } else {
+      const w = num('weight-input');
+      d.w = w === null ? null : storedW(w);
+      d.reps = num('reps-input');
+      d.secs = num('seconds-input');
+      if (d.w === null && d.reps === null && d.secs === null) return;
+    }
+    state.inputDraft = d;
+  }
+  function takeDraft() {
+    const d = state.inputDraft;
+    state.inputDraft = null;
+    if (!d || d.ex !== state.currentExerciseIndex || d.set !== state.currentSetIndex || d.edit !== state.editingSetIndex) return null;
+    return d;
+  }
+  // Meters and yards read as whole numbers; miles and km to 0.01.
+  function distNum(v, unit) { return unit === 'm' || unit === 'yd' ? Math.round(v) : cardioNum(v); }
   // A logged set as text in the current units. On lb (and miles) this is the
   // text it was stored with, unchanged.
   function showSet(set, ex) {
@@ -2443,7 +2490,9 @@ Store.saveActiveWorkout({
           ? enteredOf(log.sets[log.sets.length - 1], ex)
           : (prevData ? prevEnteredOf(prevData) : ''));
     const unit = wUnit();
-    const lastShown = typeof lastWeight === 'number' ? shownW(lastWeight) : lastWeight;
+    const draft = takeDraft();
+    const lastShown = draft && draft.w !== null ? Math.round(shownW(draft.w) * 10) / 10
+      : typeof lastWeight === 'number' ? shownW(lastWeight) : lastWeight;
     const paired = isPaired(ex);
     const loadLabel = isBWPlus ? `Added · ${unit}` : isBWMinus ? `Assist · ${unit}` : paired ? `Per hand · ${unit}` : `Load · ${unit}`;
 
@@ -2455,10 +2504,11 @@ Store.saveActiveWorkout({
     const hasRepTarget = /\d/.test(String(ex.reps));
     const lastReps = log.sets.length > 0 ? parseInt(log.sets[log.sets.length - 1].reps) : 0;
     const repsValue = isTimeMode ? 0
+      : draft && draft.reps !== null ? draft.reps
       : editingSet ? (parseInt(editingSet.reps) || 0)
       : (!hasRepTarget && lastReps) ? lastReps
       : getDefaultReps(ex.reps);
-    const lastSeconds = isTimeMode ? (editingSet ? editingSet.reps : (log.sets.length > 0 ? log.sets[log.sets.length - 1].reps : 30)) : 0;
+    const lastSeconds = isTimeMode ? (draft && draft.secs !== null ? draft.secs : editingSet ? editingSet.reps : (log.sets.length > 0 ? log.sets[log.sets.length - 1].reps : 30)) : 0;
     const allSetsDone = currentSet >= numSets;
 
     // Trend reads the shared history; once a move has any logged session the
