@@ -1,8 +1,8 @@
-# FORGE: current state (v0.45)
+# FORGE: current state (v0.46)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 16, 2026 (v0.45, cache v43)
+Last updated: December 16, 2026 (v0.46, cache v44)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.45 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.46 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16); v0.45 is the one release now out unchecked.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix and the one release now out unchecked.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -106,7 +106,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v43. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v44. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -266,9 +266,10 @@ Settings has a Units card: Weight lb / kg, Distance mi / km, two separate switch
 - Typing: `storedW()` turns a kg entry into lb, unrounded (100 kg stores 220.46226…, reads back 100). The stored display text stays lb, rounded to 0.1 (`lbText()`, "220.5 × 5"), so lb shows it sensibly. Body weight in Settings converts both ways.
 - Increments: the ± buttons step 5 lb or 2.5 kg (`wStep()`).
 - Plates (`PLATE_SETS`): lb as before (45 35 25 15 10 5, bars 45 / 35 / 10, no 2.5s); kg 25 20 15 10 5 2.5 1.25, bars 20 / 15 / 10. A bar or plates from the other unit reset when the calculator opens. kg plates borrow the lb size classes by rank; the seven-plate row is `.plate-btn-row.kg7`.
-- Distance: only miles convert (to km, `distOf()`); the rower stays in meters and the stair stepper in floors, because that is what the machines count. A km entry is stored in miles unrounded; its stored text reads miles. Carry targets ("40 yd") are prescription text, not tracked distance, and don't convert.
+- Distance (`distOf()`): miles convert to km for treadmill, bike and elliptical. From v0.46 the rower follows the switch too (Jonny asked for it by name): yards on mi, meters on km. Yards over miles because rows are short pieces (500 m, 2000 m) that read badly as 0.31 mi; meters and yards show as whole numbers (`distNum()`). The stair stepper stays in floors. A km or yard entry is stored in the machine unit unrounded; its stored text reads the machine unit (whole meters for the rower). Default mi means existing phones now see the rower in yards; their stored meters are untouched and the v0.46 card tells them km gives meters back. Carry targets ("40 yd") are prescription text, not tracked distance, and don't convert.
+- Mid-exercise switch (v0.46, Jonny's v0.45 check): every tab change runs `captureDraft()`, which keeps what's typed on an open exercise in stored units (lb, machine distance) in `state.inputDraft`. The next render of the same exercise and set takes it once (`takeDraft()`) and shows it in the current units, so 135 lb typed, switched to kg, reads 61.2. Before v0.46 a typed value was wiped by any tab change, in any unit.
 - Not converted: Google Sheets sync (off on every copy) sends lb.
-- Tests: `tests/units.spec.js` (an lb phone reads as before; kg and km show converted and storage is byte-identical after switching both ways; a kg set stores lb and reads back exactly, with +2.5 and kg plates; treadmill km stores miles, the rower stays meters).
+- Tests: `tests/units.spec.js` (an lb phone reads as before; kg and km show converted and storage is byte-identical after switching both ways; a kg set stores lb and reads back exactly, with +2.5 and kg plates; treadmill km stores miles; the rower in yards stores meters; a mid-exercise switch converts the open screen and what was typed).
 
 ## Data and records
 
@@ -537,6 +538,12 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.46
+
+Added: `M_PER_YD`, `distNum(v, unit)`, `captureDraft()` (called by `renderTab()`), `takeDraft()`, `state.inputDraft`.
+
+Changed: `distOf()` converts the rower (m to yd on mi); `cardioDisplay()` and the cardio prefill round meters and yards to whole numbers; `renderCardio()` and `renderExercise()` restore a draft; units card help text. `RELEASES` gains v0.46.
 
 ### v0.45
 
