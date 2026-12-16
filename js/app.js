@@ -895,7 +895,26 @@ Store.saveActiveWorkout({
     const total = QUIZ_STEPS.length + 1;
     const dots = Array.from({ length: total }, (_, i) => `<span class="quiz-dot${i <= q.step ? ' on' : ''}"></span>`).join('');
     let body;
-    if (q.step < QUIZ_STEPS.length) {
+    if (q.picking) {
+      // v0.44: the whole list, for anyone who'd rather choose. The goal from
+      // the quiz still sets the reps.
+      const suggested = quizProgram(q.answers.days, q.answers.experience);
+      body = `
+        <div class="release-tag">Pick your own</div>
+        <h2 class="release-title" id="quiz-title">Programs</h2>
+        <p class="quiz-sub">${goalLabel(q.answers.goal)} sets the reps on any of them.</p>
+        <div class="quiz-opts">
+          ${Object.values(PROGRAMS).map(p => `
+          <button class="quiz-opt" onclick="FORGE.quizPick('${p.id}')">
+            <span class="quiz-opt-label">${p.title || p.name}${p.id === suggested ? ' <span class="quiz-suggested">Suggested</span>' : ''}</span>
+            <span class="quiz-opt-sub">${p.perWeek}</span>
+          </button>`).join('')}
+        </div>
+        <div class="quiz-foot">
+          <button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>
+          <span class="quiz-note">Change it any time in Settings.</span>
+        </div>`;
+    } else if (q.step < QUIZ_STEPS.length) {
       const st = QUIZ_STEPS[q.step];
       body = `
         <h2 class="release-title" id="quiz-title">${st.title}</h2>
@@ -917,9 +936,11 @@ Store.saveActiveWorkout({
         <div class="release-tag">Your program</div>
         <h2 class="release-title" id="quiz-title">${p.name}</h2>
         <p class="quiz-sub">${p.perWeek} \u00b7 ${goalLabel(a.goal)}</p>
+        ${quizReason(a.days, a.experience) ? `<p class="quiz-reason" id="quiz-reason">${quizReason(a.days, a.experience)}</p>` : ''}
         <p class="quiz-about">${p.about}</p>
         <p class="quiz-about">${p.cycle.map(d => p.days[d].name).join(' \u2192 ')}, then round again.</p>
-        <button class="release-btn" id="quiz-go" onclick="FORGE.quizFinish()">Start <i class="ti ti-check"></i></button>
+        <button class="release-btn" id="quiz-go" onclick="FORGE.quizFinish()">Start ${p.name} <i class="ti ti-check"></i></button>
+        <button class="action-btn quiz-own" id="quiz-own" onclick="FORGE.quizPickOwn()">Pick my own</button>
         <div class="quiz-foot">
           <button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>
           <span class="quiz-note">Change it any time in Settings.</span>
@@ -938,7 +959,31 @@ Store.saveActiveWorkout({
   }
 
   function quizBack() {
-    if (state.quiz && state.quiz.step > 0) { state.quiz.step--; renderQuiz(); }
+    const q = state.quiz;
+    if (!q) return;
+    if (q.picking) q.picking = false;          // back from the list to the suggestion
+    else if (q.step > 0) q.step--;
+    renderQuiz();
+  }
+
+  // The two answers that get fewer days than were offered (v0.44).
+  function quizReason(days, exp) {
+    if (days === 3 && exp === 'returning') return 'Starting at 2 days to rebuild.';
+    if (days >= 5 && exp === 'new') return 'Starting at 4 days while you learn the lifts.';
+    return '';
+  }
+
+  function quizPickOwn() {
+    if (!state.quiz) return;
+    state.quiz.picking = true;
+    renderQuiz();
+  }
+
+  function quizPick(id) {
+    if (!state.quiz || !PROGRAMS[id]) return;
+    const a = state.quiz.answers;
+    closeQuiz();
+    setProgram(id === 'ph-ppl' ? { id: id } : { id: id, goal: a.goal, days: a.days, experience: a.experience }, a.figure);
   }
 
   function closeQuiz() {
@@ -5135,7 +5180,7 @@ Store.saveActiveWorkout({
     plateApply,
     updatePairTotal,
     exitSandbox,
-    quizAnswer, quizBack, quizFinish, quizSkip, openProgramSheet, pickProgram, pickProgramGoal, retakeQuiz, setFigure
+    quizAnswer, quizBack, quizFinish, quizSkip, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, retakeQuiz, setFigure
   };
 
   // ===== BOOT =====

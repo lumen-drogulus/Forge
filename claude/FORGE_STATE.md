@@ -1,8 +1,8 @@
-# FORGE: current state (v0.43)
+# FORGE: current state (v0.44)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 16, 2026 (v0.43, cache v41)
+Last updated: December 16, 2026 (v0.44, cache v42)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.43 once its pull request merges (v0.42 merged as #26); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.44 once its pull request merges (v0.42 merged as #26, v0.43 as #27); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.42 and v0.43 are the two: nothing more ships until Jonny has checked at least v0.42 on his phone.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 passed a full check on Jonny's phone (December 16), so the cap was clear for v0.44; v0.44 is the one release now out unchecked.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -106,7 +106,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v41. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v42. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -175,6 +175,8 @@ Six programs, all gym only, no body-part split. Day ids are unique across every 
 - `FORGE_DATA.workouts` holds the active program's days first, then every other program's; `FORGE_DATA.allDays` holds every day's calendar entry; `dayById()` falls back to it. So a program you left still shows on the calendar, in recaps and history. `cycleDays` and `alternates` are the active program's only. Moves only on another program's days join the library, so Add exercise keeps every move.
 - Boot: `isFreshPhone()` = no program, no logs, no calendar marks, no workout in progress. A phone with history and no program is stamped `{ id: 'ph-ppl' }` (`stampLegacyProgram()`), so Jonny and the Uncle never see the quiz and nothing changes for them except the new Settings cards. A fresh phone gets the quiz after the splash, and its release is stamped silently.
 - Quiz (five taps): figure, days a week (2 to 6), experience (new / coming back / experienced), goal (stronger / muscle / general), Start. Skip on every screen: Full Body 3, general. Mapping (`quizProgram()`): 2 days Restart; 3 days new FB3, coming back Restart, experienced ULF; 4 days UL; 5 to 6 days new UL, otherwise Rolling PPL.
+- Result screen (v0.44): two ways out. Start <suggested program>, or Pick my own: the six programs in a list, the suggestion tagged, the quiz goal still setting the reps (`quizPickOwn()`, `quizPick(id)`; Back returns to the suggestion). When the quiz gives fewer days than picked, one amber line says why (`quizReason()`): 3 days and coming back, "Starting at 2 days to rebuild."; 5 or 6 days and new, "Starting at 4 days while you learn the lifts."
+- Later, not yet (Jonny, December 16): renaming or explaining the A and B day names; making calendar codes clear to new users.
 - Settings: Program card (name, days, goal) with Change program (goal buttons, the six programs, Retake the quiz; refused while a workout runs; asks first; keeps history). Form figures card: Male / Female. Only the male figure exists; both draw it, and the card says so. Charter wording for the quiz wasn't available to Claude; the questions are Claude's, approved by Jonny on December 16.
 - Restore keeps the phone's program and figure when the backup has none. Clear all data rebuilds PH-PPL in memory and shows the quiz.
 - Switching rebuilds in place (`applyProgram()` then `migrateCompletedDays()`, `refreshCycle()`), no reload. The new program starts at its first day unless its days were done before.
@@ -520,6 +522,10 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.44
+
+Added: `quizReason(days, exp)`, `quizPickOwn()`, `quizPick(id)` (both on FORGE). Changed: `renderQuiz()` draws the list while `state.quiz.picking`, the reason line and Pick my own on the result, and names the program on Start; `quizBack()` leaves the list first. CSS: `.quiz-reason`, `.quiz-own`, `.quiz-suggested`. No What's new card (only fresh phones see the quiz).
 
 ### v0.43
 

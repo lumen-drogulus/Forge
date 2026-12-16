@@ -1723,6 +1723,9 @@ body.sandbox .header-date { display: none; }
   font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary);
 }
 .quiz-note { font-size: 12px; color: var(--text-muted); text-align: right; }
+.quiz-reason { margin: -6px 0 12px; font-size: 14px; line-height: 1.45; color: var(--amber); }
+.quiz-own { margin-top: 8px; justify-content: center; }
+.quiz-suggested { margin-left: 6px; padding: 1px 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; vertical-align: middle; color: #0E0F11; background: var(--amber); border-radius: 2px; }
 .fig-pick { display: flex; gap: 6px; }
 .fig-pick .vib-toggle, .program-goals .vib-toggle { min-width: 0; }
 .program-goals { display: flex; gap: 6px; margin-bottom: 8px; }

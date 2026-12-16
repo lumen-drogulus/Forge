@@ -119,3 +119,43 @@ test('switching program in Settings keeps history readable', async ({ page }) =>
   const cd = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_completedDays')));
   expect(cd.map(c => c.dayId)).toContain('fb3-a');
 });
+
+test('the result explains fewer days, only when it gives fewer', async ({ page }) => {
+  const cases = [
+    [['Male', '3', 'Coming back', 'Get stronger'], 'Starting at 2 days to rebuild.'],
+    [['Male', '5', 'New to it', 'Get stronger'], 'Starting at 4 days while you learn the lifts.'],
+    [['Male', '6', 'New to it', 'Build muscle'], 'Starting at 4 days while you learn the lifts.'],
+    [['Male', '2', 'Coming back', 'Get stronger'], null],
+    [['Male', '3', 'New to it', 'Get stronger'], null],
+    [['Male', '4', 'New to it', 'Get stronger'], null],
+    [['Male', '6', 'Experienced', 'Get stronger'], null]
+  ];
+  await page.goto('/index.html');
+  await waitSplash(page);
+  for (const [labels, reason] of cases) {
+    await answer(page, labels);
+    if (reason) await expect(page.locator('#quiz-reason')).toHaveText(reason);
+    else await expect(page.locator('#quiz-reason')).toHaveCount(0);
+    for (let i = 0; i < 4; i++) await page.locator('.quiz-back').click();
+  }
+});
+
+test('the result offers the suggestion or a pick from the list', async ({ page }) => {
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await answer(page, ['Female', '3', 'New to it', 'Build muscle']);
+  await expect(page.locator('#quiz-go')).toContainText(/full body 3/i);
+  await page.locator('#quiz-own').click();
+  await expect(page.locator('.quiz-opt')).toHaveCount(6);
+  await expect(page.locator('.quiz-opt', { hasText: 'Suggested' })).toContainText('Full Body 3');
+  // Back returns to the suggestion, then into the list again.
+  await page.locator('.quiz-back').click();
+  await expect(page.locator('#quiz-go')).toBeVisible();
+  await page.locator('#quiz-own').click();
+  await page.locator('.quiz-opt', { hasText: 'Rolling PPL' }).click();
+  await expect(page.locator('#quiz-overlay')).toHaveCount(0);
+  await expect(page.locator('.ro-name')).toHaveText('Push');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
+  expect(s.program).toEqual({ id: 'rppl', goal: 'hypertrophy', days: 3, experience: 'new' });
+  expect(s.figure).toBe('female');
+});
