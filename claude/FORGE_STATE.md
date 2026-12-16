@@ -1,8 +1,8 @@
-# FORGE: current state (v0.46)
+# FORGE: current state (v0.46.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 16, 2026 (v0.46, cache v44)
+Last updated: December 16, 2026 (v0.46.1, cache v45)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix and the one release now out unchecked.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. v0.46 and v0.46.1 are out unchecked, so the next release waits for Jonny to check v0.46.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -106,7 +106,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v44. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v45. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -330,6 +330,8 @@ In memory only: `state.recapEntry` holds the log entry just saved, for the recap
 
 Sandbox: a copy of every `forge_*` key in sessionStorage `forge_sandbox`.
 
+Two doors into the sandbox: five fast taps on the header logo (asks first), or opening `index.html?sandbox` (v0.46.1, no confirm). The second is what the home screen shortcut in `manifest.json` opens: long-press the FORGE icon, Sandbox. `Sandbox.fromLink()` runs at boot inside `Sandbox.load()`, before anything reads storage, so it copies straight from localStorage (a live workout included) with no reload, then strips `?sandbox` from the address. Already in the sandbox, the link keeps the copy. `programs.js` reads settings before `app.js` runs, so on a link launch it reads the real settings, which are the same as the copy.
+
 ## Design
 
 "Machined": background #0E0F11, surfaces #121417 / #16181B / #1D2025, rules #23262B / #2B2F35, 2px corners. Day colours amber #F5A524 power, cyan #22C3E6 hypertrophy, green #4ADE80 calisthenics, violet #A78BFA Back & Core, rose #F472B6 kettlebell (v0.37), grey #8A9099 rest. Colour only where something is happening. Trend colours: green up, red #F87171 down, grey level.
@@ -353,6 +355,10 @@ Open work lives in GitHub Issues: https://github.com/lumen-drogulus/Forge/issues
 Labels: `high`, `medium`, `low` for priority; `jonny` for things only Jonny can do; `idea` for things offered but not approved. Add new work as an issue, not here. Close the issue in the pull request that fixes it ("Closes #N" in the description).
 
 What was finished stays below, as a record.
+
+### Closed on December 16 (v0.46.1)
+
+Home screen shortcut into the sandbox (Jonny's ask): a Sandbox app shortcut (long-press the icon, or drag it to the home screen) opens straight into the sandbox with no confirm. No What's new card. A phone picks up the new shortcut only when Chrome refreshes the installed app (can take a day); removing and re-adding the app forces it.
 
 ### Closed on December 16
 

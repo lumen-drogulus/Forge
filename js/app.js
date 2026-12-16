@@ -52,6 +52,27 @@
         const raw = sessionStorage.getItem('forge_sandbox');
         if (raw) { this.data = JSON.parse(raw); this.on = true; }
       } catch (e) {}
+      this.fromLink();
+    },
+    // Front door (v0.42): opening index.html?sandbox (the home screen shortcut)
+    // starts the sandbox with no confirm. Nothing has run yet, so localStorage
+    // already holds the real state, a live workout included. The address is
+    // cleaned straight away so a reload or a shared link doesn't re-trigger it.
+    fromLink() {
+      let asked = false;
+      try { asked = new URLSearchParams(location.search).has('sandbox'); } catch (e) {}
+      if (!asked) return;
+      try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+      if (this.on) return;   // already in: keep the copy you were playing with
+      const copy = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('forge_') === 0) copy[k.slice(6)] = localStorage.getItem(k);
+      }
+      try { sessionStorage.setItem('forge_sandbox', JSON.stringify(copy)); }
+      catch (e) { return; }   // no session storage: open normally, real data untouched
+      this.data = copy;
+      this.on = true;
     },
     save() {
       try { sessionStorage.setItem('forge_sandbox', JSON.stringify(this.data)); } catch (e) {}
