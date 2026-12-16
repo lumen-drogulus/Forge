@@ -101,13 +101,60 @@ const GOALS = {
       core     : { sets: 3, reps: "10-12", rpe: "8", rest: 45 },
       finisher : { sets: 2, reps: "max time", rpe: "-", rest: 45 }
     }
+  },
+  // v0.43, the quiz's "General fitness". Logged and compared like hypertrophy
+  // (volume) and drawn in the same colour; only the label and numbers differ.
+  general: {
+    type: "hypertrophy", label: "General", color: "cyan",
+    summary: "All-round fitness: moderate loads, steady reps, nothing to failure",
+    roles: {
+      primer   : { sets: 2, reps: "8", rpe: "6", rest: 45 },
+      main     : { sets: 3, reps: "8-10", rpe: "7-8", rest: 70 },
+      secondary: { sets: 3, reps: "10-12", rpe: "7-8", rest: 60 },
+      accessory: { sets: 3, reps: "12-15", rpe: "8", rest: 45 },
+      core     : { sets: 3, reps: "12-15", rpe: "7-8", rest: 45 },
+      finisher : { sets: 2, reps: "max time", rpe: "-", rest: 45 }
+    }
   }
+};
+
+// The goals the quiz offers, in its order. PH-PPL ignores them: its days
+// carry their own goals.
+const QUIZ_GOALS = [
+  { id: "power", label: "Get stronger", sub: "Heavier weights, fewer reps" },
+  { id: "hypertrophy", label: "Build muscle", sub: "Moderate weights, more reps" },
+  { id: "general", label: "General fitness", sub: "A bit of both, nothing to failure" }
+];
+
+// Shared warm-ups for the presets: a day can name one instead of writing its own.
+const WARMUPS = {
+  upper: { name: "Dynamic Warm-Up", duration: "5 minutes", movements: [
+    { name: "Arm Circles", fig: "arm-circles", text: "Arm circles, 10 forward and 10 back" },
+    { name: "Band Pull-Aparts", fig: "band-pull-apart", text: "Band pull-aparts, 15 reps" },
+    { name: "Scapular Push-Ups", fig: "scapular-pushup", text: "Scapular push-ups, 10 reps" },
+    { name: "Light First Set", fig: "bb-flat-bench", text: "One light set of the first press, 10-12 easy reps" }
+  ] },
+  lower: { name: "Dynamic Warm-Up", duration: "5 minutes", movements: [
+    { name: "Leg Swings", fig: ["leg-swing", "lateral-leg-swing"], text: "Leg swings, 10 each direction per leg" },
+    { name: "Hip Circles", fig: "hip-circles", text: "Hip circles, 8 each direction per leg" },
+    { name: "Bodyweight Squats", fig: "bw-squat", text: "Bodyweight squats, 10 slow reps to full depth" },
+    { name: "Glute Bridges", fig: "glute-bridge", text: "Glute bridges, 10 reps with a squeeze at the top" }
+  ] },
+  full: { name: "Dynamic Warm-Up", duration: "5 minutes", movements: [
+    { name: "Arm Circles", fig: "arm-circles", text: "Arm circles, 10 forward and 10 back" },
+    { name: "Bodyweight Squats", fig: "bw-squat", text: "Bodyweight squats, 10 slow reps" },
+    { name: "Cat-Cow", fig: "cat-cow", text: "Cat-cow, 8 slow reps" },
+    { name: "Glute Bridges", fig: "glute-bridge", text: "Glute bridges, 10 reps" }
+  ] }
 };
 
 const PROGRAMS = {
   "ph-ppl": {
     id: "ph-ppl",
     name: "PH-PPL",
+    title: "Power/Hypertrophy PPL",
+    perWeek: "6-day cycle",
+    about: "Push, pull and legs twice through: once heavy, once for volume, with bodyweight, Back & Core and kettlebell days to swap in. Jonny's program.",
     // The six slots the rotation walks through, in order. Rest is a calendar
     // mark, not a slot. A = power, B = hypertrophy.
     cycle: ["push-a", "pull-a", "legs-a", "push-b", "pull-b", "legs-b"],
@@ -440,16 +487,283 @@ const PROGRAMS = {
         ]
       }
     }
+  },
+
+  // ----- Presets (v0.43). Gym only. Their days take the goal picked in the
+  // quiz (goal: "$goal"), so the same split runs strength, muscle or general
+  // rep ranges. sets on a slot trims volume; reps always come from the goal,
+  // except on holds, which count seconds.
+
+  "fb-restart": {
+    id: "fb-restart",
+    name: "Full Body Restart",
+    perWeek: "2 days a week",
+    about: "Two full-body days on machines and cables. Easy to learn, easy to recover from. For starting out or coming back.",
+    cycle: ["fbr-a", "fbr-b"],
+    alternates: [],
+    days: {
+      "fbr-a": {
+        name: "Restart A", code: "R1", goal: "$goal", warmup: "full",
+        exercises: [
+          { move: "leg-press", tier: 1, role: "main", sets: 3 },
+          { move: "machine-chest-press", tier: 1, role: "main", sets: 3 },
+          { move: "seated-cable-row", tier: 1, role: "main", sets: 3 },
+          { move: "seated-leg-curl", tier: 2, role: "accessory", sets: 2 },
+          { move: "db-lateral-raise", tier: 2, role: "accessory", sets: 2 },
+          { move: "crunch-machine", tier: 2, role: "core", sets: 2 },
+          { move: "tricep-pushdown", tier: 3, role: "accessory", sets: 2 },
+          { move: "cable-curl", tier: 3, role: "accessory", sets: 2 }
+        ]
+      },
+      "fbr-b": {
+        name: "Restart B", code: "R2", goal: "$goal", warmup: "full",
+        exercises: [
+          { move: "hack-squat", tier: 1, role: "main", sets: 3 },
+          { move: "neutral-lat-pulldown", tier: 1, role: "main", sets: 3 },
+          { move: "machine-shoulder-press", tier: 1, role: "main", sets: 3 },
+          { move: "leg-extension", tier: 2, role: "accessory", sets: 2 },
+          { move: "pec-deck", tier: 2, role: "accessory", sets: 2 },
+          { move: "plank", tier: 2, role: "core", sets: 2, reps: "20-40s" },
+          { move: "reverse-pec-deck", tier: 3, role: "accessory", sets: 2 },
+          { move: "leg-press-calf-raise", tier: 3, role: "accessory", sets: 2 }
+        ]
+      }
+    }
+  },
+
+  "fb3": {
+    id: "fb3",
+    name: "Full Body 3",
+    perWeek: "3 days a week",
+    about: "Three full-body days, each built on a squat or hinge, a press and a pull. The default when you skip the quiz.",
+    cycle: ["fb3-a", "fb3-b", "fb3-c"],
+    alternates: [],
+    days: {
+      "fb3-a": {
+        name: "Full Body A", code: "F1", goal: "$goal", warmup: "full",
+        exercises: [
+          { move: "bb-back-squat", tier: 1, role: "main" },
+          { move: "db-bench-press", tier: 1, role: "main" },
+          { move: "seated-cable-row", tier: 1, role: "secondary" },
+          { move: "seated-leg-curl", tier: 2, role: "accessory" },
+          { move: "db-lateral-raise", tier: 2, role: "accessory" },
+          { move: "reverse-crunch", tier: 2, role: "core" },
+          { move: "tricep-pushdown", tier: 3, role: "accessory" },
+          { move: "db-curl", tier: 3, role: "accessory" }
+        ]
+      },
+      "fb3-b": {
+        name: "Full Body B", code: "F2", goal: "$goal", warmup: "full",
+        exercises: [
+          { move: "romanian-deadlift", tier: 1, role: "main" },
+          { move: "db-shoulder-press", tier: 1, role: "main" },
+          { move: "wide-lat-pulldown", tier: 1, role: "secondary" },
+          { move: "leg-extension", tier: 2, role: "accessory" },
+          { move: "face-pulls", tier: 2, role: "accessory" },
+          { move: "hanging-leg-raise", tier: 2, role: "core" },
+          { move: "standing-calf-raise", tier: 3, role: "accessory" },
+          { move: "db-hammer-curls", tier: 3, role: "accessory" }
+        ]
+      },
+      "fb3-c": {
+        name: "Full Body C", code: "F3", goal: "$goal", warmup: "full",
+        exercises: [
+          { move: "leg-press", tier: 1, role: "main" },
+          { move: "incline-bb-press", tier: 1, role: "main" },
+          { move: "chest-supported-row", tier: 1, role: "secondary" },
+          { move: "hip-thrust", tier: 2, role: "secondary" },
+          { move: "cable-lateral-raise", tier: 2, role: "accessory" },
+          { move: "back-extension", tier: 2, role: "core" },
+          { move: "cable-flyes", tier: 3, role: "accessory" },
+          { move: "crunch-machine", tier: 3, role: "core" }
+        ]
+      }
+    }
+  },
+
+  "ulf": {
+    id: "ulf",
+    name: "Upper/Lower/Full",
+    perWeek: "3 days a week",
+    about: "An upper day, a lower day and a full-body day with the heavy barbell lifts. For lifters who already know them.",
+    cycle: ["ulf-upper", "ulf-lower", "ulf-full"],
+    alternates: [],
+    days: {
+      "ulf-upper": {
+        name: "Upper", code: "UP", goal: "$goal", warmup: "upper",
+        exercises: [
+          { move: "bb-flat-bench", tier: 1, role: "main" },
+          { move: "bb-bent-row", tier: 1, role: "main" },
+          { move: "bb-overhead-press", tier: 1, role: "secondary" },
+          { move: "weighted-pullup", tier: 1, role: "secondary" },
+          { move: "db-lateral-raise", tier: 2, role: "accessory" },
+          { move: "tricep-pushdown", tier: 2, role: "accessory" },
+          { move: "bb-curls", tier: 2, role: "accessory" },
+          { move: "face-pulls", tier: 3, role: "accessory" },
+          { move: "cable-oh-tricep-ext", tier: 3, role: "accessory" }
+        ]
+      },
+      "ulf-lower": {
+        name: "Lower", code: "LO", goal: "$goal", warmup: "lower",
+        exercises: [
+          { move: "bb-back-squat", tier: 1, role: "main" },
+          { move: "romanian-deadlift", tier: 1, role: "main" },
+          { move: "leg-press", tier: 1, role: "secondary" },
+          { move: "lying-leg-curl", tier: 2, role: "accessory" },
+          { move: "standing-calf-raise", tier: 2, role: "accessory" },
+          { move: "hanging-leg-raise", tier: 2, role: "core" },
+          { move: "leg-extension", tier: 3, role: "accessory" },
+          { move: "hip-adduction", tier: 3, role: "accessory" }
+        ]
+      },
+      "ulf-full": {
+        name: "Full Body", code: "FB", goal: "$goal", warmup: "full",
+        exercises: [
+          { move: "conventional-deadlift", tier: 1, role: "main", sets: 3 },
+          { move: "incline-bb-press", tier: 1, role: "secondary" },
+          { move: "front-squat", tier: 1, role: "secondary" },
+          { move: "seated-cable-row", tier: 1, role: "secondary" },
+          { move: "cable-lateral-raise", tier: 2, role: "accessory" },
+          { move: "decline-plate-crunch", tier: 2, role: "core" },
+          { move: "db-hammer-curls", tier: 2, role: "accessory" },
+          { move: "rear-delt-flyes", tier: 3, role: "accessory" },
+          { move: "seated-calf-raise", tier: 3, role: "accessory" }
+        ]
+      }
+    }
+  },
+
+  "ul4": {
+    id: "ul4",
+    name: "Upper/Lower",
+    perWeek: "4 days a week",
+    about: "Upper body, lower body, twice a week each. The A days lead with barbells, the B days with dumbbells and machines.",
+    cycle: ["ul-upper-a", "ul-lower-a", "ul-upper-b", "ul-lower-b"],
+    alternates: [],
+    days: {
+      "ul-upper-a": {
+        name: "Upper A", code: "UA", goal: "$goal", warmup: "upper",
+        exercises: [
+          { move: "bb-flat-bench", tier: 1, role: "main" },
+          { move: "bb-bent-row", tier: 1, role: "main" },
+          { move: "db-shoulder-press", tier: 1, role: "secondary" },
+          { move: "wide-lat-pulldown", tier: 1, role: "secondary" },
+          { move: "db-lateral-raise", tier: 2, role: "accessory" },
+          { move: "tricep-pushdown", tier: 2, role: "accessory" },
+          { move: "db-curl", tier: 3, role: "accessory" },
+          { move: "face-pulls", tier: 3, role: "accessory" }
+        ]
+      },
+      "ul-lower-a": {
+        name: "Lower A", code: "LA", goal: "$goal", warmup: "lower",
+        exercises: [
+          { move: "bb-back-squat", tier: 1, role: "main" },
+          { move: "romanian-deadlift", tier: 1, role: "secondary" },
+          { move: "leg-extension", tier: 1, role: "accessory" },
+          { move: "seated-leg-curl", tier: 2, role: "accessory" },
+          { move: "standing-calf-raise", tier: 2, role: "accessory" },
+          { move: "reverse-crunch", tier: 2, role: "core" },
+          { move: "hip-abduction", tier: 3, role: "accessory" },
+          { move: "back-extension", tier: 3, role: "core" }
+        ]
+      },
+      "ul-upper-b": {
+        name: "Upper B", code: "UB", goal: "$goal", warmup: "upper",
+        exercises: [
+          { move: "db-incline-press", tier: 1, role: "main" },
+          { move: "neutral-lat-pulldown", tier: 1, role: "main" },
+          { move: "machine-chest-press", tier: 1, role: "secondary" },
+          { move: "tbar-row", tier: 1, role: "secondary" },
+          { move: "cable-lateral-raise", tier: 2, role: "accessory" },
+          { move: "cable-oh-tricep-ext", tier: 2, role: "accessory" },
+          { move: "preacher-curl", tier: 3, role: "accessory" },
+          { move: "reverse-pec-deck", tier: 3, role: "accessory" }
+        ]
+      },
+      "ul-lower-b": {
+        name: "Lower B", code: "LB", goal: "$goal", warmup: "lower",
+        exercises: [
+          { move: "hack-squat", tier: 1, role: "main" },
+          { move: "hip-thrust", tier: 1, role: "secondary" },
+          { move: "lying-leg-curl", tier: 1, role: "accessory" },
+          { move: "leg-press", tier: 2, role: "secondary" },
+          { move: "seated-calf-raise", tier: 2, role: "accessory" },
+          { move: "hanging-leg-raise", tier: 2, role: "core" },
+          { move: "hip-adduction", tier: 3, role: "accessory" },
+          { move: "crunch-machine", tier: 3, role: "core" }
+        ]
+      }
+    }
+  },
+
+  "rppl": {
+    id: "rppl",
+    name: "Rolling PPL",
+    perWeek: "4 to 6 days a week",
+    about: "Push, pull, legs, then round again. Train 4, 5 or 6 days a week: the cycle just rolls on from wherever you left off.",
+    cycle: ["rppl-push", "rppl-pull", "rppl-legs"],
+    alternates: [],
+    days: {
+      "rppl-push": {
+        name: "Push", code: "P", goal: "$goal", warmup: "upper",
+        exercises: [
+          { move: "bb-flat-bench", tier: 1, role: "main" },
+          { move: "db-shoulder-press", tier: 1, role: "secondary" },
+          { move: "db-incline-press", tier: 1, role: "secondary" },
+          { move: "db-lateral-raise", tier: 1, role: "accessory" },
+          { move: "tricep-pushdown", tier: 2, role: "accessory" },
+          { move: "cable-flyes", tier: 2, role: "accessory" },
+          { move: "cable-oh-tricep-ext", tier: 3, role: "accessory" },
+          { move: "cable-lateral-raise", tier: 3, role: "accessory" }
+        ]
+      },
+      "rppl-pull": {
+        name: "Pull", code: "B", goal: "$goal", warmup: "upper",
+        exercises: [
+          { move: "bb-bent-row", tier: 1, role: "main" },
+          { move: "weighted-pullup", tier: 1, role: "secondary" },
+          { move: "seated-cable-row", tier: 1, role: "secondary" },
+          { move: "face-pulls", tier: 1, role: "accessory" },
+          { move: "bb-curls", tier: 2, role: "accessory" },
+          { move: "db-hammer-curls", tier: 2, role: "accessory" },
+          { move: "rear-delt-flyes", tier: 3, role: "accessory" },
+          { move: "db-shrugs", tier: 3, role: "accessory" }
+        ]
+      },
+      "rppl-legs": {
+        name: "Legs", code: "L", goal: "$goal", warmup: "lower",
+        exercises: [
+          { move: "bb-back-squat", tier: 1, role: "main" },
+          { move: "romanian-deadlift", tier: 1, role: "secondary" },
+          { move: "leg-press", tier: 1, role: "secondary" },
+          { move: "lying-leg-curl", tier: 1, role: "accessory" },
+          { move: "standing-calf-raise", tier: 2, role: "accessory" },
+          { move: "hanging-leg-raise", tier: 2, role: "core" },
+          { move: "leg-extension", tier: 3, role: "accessory" },
+          { move: "back-extension", tier: 3, role: "core" }
+        ]
+      }
+    }
   }
+
 };
 
-// The program this copy runs. One for now.
-const ACTIVE_PROGRAM = "ph-ppl";
+// ----- Building -----
 
-function buildProgram(p) {
+// Estimated minutes when a day doesn't give its own: fitted to PH-PPL's
+// hand-set numbers (about 2.4 min a set plus half the rest).
+function estimateMinutes(exercises) {
+  let sets = 0, rest = 0;
+  exercises.forEach(e => { sets += e.sets; rest += e.sets * e.rest; });
+  return Math.round(2.4 * sets + rest / 120);
+}
+
+// goal: the goal picked in the quiz, used by days whose goal is "$goal".
+function buildProgram(p, goal) {
+  const goalOf = d => GOALS[d.goal === '$goal' ? (goal || 'general') : d.goal];
   const dayMeta = (id, alt) => {
     const d = p.days[id];
-    const g = d && GOALS[d.goal];
+    const g = d && goalOf(d);
     if (!g) throw new Error('FORGE program: bad day ' + id);
     const meta = { id: id, name: d.name, type: g.type, label: d.label || g.label, color: d.color || g.color, code: d.code };
     if (alt) meta.advancesByDefault = !d.bonus;
@@ -469,14 +783,20 @@ function buildProgram(p) {
   };
   const workout = (id, alt) => {
     const d = p.days[id];
-    const g = GOALS[d.goal];
+    const g = goalOf(d);
     const w = { id: id, name: d.name, type: g.type, label: d.label || g.label };
     if (alt) w.code = d.code;
     w.goal = d.summary || g.summary;
-    w.minutesBySize = Object.assign({}, d.minutes);
-    w.warmup = d.warmup;
     w.exercises = expandMoves(d.exercises.map(s => slot(s, g)));
-    return w;
+    if (d.minutes) w.minutesBySize = Object.assign({}, d.minutes);
+    else {
+      const upTo = t => w.exercises.filter(e => e.tier <= t);
+      w.minutesBySize = { light: estimateMinutes(upTo(1)), normal: estimateMinutes(upTo(2)), extended: estimateMinutes(upTo(3)) };
+    }
+    w.warmup = typeof d.warmup === 'string' ? WARMUPS[d.warmup] : d.warmup;
+    // Key order as before v0.43 (the snapshot test compares JSON).
+    return { id: w.id, name: w.name, type: w.type, label: w.label, ...(alt ? { code: w.code } : {}),
+             goal: w.goal, minutesBySize: w.minutesBySize, warmup: w.warmup, exercises: w.exercises };
   };
   const workouts = {};
   const alternates = {};
@@ -490,4 +810,64 @@ function buildProgram(p) {
   };
 }
 
-Object.assign(FORGE_DATA, buildProgram(PROGRAMS[ACTIVE_PROGRAM]));
+// ----- Which program this phone runs (v0.43) -----
+// The choice lives in settings.program: { id, goal, days, experience }. No
+// choice means PH-PPL: every phone that had data before v0.43 runs it, and
+// app.js stamps that choice on first boot. A fresh phone sees the quiz.
+const DEFAULT_PROGRAM = "ph-ppl";      // no choice saved (existing phones)
+const SKIP_PROGRAM = { id: "fb3", goal: "general" };   // the quiz's Skip
+
+// Reads settings the way Store does, before app.js loads (sandbox first).
+function savedProgramChoice() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const sand = sessionStorage.getItem('forge_sandbox');
+    const raw = sand ? JSON.parse(sand).settings : localStorage.getItem('forge_settings');
+    const s = raw ? JSON.parse(raw) : null;
+    return (s && s.program && PROGRAMS[s.program.id]) ? s.program : null;
+  } catch (e) { return null; }
+}
+
+// Fills FORGE_DATA for a choice. Days of every other program are built too:
+// workouts holds them after the active program's days, and allDays has their
+// calendar entries, so history from a program you left still reads (calendar
+// codes, colours, recaps). Moves that are only on another program's days join
+// the library, so Add exercise and history keep them.
+function applyProgram(choice) {
+  const id = (choice && PROGRAMS[choice.id]) ? choice.id : DEFAULT_PROGRAM;
+  const goal = (choice && GOALS[choice.goal]) ? choice.goal : 'general';
+  const active = buildProgram(PROGRAMS[id], goal);
+  const workouts = Object.assign({}, active.workouts);
+  const allDays = {};
+  active.cycleDays.forEach(d => { allDays[d.id] = d; });
+  Object.values(active.alternates).forEach(d => { allDays[d.id] = d; });
+  Object.keys(PROGRAMS).filter(k => k !== id).forEach(k => {
+    const other = buildProgram(PROGRAMS[k], goal);
+    other.cycleDays.concat(Object.values(other.alternates)).forEach(d => {
+      if (!allDays[d.id]) allDays[d.id] = d;
+    });
+    Object.keys(other.workouts).forEach(w => { if (!workouts[w]) workouts[w] = other.workouts[w]; });
+  });
+  const onDays = {};
+  Object.values(active.workouts).forEach(w => w.exercises.forEach(e => { onDays[e.id] = true; }));
+  const library = BASE_LIBRARY.slice();
+  library.forEach(e => { onDays[e.id] = true; });
+  Object.keys(workouts).forEach(w => workouts[w].exercises.forEach(e => {
+    if (onDays[e.id]) return;
+    onDays[e.id] = true;
+    const copy = Object.assign({}, e);
+    delete copy.isPrimer; delete copy.isFinisher; delete copy.finisherProgression; delete copy.role;
+    if (copy.tip !== MOVES[e.id].tip) copy.tip = MOVES[e.id].tip;
+    library.push(copy);
+  }));
+  Object.assign(FORGE_DATA, active, {
+    workouts: workouts,
+    allDays: allDays,
+    library: library,
+    program: { id: id, goal: goal, name: PROGRAMS[id].title || PROGRAMS[id].name }
+  });
+  return FORGE_DATA.program;
+}
+
+const BASE_LIBRARY = FORGE_DATA.library;
+applyProgram(savedProgramChoice());

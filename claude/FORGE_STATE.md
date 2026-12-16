@@ -1,8 +1,8 @@
-# FORGE: current state (v0.42)
+# FORGE: current state (v0.43)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 16, 2026 (v0.42, cache v40)
+Last updated: December 16, 2026 (v0.43, cache v41)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.42 once its pull request merges; Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.43 once its pull request merges (v0.42 merged as #26); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.42 and v0.43 are the two: nothing more ships until Jonny has checked at least v0.42 on his phone.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -99,14 +99,14 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `programs.js`, `figures.js`, `moves.js`, `app.js` |
 | `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, sheetsWebhookUrl, sheetsViewUrl, halveDumbbellHistory? }` |
 | `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,040 lines |
-| `js/programs.js` | The program format, `GOALS`, the PH-PPL program and `buildProgram()` (v0.42), about 480 lines |
+| `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/app.js` | Everything the app does, about 4,850 lines |
 | `js/figures.js`, `js/moves.js` | Figure engine and figures. Built files |
 | `css/styles.css` | Styles, with the `@font-face` rules at the top, about 1,770 lines |
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v40. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v41. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -155,7 +155,31 @@ EQUIPMENT = barbell, ez-bar, dumbbell, kettlebell, cable, machine, bench, rack, 
 - `buildProgram(p)` turns a program into the old shapes (`programName`, `cycleDays`, `alternates`, `workouts`), so `app.js` did not change. `ACTIVE_PROGRAM` picks which one; there is one.
 - Built exercise objects gain `role` (and `equip` from the move). Logs never store exercise objects, so saved data is untouched.
 - Guard: `tests/program.spec.js` checks the built FORGE_DATA equals a v0.41 snapshot (`tests/fixtures/ph-ppl-v041.json`), ignoring only `role` and `equip`, and that every program, goal and move tag is valid. Changing PH-PPL on purpose means rebuilding that snapshot in the same pull request and saying so.
-- Not yet: the new splits (next pull request), choosing a program, custom programs, any equipment filter, a per-move "each side" flag (the "ea" in reps is still typed per slot).
+- Not yet: custom programs, any equipment filter, home-gym versions, a per-move "each side" flag (the "ea" in reps is still typed per slot; Jonny, December 16: leave it).
+
+## Presets and the quiz (v0.43)
+
+Six programs, all gym only, no body-part split. Day ids are unique across every program (logs and the calendar key on them; the test checks).
+
+| Program | id | Days (code) | For |
+|---|---|---|---|
+| Full Body Restart | `fb-restart` | Restart A (R1), Restart B (R2) | 2 days; or 3 days coming back. Machines and cables, trimmed sets |
+| Full Body 3 | `fb3` | Full Body A, B, C (F1 F2 F3) | 3 days, new. The Skip default (goal general) |
+| Upper/Lower/Full | `ulf` | Upper (UP), Lower (LO), Full Body (FB) | 3 days, experienced. Barbell lifts |
+| Upper/Lower | `ul4` | Upper A, Lower A, Upper B, Lower B (UA LA UB LB) | 4 days; or 5 to 6 days and new |
+| Rolling PPL | `rppl` | Push (P), Pull (B), Legs (L) | 5 to 6 days, coming back or experienced. Rolls on, no fixed week |
+| Power/Hypertrophy PPL | `ph-ppl` | unchanged | Jonny's. Never offered by the quiz; pickable in Settings |
+
+- Preset days have `goal: "$goal"`: the goal picked in the quiz fills it (power, hypertrophy, or the new `general`: type hypertrophy, cyan, label General, 3 × 8-10 mains). Slots never set reps except holds (plank 20-40s); a few trim sets. No primers or finishers, no alternates, no kettlebell moves. Warm-ups are shared (`WARMUPS.upper / lower / full`). Minutes are estimated (`estimateMinutes()`, fitted to PH-PPL: 2.4 min a set plus half the rest).
+- The choice is `settings.program = { id, goal, days, experience }` and `settings.figure = 'male' | 'female'`, so backups carry them. `programs.js` reads settings itself before `app.js` loads (sandbox first) and builds that program; no choice = PH-PPL.
+- `FORGE_DATA.workouts` holds the active program's days first, then every other program's; `FORGE_DATA.allDays` holds every day's calendar entry; `dayById()` falls back to it. So a program you left still shows on the calendar, in recaps and history. `cycleDays` and `alternates` are the active program's only. Moves only on another program's days join the library, so Add exercise keeps every move.
+- Boot: `isFreshPhone()` = no program, no logs, no calendar marks, no workout in progress. A phone with history and no program is stamped `{ id: 'ph-ppl' }` (`stampLegacyProgram()`), so Jonny and the Uncle never see the quiz and nothing changes for them except the new Settings cards. A fresh phone gets the quiz after the splash, and its release is stamped silently.
+- Quiz (five taps): figure, days a week (2 to 6), experience (new / coming back / experienced), goal (stronger / muscle / general), Start. Skip on every screen: Full Body 3, general. Mapping (`quizProgram()`): 2 days Restart; 3 days new FB3, coming back Restart, experienced ULF; 4 days UL; 5 to 6 days new UL, otherwise Rolling PPL.
+- Settings: Program card (name, days, goal) with Change program (goal buttons, the six programs, Retake the quiz; refused while a workout runs; asks first; keeps history). Form figures card: Male / Female. Only the male figure exists; both draw it, and the card says so. Charter wording for the quiz wasn't available to Claude; the questions are Claude's, approved by Jonny on December 16.
+- Restore keeps the phone's program and figure when the backup has none. Clear all data rebuilds PH-PPL in memory and shows the quiz.
+- Switching rebuilds in place (`applyProgram()` then `migrateCompletedDays()`, `refreshCycle()`), no reload. The new program starts at its first day unless its days were done before.
+- Tests: `tests/quiz.spec.js` (fresh phone and the five taps, the mapping, Skip, a v0.42 phone keeps PH-PPL with no quiz, switching keeps the calendar). The smoke tests now start as a PH-PPL phone (settings seeded, What's new suppressed).
+- Calendar key and the picker hide empty Alternates sections. The key's size minutes still describe PH-PPL (redesign coming).
 
 ## data.js shape (v0.34, kb added v0.37, library v0.38, days moved out v0.42)
 
@@ -269,11 +293,11 @@ logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name
 prs            { [id]: { name, mode: 'weight', weight, entered, weightMode, reps, e1rm, date, prVersion: 3, perHand? }
                      | { name, mode: 'reps', bestReps, date, prVersion: 3 }
                      | { name, mode: 'time', bestTime, isTime, date, prVersion: 2 } }
-settings       { bodyWeight, weightUnit, workoutSize, sizeShift, bwModes, restVolume, restVibrate }
+settings       { bodyWeight, weightUnit, workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure? }   (program, figure v0.43)
 completedDays  [ { date, type, dayId, size, completedAt, slotId, manual? } ]   rebuilt every boot
 activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, skippedExercises, activeWorkoutLog, workoutStartTime } | null   cleared on the recap screen (v0.34)
 lastBackup     ISO time of the last share or download
-seenRelease    "v0.41"   (v0.38.1 and v0.38.2 had no card)
+seenRelease    "v0.43"   (v0.38.1, v0.38.2 and v0.42 had no card)
 ```
 
 Set: `{ weight, entered, reps, repsDisplay, display, timestamp, perHand? }`. `weight` is total load on BW± moves and one hand on paired moves. Timed moves keep seconds in `reps`. Cardio sets: `{ weight: 0, reps: 0, display, cardio: { min, dist, level } }`.
@@ -496,6 +520,14 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.43
+
+Added (`app.js`): `isFreshPhone()`, `stampLegacyProgram()`, `quizProgram(days, exp)`, `QUIZ_STEPS`, `showQuiz()`, `renderQuiz()`, `quizAnswer(i)`, `quizBack()`, `closeQuiz()`, `quizFinish()`, `quizSkip()`, `setProgram(choice, figure)`, `programChoice()`, `goalLabel(id)`, `renderProgramCard(settings)`, `setFigure(f)`, `openProgramSheet()`, `programGoalButtons(goal)`, `pickProgramGoal(g)`, `pickProgram(id)`, `retakeQuiz()`; the FORGE ones exported. `programs.js`: `general` goal, `QUIZ_GOALS`, `WARMUPS`, five presets, `estimateMinutes()`, `savedProgramChoice()`, `applyProgram(choice)`, `DEFAULT_PROGRAM`, `SKIP_PROGRAM`, `BASE_LIBRARY`; `buildProgram(p, goal)`.
+
+Changed: `dayById()` falls back to `FORGE_DATA.allDays`; `init()` stamps or flags the quiz; `hideSplash()` shows the quiz instead of What's new on a fresh phone; `openPickerSheet()` and `openKeySheet()` skip empty sections; `importData()` keeps program and figure, then applies the program; `clearData()` applies PH-PPL and shows the quiz; `renderSettings()` adds the Program and Form figures cards; `RELEASES` gains v0.43 (written for the Uncle).
+
+CSS: `.quiz-card`, `.quiz-dots`, `.quiz-dot`, `.quiz-sub`, `.quiz-about`, `.quiz-opts`, `.quiz-row`, `.quiz-opt`, `.quiz-opt-label`, `.quiz-opt-sub`, `.quiz-foot`, `.quiz-back`, `.quiz-skip`, `.quiz-note`, `.fig-pick`, `.program-goals`. The quiz reuses `.release-overlay`, `.release-card`, `.release-title`, `.release-btn`.
 
 ### v0.42
 

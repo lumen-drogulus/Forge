@@ -1,14 +1,25 @@
 // FORGE smoke tests. Five checks that the app's core path still works.
-// Every test starts in a fresh, empty browser: no real phone data is touched.
+// Every test starts in a fresh browser: no real phone data is touched.
 const { test, expect } = require('@playwright/test');
+
+// Since v0.43 a phone with nothing on it opens on the program quiz
+// (tests/quiz.spec.js). These checks are about the core path on a phone that
+// runs PH-PPL, as Jonny's and the Uncle's do, so each test starts with the
+// program chosen and nothing else saved.
+const PH_PPL_SETTINGS = { bodyWeight: 180, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 
 // Open the app and wait for the splash (2 s, then a 0.6 s fade) to go.
 async function openApp(page) {
+  await page.addInitScript(s => {
+    if (localStorage.getItem('forge_settings')) return;
+    localStorage.setItem('forge_settings', JSON.stringify(s));
+    localStorage.setItem('forge_seenRelease', JSON.stringify('v9.99'));   // no What's new card
+  }, PH_PPL_SETTINGS);
   await page.goto('/index.html');
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
 }
 
-// Home > Start > confirm on the start sheet. A fresh phone starts on Push A.
+// Home > Start > confirm on the start sheet. A PH-PPL phone with no history starts on Push A.
 async function startWorkout(page) {
   await page.locator('.start-btn').click();
   await page.locator('.start-confirm').click();

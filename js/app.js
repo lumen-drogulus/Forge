@@ -490,9 +490,12 @@
     renderHome(document.getElementById('main-content'));
   }
 
+  // v0.43: then the days of every other program (allDays), so the calendar,
+  // recaps and history keep reading a program you switched away from.
   function dayById(id) {
     return FORGE_DATA.cycleDays.find(d => d.id === id)
         || (FORGE_DATA.alternates && FORGE_DATA.alternates[id])
+        || (FORGE_DATA.allDays && FORGE_DATA.allDays[id])
         || null;
   }
 
@@ -691,6 +694,10 @@
   // ===== INIT =====
   function init() {
     playSplash();   // start the logo strike right away
+    // v0.43: a phone with history and no program choice ran PH-PPL: say so,
+    // so nothing about it ever changes. A phone with nothing gets the quiz.
+    state.needsQuiz = isFreshPhone();
+    stampLegacyProgram();
     migrateSizeShift();
     var settings = Store.getSettings();
     state.bodyWeight = settings.bodyWeight || 180;
@@ -819,8 +826,246 @@ Store.saveActiveWorkout({
     setTimeout(() => {
       const splash = document.getElementById('splash');
       if (splash) { splash.classList.add('hidden'); setTimeout(() => splash.remove(), 600); }
-      maybeShowRelease();
+      if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
+      else maybeShowRelease();
     }, 2000);
+  }
+
+  // ===== PROGRAMS: QUIZ AND SWITCHING (v0.43) =====
+  // The programs, the goals and applyProgram() live in programs.js. The choice
+  // is settings.program = { id, goal, days, experience }; settings.figure is
+  // 'male' or 'female' (the form figures; only the male one is drawn so far).
+
+  // Nothing on this phone at all: no choice, no history, no calendar marks,
+  // no workout in progress.
+  function isFreshPhone() {
+    const s = Store.get('settings');
+    if (s && s.program) return false;
+    return Object.keys(Store.getLogs()).length === 0
+        && Store.getCompletedDays().length === 0
+        && !Store.getActiveWorkout();
+  }
+
+  // Phones from before v0.43 ran PH-PPL with no choice saved. Write it down.
+  function stampLegacyProgram() {
+    const s = Store.get('settings');
+    if (s && s.program) return;
+    if (isFreshPhone()) return;
+    const settings = Store.getSettings();
+    settings.program = { id: 'ph-ppl' };
+    Store.saveSettings(settings);
+  }
+
+  // Days a week and experience pick the split; the goal picks the rep ranges.
+  function quizProgram(days, exp) {
+    if (days <= 2) return 'fb-restart';
+    if (days === 3) return exp === 'experienced' ? 'ulf' : exp === 'returning' ? 'fb-restart' : 'fb3';
+    if (days === 4) return 'ul4';
+    return exp === 'new' ? 'ul4' : 'rppl';
+  }
+
+  const QUIZ_STEPS = [
+    { key: 'figure', title: 'Who\u2019s training?', sub: 'Picks the figure that demonstrates each move. You can change it in Settings.',
+      opts: [['male', 'Male', ''], ['female', 'Female', '']] },
+    { key: 'days', title: 'Days a week?', sub: 'How many days you can usually get to the gym.',
+      opts: [[2, '2', ''], [3, '3', ''], [4, '4', ''], [5, '5', ''], [6, '6', '']] },
+    { key: 'experience', title: 'Lifting experience?', sub: '',
+      opts: [['new', 'New to it', 'Never followed a program'], ['returning', 'Coming back', 'Lifted before, time off since'], ['experienced', 'Experienced', 'A year or more, at home with the barbell lifts']] },
+    { key: 'goal', title: 'Main goal?', sub: '',
+      opts: QUIZ_GOALS.map(g => [g.id, g.label, g.sub]) }
+  ];
+
+  function showQuiz() {
+    if (document.getElementById('quiz-overlay')) return;
+    state.quiz = { step: 0, answers: {} };
+    const el = document.createElement('div');
+    el.className = 'release-overlay quiz-overlay';
+    el.id = 'quiz-overlay';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'quiz-title');
+    document.body.appendChild(el);
+    renderQuiz();
+  }
+
+  function renderQuiz() {
+    const el = document.getElementById('quiz-overlay');
+    if (!el || !state.quiz) return;
+    const q = state.quiz;
+    const total = QUIZ_STEPS.length + 1;
+    const dots = Array.from({ length: total }, (_, i) => `<span class="quiz-dot${i <= q.step ? ' on' : ''}"></span>`).join('');
+    let body;
+    if (q.step < QUIZ_STEPS.length) {
+      const st = QUIZ_STEPS[q.step];
+      body = `
+        <h2 class="release-title" id="quiz-title">${st.title}</h2>
+        ${st.sub ? `<p class="quiz-sub">${st.sub}</p>` : ''}
+        <div class="quiz-opts${st.key === 'days' ? ' quiz-row' : ''}">
+          ${st.opts.map((o, i) => `
+          <button class="quiz-opt" onclick="FORGE.quizAnswer(${i})">
+            <span class="quiz-opt-label">${o[1]}</span>${o[2] ? `<span class="quiz-opt-sub">${o[2]}</span>` : ''}
+          </button>`).join('')}
+        </div>
+        <div class="quiz-foot">
+          ${q.step > 0 ? `<button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>` : '<span></span>'}
+          <button class="quiz-skip" onclick="FORGE.quizSkip()">Skip</button>
+        </div>`;
+    } else {
+      const a = q.answers;
+      const p = PROGRAMS[quizProgram(a.days, a.experience)];
+      body = `
+        <div class="release-tag">Your program</div>
+        <h2 class="release-title" id="quiz-title">${p.name}</h2>
+        <p class="quiz-sub">${p.perWeek} \u00b7 ${goalLabel(a.goal)}</p>
+        <p class="quiz-about">${p.about}</p>
+        <p class="quiz-about">${p.cycle.map(d => p.days[d].name).join(' \u2192 ')}, then round again.</p>
+        <button class="release-btn" id="quiz-go" onclick="FORGE.quizFinish()">Start <i class="ti ti-check"></i></button>
+        <div class="quiz-foot">
+          <button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>
+          <span class="quiz-note">Change it any time in Settings.</span>
+        </div>`;
+    }
+    el.innerHTML = `<div class="release-card quiz-card"><div class="quiz-dots">${dots}</div>${body}</div>`;
+  }
+
+  function quizAnswer(i) {
+    const q = state.quiz;
+    if (!q || q.step >= QUIZ_STEPS.length) return;
+    const st = QUIZ_STEPS[q.step];
+    q.answers[st.key] = st.opts[i][0];
+    q.step++;
+    renderQuiz();
+  }
+
+  function quizBack() {
+    if (state.quiz && state.quiz.step > 0) { state.quiz.step--; renderQuiz(); }
+  }
+
+  function closeQuiz() {
+    state.quiz = null;
+    state.needsQuiz = false;
+    const el = document.getElementById('quiz-overlay');
+    if (el) el.remove();
+  }
+
+  function quizFinish() {
+    const a = state.quiz.answers;
+    closeQuiz();
+    setProgram({ id: quizProgram(a.days, a.experience), goal: a.goal, days: a.days, experience: a.experience }, a.figure);
+  }
+
+  // Skip: Full Body 3, general fitness. A figure already picked is kept.
+  function quizSkip() {
+    const a = (state.quiz && state.quiz.answers) || {};
+    closeQuiz();
+    setProgram(Object.assign({}, SKIP_PROGRAM), a.figure || Store.getSettings().figure || 'male');
+  }
+
+  // Saves a choice and rebuilds the program in place. History is untouched:
+  // logs are keyed by day and move, and every program's days stay known.
+  function setProgram(choice, figure) {
+    const settings = Store.getSettings();
+    settings.program = choice;
+    if (figure) settings.figure = figure;
+    Store.saveSettings(settings);
+    applyProgram(choice);
+    state.pickedDayId = null;
+    state.countsAsSlot = null;
+    migrateCompletedDays();
+    refreshCycle();
+    renderTab(state.currentTab === 'settings' ? 'settings' : 'home');
+  }
+
+  function programChoice() {
+    return Store.getSettings().program || { id: 'ph-ppl' };
+  }
+
+  function goalLabel(id) {
+    const g = QUIZ_GOALS.find(x => x.id === id);
+    return g ? g.label : '';
+  }
+
+  function renderProgramCard(settings) {
+    const c = programChoice();
+    const p = PROGRAMS[c.id] || PROGRAMS['ph-ppl'];
+    const preset = p.id !== 'ph-ppl';
+    const fig = settings.figure === 'female' ? 'female' : 'male';
+    return `
+        <div class="warmup-card settings-field">
+          <span class="settings-k">Program</span>
+          <div class="settings-next">${p.title || p.name}</div>
+          <div class="settings-help">${p.perWeek}${preset ? ' \u00b7 ' + goalLabel(c.goal) : ''}</div>
+          <button class="action-btn" onclick="FORGE.openProgramSheet()"><i class="ti ti-barbell"></i> Change program</button>
+        </div>
+        <div class="warmup-card settings-field">
+          <div class="settings-row">
+            <span class="settings-k">Form figures</span>
+            <span class="fig-pick">
+              <button class="action-btn vol-test vib-toggle${fig === 'male' ? ' on' : ''}" onclick="FORGE.setFigure('male')" aria-pressed="${fig === 'male'}">Male</button>
+              <button class="action-btn vol-test vib-toggle${fig === 'female' ? ' on' : ''}" onclick="FORGE.setFigure('female')" aria-pressed="${fig === 'female'}">Female</button>
+            </span>
+          </div>
+          <div class="settings-help">The female figures aren\u2019t drawn yet. Until they are, both show the same figure.</div>
+        </div>`;
+  }
+
+  function setFigure(f) {
+    const settings = Store.getSettings();
+    settings.figure = f === 'female' ? 'female' : 'male';
+    Store.saveSettings(settings);
+    if (state.currentTab === 'settings') renderTab('settings');
+  }
+
+  function openProgramSheet() {
+    const c = programChoice();
+    state.programSheetGoal = c.goal || 'general';
+    const rows = Object.values(PROGRAMS).map(p => `
+        <button class="pick-row ${p.id === c.id ? 'selected' : ''}" onclick="FORGE.pickProgram('${p.id}')">
+          <span class="pick-body">
+            <span class="pick-name">${p.title || p.name}</span>
+            <span class="pick-sub">${p.perWeek} \u00b7 ${p.cycle.length} days in the cycle</span>
+          </span>
+          ${p.id === c.id ? '<i class="ti ti-check"></i>' : ''}
+        </button>`).join('');
+    document.getElementById('info-panel-content').innerHTML = `
+      <div class="info-panel-title">Program</div>
+      <div class="sheet-section-label">Goal</div>
+      <div class="program-goals" id="program-goal-row">${programGoalButtons(state.programSheetGoal)}</div>
+      <div class="sheet-note">Sets the reps on the five newer programs. Power/Hypertrophy PPL keeps its own.</div>
+      <div class="sheet-section-label">Programs</div>
+      ${rows}
+      <button class="action-btn" onclick="FORGE.retakeQuiz()"><i class="ti ti-rotate-2"></i> Retake the quiz</button>
+      <div class="sheet-note">Switching keeps all your history and records. The new program starts at its first day.</div>`;
+    showPanel('info-panel');
+  }
+
+  function programGoalButtons(goal) {
+    return QUIZ_GOALS.map(g => `<button class="action-btn vol-test vib-toggle${g.id === goal ? ' on' : ''}" onclick="FORGE.pickProgramGoal('${g.id}')">${g.label}</button>`).join('');
+  }
+
+  function pickProgramGoal(g) {
+    state.programSheetGoal = g;
+    const row = document.getElementById('program-goal-row');
+    if (row) row.innerHTML = programGoalButtons(g);
+  }
+
+  function pickProgram(id) {
+    if (state.workoutActive) { alert('Finish or end the workout in progress first.'); return; }
+    const c = programChoice();
+    const goal = state.programSheetGoal || 'general';
+    const p = PROGRAMS[id];
+    if (!p) return;
+    if (id === c.id && (id === 'ph-ppl' || goal === c.goal)) { closeInfoPanel(); return; }
+    const what = (p.title || p.name) + (id === 'ph-ppl' ? '' : ' (' + goalLabel(goal) + ')');
+    if (!confirm('Switch to ' + what + '? Your history and records stay as they are.')) return;
+    closeInfoPanel();
+    setProgram(id === 'ph-ppl' ? { id: id } : { id: id, goal: goal, days: c.days, experience: c.experience });
+  }
+
+  function retakeQuiz() {
+    if (state.workoutActive) { alert('Finish or end the workout in progress first.'); return; }
+    closeInfoPanel();
+    showQuiz();
   }
 
   // ===== WHAT'S NEW (v0.26, history since v0.29) =====
@@ -834,6 +1079,11 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.43', items: [
+      ['Your workouts stay the same', 'Nothing about your program, your history or your records has changed.'],
+      ['Program, in Settings', 'Settings now shows which program you run: Power/Hypertrophy PPL. The app has five more for new people, and a short quiz that picks one. There is no need to change anything.'],
+      ['Form figures', 'Also in Settings: male or female figures for the exercise demos. Only the male figure exists so far, so both show the same one for now.'],
+    ] },
     { id: 'v0.41', items: [
       ['20 new moves', 'Common gym moves that were missing, all in Add exercise under More moves, each with an animated demo: Conventional Deadlift, Front Squat, Hack Squat, Dumbbell Bench Press, Machine Chest Press, Pec Deck, Seated Dumbbell Shoulder Press, Machine Shoulder Press, Reverse Pec Deck, Neutral-Grip Lat Pulldown, T-Bar / Machine Row, Single-Arm Dumbbell Row, Straight-Arm Pulldown, Dumbbell Curls, Cable Curl, Dumbbell Reverse Lunge, Cable Glute Kickback, Leg Press Calf Raise, Plank and Side Plank. Planks log time, like dead hangs.'],
       ['Rowing machine', 'A new cardio option. Log distance in meters and the damper setting.'],
@@ -1345,21 +1595,24 @@ Store.saveActiveWorkout({
       <div class="sheet-section-label">Scheduled</div>
       ${row(scheduled, 'On the cycle')}
 
-      <div class="sheet-section-label">No gym</div>
-      ${calis.map(a => row(a, 'Bodyweight')).join('')}
+      ${calis.length ? `<div class="sheet-section-label">No gym</div>
+      ${calis.map(a => row(a, 'Bodyweight')).join('')}` : ''}
 
-      <div class="sheet-section-label">Extra</div>
-      ${other.map(a => row(a, a.advancesByDefault === false ? 'Bonus, does not advance' : 'Counts as the slot')).join('')}
+      ${other.length ? `<div class="sheet-section-label">Extra</div>
+      ${other.map(a => row(a, a.advancesByDefault === false ? 'Bonus, does not advance' : 'Counts as the slot')).join('')}` : ''}
 
       <div class="sheet-section-label">Other cycle days</div>
       ${FORGE_DATA.cycleDays.filter(d => d.id !== scheduled.id).map(d => row(d, 'Out of order')).join('')}
 
-      <div class="sheet-note">
+      ${calis.length || other.length ? `<div class="sheet-note">
         Picking a bodyweight or out-of-order day still counts as
         <strong>${scheduled.name}</strong> by default, so tomorrow serves the next
         workout in the cycle. Back &amp; Core and Kettlebell are bonuses and leave the cycle where it is.
         Either way the toggle beside the picker overrides it before you start.
-      </div>
+      </div>` : `<div class="sheet-note">
+        An out-of-order day still counts as <strong>${scheduled.name}</strong> by default,
+        so tomorrow serves the next workout in the cycle. The toggle beside the picker overrides it before you start.
+      </div>`}
     `;
     showPanel('info-panel');
   }
@@ -1521,8 +1774,8 @@ Store.saveActiveWorkout({
         <div class="key-row"><span class="cal-code rest">\u2715</span><span>Rest day</span></div>
       </div>
 
-      <div class="sheet-section-label">Alternates</div>
-      <div class="key-grid">${altRows}</div>
+      ${altRows ? `<div class="sheet-section-label">Alternates</div>
+      <div class="key-grid">${altRows}</div>` : ''}
 
       <div class="sheet-section-label">Size</div>
       <div class="key-grid">
@@ -4484,6 +4737,7 @@ Store.saveActiveWorkout({
           <label for="settings-bw">Body weight (${state.weightUnit})</label>
           <input type="number" class="weight-input" id="settings-bw" value="${settings.bodyWeight}" inputmode="numeric">
         </div>
+        ${renderProgramCard(settings)}
         <div class="warmup-card settings-field">
           <span class="settings-k">Next up</span>
           <div class="settings-next">${nextDay().name}</div>
@@ -4711,6 +4965,10 @@ Store.saveActiveWorkout({
         if (data.prs) Store.savePRs(data.prs);
         if (data.completedDays) Store.set('completedDays', data.completedDays);
         if (data.settings) {
+          // A backup from before v0.43 has no program or figure: keep this phone's.
+          const mine = Store.getSettings();
+          if (!data.settings.program && mine.program) data.settings.program = mine.program;
+          if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
           Store.saveSettings(data.settings);
           state.bodyWeight = data.settings.bodyWeight || 180;
           state.weightUnit = data.settings.weightUnit || 'lbs';
@@ -4719,6 +4977,9 @@ Store.saveActiveWorkout({
 
         migrateSizeShift();   // a backup from before v0.33 carries the old size names
         state.workoutSize = Store.getSettings().workoutSize || 'normal';
+        stampLegacyProgram();
+        applyProgram(Store.getSettings().program);
+        state.pickedDayId = null;
         migrateCompletedDays(); // imported backups may contain old poisoned entries
         applyBwModes();
         migratePRs();
@@ -4791,9 +5052,12 @@ Store.saveActiveWorkout({
         Store.clearAll();   // in the sandbox, this wipes only the copy
         Store.set('seenRelease', RELEASE.id);   // a fresh start has nothing "new" to read
         state.bodyWeight = 180;
+        applyProgram(null);
+        state.pickedDayId = null;
         refreshCycle();
         resetWorkoutState();
         renderTab('home');
+        showQuiz();   // a cleared phone is a fresh phone (v0.43)
       }
     }
   }
@@ -4870,7 +5134,8 @@ Store.saveActiveWorkout({
     plateClear,
     plateApply,
     updatePairTotal,
-    exitSandbox
+    exitSandbox,
+    quizAnswer, quizBack, quizFinish, quizSkip, openProgramSheet, pickProgram, pickProgramGoal, retakeQuiz, setFigure
   };
 
   // ===== BOOT =====
