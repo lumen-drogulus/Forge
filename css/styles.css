@@ -1696,6 +1696,38 @@ body.sandbox .header-date { display: none; }
 .release-btn:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .release-overlay { animation: none; } .release-overlay.closing { transition: none; } }
 
+/* ===== v0.43: the first-run quiz (reuses the What's new overlay and card) ===== */
+.quiz-card { display: flex; flex-direction: column; }
+.quiz-dots { display: flex; gap: 6px; margin-bottom: 14px; }
+.quiz-dot { flex: 1; height: 3px; background: var(--rule); border-radius: 2px; }
+.quiz-dot.on { background: var(--amber); }
+.quiz-sub { margin: -4px 0 14px; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
+.quiz-about { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: #C9CDD2; }
+.quiz-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.quiz-opts.quiz-row { flex-direction: row; }
+.quiz-opt {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  min-height: 56px; padding: 12px 14px; text-align: left;
+  background: var(--bg-elevated, #1D2025); color: var(--text-primary);
+  border: 1px solid var(--rule); border-radius: var(--radius); cursor: pointer;
+}
+.quiz-row .quiz-opt { flex: 1; align-items: center; justify-content: center; padding: 0; min-width: 0; }
+.quiz-opt:active { border-color: var(--amber); }
+.quiz-opt:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.quiz-opt-label { font-family: var(--font-display); font-weight: 600; font-size: 20px; letter-spacing: 0.3px; text-transform: uppercase; }
+.quiz-opt-sub { font-size: 13px; color: var(--text-secondary); }
+.quiz-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.quiz-card .release-btn + .quiz-foot { margin-top: 12px; }
+.quiz-back, .quiz-skip {
+  height: 40px; padding: 0 4px; background: none; border: none; cursor: pointer;
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary);
+}
+.quiz-note { font-size: 12px; color: var(--text-muted); text-align: right; }
+.fig-pick { display: flex; gap: 6px; }
+.fig-pick .vib-toggle, .program-goals .vib-toggle { min-width: 0; }
+.program-goals { display: flex; gap: 6px; margin-bottom: 8px; }
+.program-goals .action-btn { flex: 1; height: 40px; padding: 0 6px; justify-content: center; font-size: 13px; }
+
 /* ===== v0.32: add an exercise, cardio, vibration switch ===== */
 .add-ex-btn {
   width: 100%;

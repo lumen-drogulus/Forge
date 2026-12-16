@@ -1,0 +1,121 @@
+// The first-run quiz and program switching (v0.43).
+// A phone with nothing on it gets the quiz; a phone with history never does.
+const { test, expect } = require('@playwright/test');
+
+async function waitSplash(page) {
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+}
+
+// Answer the quiz by its visible labels: figure, days, experience, goal.
+async function answer(page, labels) {
+  for (const l of labels) {
+    await page.locator('.quiz-opt', { has: page.locator('.quiz-opt-label', { hasText: new RegExp('^' + l + '$', 'i') }) }).click();
+  }
+}
+
+test('a fresh phone gets the quiz, and five taps pick the program', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await expect(page.locator('#quiz-overlay')).toBeVisible();
+  await expect(page.locator('#release-overlay')).toHaveCount(0);
+  await answer(page, ['Female', '4', 'New to it', 'Build muscle']);
+  await expect(page.locator('#quiz-title')).toHaveText(/upper\/lower/i);
+  await page.locator('#quiz-go').click();             // tap 5
+  await expect(page.locator('#quiz-overlay')).toHaveCount(0);
+  await expect(page.locator('.ro-name')).toHaveText('Upper A');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
+  expect(s.program).toEqual({ id: 'ul4', goal: 'hypertrophy', days: 4, experience: 'new' });
+  expect(s.figure).toBe('female');
+  // Hypertrophy rep ranges on the main lift.
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await expect(page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' })).toContainText('10-12');
+  // A reload keeps the program and never shows the quiz again.
+  await page.reload();
+  await waitSplash(page);
+  await expect(page.locator('#quiz-overlay')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the mapping: days and experience pick the split', async ({ page }) => {
+  const cases = [
+    [['Male', '2', 'Experienced', 'Get stronger'], /full body restart/i],
+    [['Male', '3', 'New to it', 'Get stronger'], /full body 3/i],
+    [['Male', '3', 'Coming back', 'Get stronger'], /full body restart/i],
+    [['Male', '3', 'Experienced', 'Get stronger'], /upper\/lower\/full/i],
+    [['Male', '5', 'New to it', 'Get stronger'], /^upper\/lower$/i],
+    [['Male', '6', 'Experienced', 'Get stronger'], /rolling ppl/i]
+  ];
+  await page.goto('/index.html');
+  await waitSplash(page);
+  for (const [labels, title] of cases) {
+    await answer(page, labels);
+    await expect(page.locator('#quiz-title')).toHaveText(title);
+    for (let i = 0; i < 4; i++) await page.locator('.quiz-back').click();
+  }
+});
+
+test('Skip gives Full Body 3, general fitness', async ({ page }) => {
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await page.locator('.quiz-skip').click();
+  await expect(page.locator('.ro-name')).toHaveText('Full Body A');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
+  expect(s.program).toEqual({ id: 'fb3', goal: 'general' });
+  expect(s.figure).toBe('male');
+});
+
+test('a phone with v0.42 history keeps PH-PPL and sees no quiz', async ({ page }) => {
+  // Seed from another page on the same address (the app writes on unload).
+  await page.goto('/seed.html');
+  await page.evaluate(() => {
+    const at = new Date(Date.now() - 86400000).toISOString();
+    localStorage.setItem('forge_logs', JSON.stringify({ 'push-a': [{ dayId: 'push-a', slotId: 'push-a', size: 'normal', date: at, completedAt: at, durationMin: 60,
+      exercises: [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', sets: [{ weight: 185, entered: 185, reps: 5, repsDisplay: '5', display: '185 × 5', timestamp: 1 }], completed: true }] }] }));
+    localStorage.setItem('forge_settings', JSON.stringify({ bodyWeight: 190, workoutSize: 'extended', weightUnit: 'lbs', sizeShift: 33 }));
+    localStorage.setItem('forge_seenRelease', JSON.stringify('v0.42'));
+  });
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await expect(page.locator('#quiz-overlay')).toHaveCount(0);
+  await expect(page.locator('#release-overlay')).toBeVisible({ timeout: 5000 });
+  await page.locator('#release-ack').click();
+  await expect(page.locator('.ro-name')).toHaveText('Pull A');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
+  expect(s.program).toEqual({ id: 'ph-ppl' });
+  expect(s.workoutSize).toBe('extended');
+  expect(s.bodyWeight).toBe(190);
+});
+
+test('switching program in Settings keeps history readable', async ({ page }) => {
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await page.locator('.quiz-skip').click();
+  // Log a Full Body A session through the app.
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Barbell Back Squat' }).click();
+  await page.locator('#weight-input').fill('135');
+  await page.locator('#reps-input').fill('8');
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  page.once('dialog', d => d.accept());
+  await page.locator('.back-btn').first().click();
+  await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await page.locator('.complete-btn').click();
+  await expect(page.locator('.ro-name')).toHaveText('Full Body B');
+  // Settings > Change program > Power/Hypertrophy PPL.
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.locator('button', { hasText: 'Change program' }).click();
+  page.once('dialog', d => d.accept());
+  await page.locator('.pick-row', { hasText: 'Power/Hypertrophy PPL' }).click();
+  await expect(page.locator('.settings-next').first()).toHaveText('Power/Hypertrophy PPL');
+  await page.click('.nav-item[data-tab="home"]');
+  await expect(page.locator('.ro-name')).toHaveText('Push A');
+  // The Full Body A session is still on the calendar with its own code.
+  await page.click('.nav-item[data-tab="tracker"]');
+  await expect(page.locator('.cal-code', { hasText: 'F1' }).first()).toBeVisible();
+  const cd = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_completedDays')));
+  expect(cd.map(c => c.dayId)).toContain('fb3-a');
+});
