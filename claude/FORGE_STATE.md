@@ -1,8 +1,8 @@
-# FORGE: current state (v0.44)
+# FORGE: current state (v0.45)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 16, 2026 (v0.44, cache v42)
+Last updated: December 16, 2026 (v0.45, cache v43)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.44 once its pull request merges (v0.42 merged as #26, v0.43 as #27); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.45 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 passed a full check on Jonny's phone (December 16), so the cap was clear for v0.44; v0.44 is the one release now out unchecked.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16); v0.45 is the one release now out unchecked.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -106,7 +106,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v42. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v43. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -255,6 +255,21 @@ Android's keyboard slides over the page without shrinking it, so anything pinned
 
 The Add exercise search box is `position: sticky` (top −10 px, the panel's top padding) with a panel-coloured shadow around it, so it stays at the top of the sheet while the list scrolls.
 
+## Units (v0.45)
+
+Settings has a Units card: Weight lb / kg, Distance mi / km, two separate switches (plenty of people lift in kg and run in miles). Each saves at once.
+
+- **One canonical unit, converted for display.** Weights are stored in lb, cardio distance in the machine's own unit (mi for treadmill, bike, elliptical; m for the rower; floors for the stair stepper), exactly as before v0.45. Records, history, recaps and comparisons all run on those numbers; nothing is ever rewritten by a switch. Storing each entry with its own unit was turned down: every comparison, record and volume sum would need a conversion, and a mixed history could rank wrong.
+- Defaults: existing phones keep `settings.weightUnit: 'lbs'` (it always existed, nothing could change it) and have no `distUnit`, which reads as mi. So every current phone stays lb and miles.
+- In lb nothing is recomputed: a set shows its stored display text, numbers pass through `shownW()` untouched. The old-vs-new comparison showed every screen identical except Settings.
+- In kg: `readSet()` converts every load and rebuilds the label (reps part kept as logged), so the history sheet, chart, trend, recap and deltas all read kg. `showSet(set, ex)` is the one place set text is drawn (set tiles, tracker detail, overview cardio, recap). `prSetDisplay()` converts records. Shown to 0.1 kg.
+- Typing: `storedW()` turns a kg entry into lb, unrounded (100 kg stores 220.46226…, reads back 100). The stored display text stays lb, rounded to 0.1 (`lbText()`, "220.5 × 5"), so lb shows it sensibly. Body weight in Settings converts both ways.
+- Increments: the ± buttons step 5 lb or 2.5 kg (`wStep()`).
+- Plates (`PLATE_SETS`): lb as before (45 35 25 15 10 5, bars 45 / 35 / 10, no 2.5s); kg 25 20 15 10 5 2.5 1.25, bars 20 / 15 / 10. A bar or plates from the other unit reset when the calculator opens. kg plates borrow the lb size classes by rank; the seven-plate row is `.plate-btn-row.kg7`.
+- Distance: only miles convert (to km, `distOf()`); the rower stays in meters and the stair stepper in floors, because that is what the machines count. A km entry is stored in miles unrounded; its stored text reads miles. Carry targets ("40 yd") are prescription text, not tracked distance, and don't convert.
+- Not converted: Google Sheets sync (off on every copy) sends lb.
+- Tests: `tests/units.spec.js` (an lb phone reads as before; kg and km show converted and storage is byte-identical after switching both ways; a kg set stores lb and reads back exactly, with +2.5 and kg plates; treadmill km stores miles, the rower stays meters).
+
 ## Data and records
 
 Every read and write goes through `Store` (the sandbox depends on it). `forge_logs` is the source of truth; the calendar is rebuilt from it on every boot and the rotation is derived from the calendar.
@@ -295,7 +310,7 @@ logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name
 prs            { [id]: { name, mode: 'weight', weight, entered, weightMode, reps, e1rm, date, prVersion: 3, perHand? }
                      | { name, mode: 'reps', bestReps, date, prVersion: 3 }
                      | { name, mode: 'time', bestTime, isTime, date, prVersion: 2 } }
-settings       { bodyWeight, weightUnit, workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure? }   (program, figure v0.43)
+settings       { bodyWeight (lb), weightUnit ('lbs' | 'kg', v0.45 switchable), distUnit? ('mi' | 'km', v0.45), workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure? }   (program, figure v0.43)
 completedDays  [ { date, type, dayId, size, completedAt, slotId, manual? } ]   rebuilt every boot
 activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, skippedExercises, activeWorkoutLog, workoutStartTime } | null   cleared on the recap screen (v0.34)
 lastBackup     ISO time of the last share or download
@@ -522,6 +537,14 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.45
+
+Added: `LB_PER_KG`, `KM_PER_MI`, `isKg()`, `wUnit()`, `shownW(lb)`, `storedW(v)`, `lbText(lb)`, `wStep()`, `distOf(ex)`, `showSet(set, ex)`, `readSetLb(set)` (the old `readSet`), `PLATE_SETS`, `plateSet()`, `renderUnitsCard()`, `setUnits(kind, val)` (on FORGE). `state.distUnit`.
+
+Changed: `readSet()` converts in kg; `cardioDisplay(ex, c, shown)`; `saveCardio()`, `saveSet()`, `updateSet()` store lb / miles; `adjWeight(dir)` steps by `wStep()`; `renderExercise()` prefill, labels and Last time convert; `getPreviousExerciseData()` reads lb and labels in units; `prSetDisplay()`, `prInfo()`, `histDelta()`, recap Load moved, tracker detail, plate calculator use the units; `PLATE_SIZES` replaced by `PLATE_SETS`; `saveSettings()` and the body weight box convert; boot and restore read `distUnit`. `RELEASES` gains v0.45.
+
+CSS: `.plate-btn-row.kg7`.
 
 ### v0.44
 
