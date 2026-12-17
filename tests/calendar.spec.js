@@ -126,3 +126,15 @@ test('the picker and the recap name each day distinctly', async ({ page }) => {
   for (const n of ['Squat Day', 'Deadlift Day', 'Leg Press Day']) expect(fb).toContain(n);
   expect(new Set(fb).size).toBe(fb.length);
 });
+
+test('the demo figure label reads the day name, not a code', async ({ page }) => {
+  await seeded(page);
+  await page.evaluate(() => FORGE.pickDay('push-a'));
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
+  await page.locator('.action-btn', { hasText: 'Tips' }).click();
+  const label = page.locator('#info-figure text.chrome').first();
+  await expect(label).toHaveText(/^HEAVY PUSH · /);
+  await expect(label).not.toHaveText(/P1/);
+});
