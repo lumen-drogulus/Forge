@@ -100,3 +100,29 @@ test('no day codes on Home, the picker or history; no REST button', async ({ pag
   const cd = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_completedDays')));
   expect(cd.filter(c => c.type === 'rest')).toHaveLength(1);
 });
+
+// Jonny: with the codes gone, the recap and the choose-your-workout screen
+// must still tell the days apart at a glance.
+test('the picker and the recap name each day distinctly', async ({ page }) => {
+  await seeded(page);
+  await page.evaluate(() => FORGE.openPickerSheet());
+  const ph = await page.locator('#info-panel-content .pick-name').allInnerTexts();
+  for (const n of ['Heavy Push', 'Heavy Pull', 'Heavy Legs', 'Volume Push', 'Volume Pull', 'Volume Legs']) expect(ph).toContain(n);
+  expect(new Set(ph).size).toBe(ph.length);
+  await page.evaluate(() => FORGE.dismissPanel());
+  // The recap of a past day, from the calendar.
+  await weekCell(page, Y).click();
+  await page.locator('#info-panel-content .day-stat-recap').click();
+  await expect(page.locator('#info-panel-content .rc-sub')).toContainText('Heavy Push');
+  // Full Body 3: three distinct names in the picker.
+  await page.evaluate(() => FORGE.dismissPanel());
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.locator('button', { hasText: 'Change program' }).click();
+  page.once('dialog', d => d.accept());
+  await page.locator('.pick-row', { hasText: 'Full Body 3' }).first().click();
+  await page.click('.nav-item[data-tab="home"]');
+  await page.evaluate(() => FORGE.openPickerSheet());
+  const fb = await page.locator('#info-panel-content .pick-name').allInnerTexts();
+  for (const n of ['Squat Day', 'Deadlift Day', 'Leg Press Day']) expect(fb).toContain(n);
+  expect(new Set(fb).size).toBe(fb.length);
+});
