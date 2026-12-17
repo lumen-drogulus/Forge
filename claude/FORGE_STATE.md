@@ -131,7 +131,7 @@ Cardio (v0.32): Treadmill (time, distance, incline %), Stair Stepper (time, floo
 
 The library (More moves) since v0.41: the four neck moves plus 20 common gym moves on no day: Conventional Deadlift, Single-Arm DB Row, Neutral-Grip Lat Pulldown, T-Bar / Machine Row, Straight-Arm Pulldown, DB Bench Press, Machine Chest Press, Pec Deck, Seated DB Shoulder Press, Machine Shoulder Press, Reverse Pec Deck, DB Curls, Cable Curl, Front Squat, Hack Squat, DB Reverse Lunge, Cable Glute Kickback, Leg Press Calf Raise, Plank, Side Plank. All have figures. Two names were close: the bodyweight `bw-lunge` is "Bodyweight Walking Lunges" since v0.41 (the dumbbell `walking-lunges` keeps "Walking Lunges").
 
-Calendar (v0.48): no codes in the cells. Two markers: a check in the day's colour for a day worked out, and the whole cell crossed out for a rest day; nothing for an empty or future day (the projected schedule is gone from the cells; Home says what's next). Same on the Home week strip. Day codes (P1, F1…) still exist in the data and show on the Home card, the day picker and history; Jonny hasn't said whether those go too.
+Calendar (v0.48): no codes in the cells. One marker: a check in the day's colour for a day worked out; nothing for any other day, rest marks included (the projected schedule is gone from the cells; Home says what's next). Same on the Home week strip. Day codes (P1, F1…) still exist in the data and show on the Home card, the day picker and history; Jonny hasn't said whether those go too.
 
 Day-by-day detail: `claude/PROGRAM.md`.
 
@@ -257,14 +257,15 @@ The Add exercise search box is `position: sticky` (top −10 px, the panel's top
 
 ## Calendar and day names (v0.48)
 
-Jonny's call (December 17): markers on the calendar instead of codes, tap a marked day for its stats, keep the lists below for detail. One marker for a day worked out, one for rest, easy to tell apart ("X out the entire box for rest"). Tapping a marked day only shows stats; tapping a blank day offers a rest day; no adding a workout that wasn't logged, "as the app would have been used".
+Jonny's call (December 17): markers on the calendar instead of codes, tap a marked day for its stats, keep the lists below for detail. He first asked for a rest marker too (the cell crossed out) and "add a rest day" on blank days, then dropped rest days from the calendar entirely: "No rest marker, no crossed-out cells, and no add a rest day. An empty day stays blank and tapping it does nothing."
 
-- Markers (`dayMark(entries)`): a workout anywhere on the day wins; `.worked` cell with `.day-mark <tone>` (a check in the day's colour); `.rested` cell crossed out corner to corner in CSS. Month grid and the Home week strip. Legend and Key sheet show the two marks and the colours; the size marks and code list are gone from the Key.
-- Day sheet (`openDaySheet()`): a workout day shows name, size, minutes, sets, each move's sets (`showSet`, so units apply) and Full recap; no delete, no add. A rest day shows Rest day and **Remove rest day** (Claude's default, for a mis-tap). A blank day today or earlier: Nothing logged, **Mark as a rest day**, and a note that workouts are logged in the app and Swap picks a different day. Future days open nothing (as before).
-- Gone: adding a workout by hand (`markDay` is only called with 'rest' now; old manual workout marks still show, as "added by hand"), and deleting a logged workout from the calendar. Settings → Clear today's workout still deletes today's. Settings' Next up help now points at Swap instead of the calendar.
+- Marker (`dayMark(entries)`): a day with any workout entry gets `.worked` and `.day-mark <tone>`, a check in the day's colour. Rest entries are skipped (`workEntries()`); any stored from before stay in `forge_completedDays`, untouched, and still keep the cycle logic as it was. Month grid and Home week strip. Only marked cells are tappable (`onclick` only on them; the rest are plain divs with `data-date`).
+- Day sheet (`openDaySheet()`): returns unless the day has a workout. Shows name, size, minutes, sets, each move's sets (`showSet`, so units apply) and Full recap. No delete, no add.
+- Gone from the calendar: adding a workout or rest day by hand, deleting a logged workout (Settings → Clear today's workout still deletes today's). Old hand-added workout marks still show, as "added by hand". Settings' Next up help now points at Swap instead of the calendar.
+- Not changed, open question for Jonny: Home's REST button (`logRestToday`) still logs a rest entry for today. It no longer shows on the calendar, but it still sets the Home label to Next up and shows in "Already logged today".
 - Recent workouts rows: the code chip became the same check marker. "Already logged today" on Home and the Clear today confirm use day names.
 - Day names (Claude's defaults, by emphasis or lead lift; Jonny said he'd rather replace A/B than explain them): PH-PPL Heavy / Volume Push, Pull, Legs; Restart: Leg Press Restart, Hack Squat Restart; Full Body 3: Squat Day, Deadlift Day (lead lift is the Romanian deadlift), Leg Press Day; Upper/Lower: Bench Upper, Squat Lower, Incline Upper, Hack Squat Lower. ULF and Rolling PPL had no letters. Ids and codes unchanged, so history, calendar and records are untouched; the golden fixture changed in the six PH-PPL names.
-- Removed: `labelFor()`, `SIZE_SUFFIX`. Added: `dayMark()`, `entryName()`. Tests: `tests/calendar.spec.js` (markers, a workout day's stats with no edit, a rest day removed, a blank day marked rest, future days open nothing).
+- Removed: `labelFor()`, `SIZE_SUFFIX`. Added: `dayMark()`, `workEntries()`, `entryName()`. Tests: `tests/calendar.spec.js` (one marker and no codes, a stored rest mark hidden but kept; a workout day's stats with no edit; blank, rest-marked and future days do nothing and change nothing).
 
 ## Timed carries (v0.48)
 
@@ -573,7 +574,7 @@ CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-
 
 ### v0.48
 
-Calendar: see Calendar and day names. Added `dayMark()`, `entryName()`, CSS `.day-mark`, `.worked`/`.rested`, `.key-cell`, `.legend-rest`, `.day-stat*`, `.sr-only`; removed `labelFor()`, `SIZE_SUFFIX`; rewrote `openDaySheet()`, `openKeySheet()`, week strip and month cells.
+Calendar: see Calendar and day names. Added `dayMark()`, `workEntries()`, `entryName()`, CSS `.day-mark`, `.worked`, `.key-cell`, `.day-stat*`; removed `labelFor()`, `SIZE_SUFFIX`; rewrote `openDaySheet()`, `openKeySheet()`, week strip and month cells.
 
 Carries: added `timed` on two moves, `CARRY_DEFAULT_SECS`, `prevSecs()`, `carrySeconds()`, `timeRows` and `isCarry` in `renderExercise()`. Changed: `saveSet()` / `updateSet()` timed-carry branch and `secs` on the set; `checkAndUpdatePR(…, secs)`, `recBetter()`, `recordOfSet()` (also reads lb now), `prSetDisplay()`; `readSet()` keeps a " · 45s" tail on kg. `RELEASES` gains v0.48.
 
