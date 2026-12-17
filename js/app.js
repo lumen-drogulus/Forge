@@ -4717,7 +4717,7 @@ Store.saveActiveWorkout({
     showPanel('info-panel');
   }
 
-  // The figure's top label shows just the move (v0.48.1). The built figures
+  // The figure's top label shows just the move (v0.48.2). The built figures
   // print a day code ("L1 · ...") from moves.js when none is passed, and
   // those files are generated, so the label is set here after mounting.
   // Once the figure source is rebuilt without codes this can go.

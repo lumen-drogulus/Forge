@@ -1,8 +1,8 @@
-# FORGE: current state (v0.48.1)
+# FORGE: current state (v0.48.2)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 17, 2026 (v0.48.1, cache v48)
+Last updated: December 17, 2026 (v0.48.2, cache v49)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.48.1 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.48.2 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -106,7 +106,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v48. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v49. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -131,7 +131,7 @@ Cardio (v0.32): Treadmill (time, distance, incline %), Stair Stepper (time, floo
 
 The library (More moves) since v0.41: the four neck moves plus 20 common gym moves on no day: Conventional Deadlift, Single-Arm DB Row, Neutral-Grip Lat Pulldown, T-Bar / Machine Row, Straight-Arm Pulldown, DB Bench Press, Machine Chest Press, Pec Deck, Seated DB Shoulder Press, Machine Shoulder Press, Reverse Pec Deck, DB Curls, Cable Curl, Front Squat, Hack Squat, DB Reverse Lunge, Cable Glute Kickback, Leg Press Calf Raise, Plank, Side Plank. All have figures. Two names were close: the bodyweight `bw-lunge` is "Bodyweight Walking Lunges" since v0.41 (the dumbbell `walking-lunges` keeps "Walking Lunges").
 
-Calendar (v0.48): no codes in the cells. One marker: a check in the day's colour for a day worked out; nothing for any other day, rest marks included (the projected schedule is gone from the cells; Home says what's next). Same on the Home week strip. Day codes (P1, F1…) still exist in the data but no longer show anywhere a user reads them (v0.48, Jonny: Home card, day picker and history sheet too). The demo figure's top label shows just the move, e.g. "BB-BACK-SQUAT" (v0.48.1, Jonny: "drop it"). The built `figures.js` prints `opts.code || base.code` in front, and `moves.js` carries codes like "L1", so `mountFigure()` in `app.js` sets the label after mounting. The figure source (build.py) is a Claude Project doc, out of reach of a repo session, so the template wasn't rebuilt. Next figure rebuild: drop the code from the `text.chrome` label in `mount()` (and the `code` fields in the moves sources), then `mountFigure()` can go back to a plain `Figs.mount`. `codeFor()` and `CODE_FALLBACK` are gone; `code` stays in the data, unused on screen. Old What's new cards (v0.40 and earlier) still say Push A and so on: they are past the five a phone can be shown.
+Calendar (v0.48): no codes in the cells. One marker: a check in the day's colour for a day worked out; nothing for any other day, rest marks included (the projected schedule is gone from the cells; Home says what's next). Same on the Home week strip. Day codes (P1, F1…) still exist in the data but no longer show anywhere a user reads them (v0.48, Jonny: Home card, day picker and history sheet too). The demo figure's top label shows just the move, e.g. "BB-BACK-SQUAT" (v0.48.2, Jonny: "drop it"; v0.48.1 had shown the day name there). The built `figures.js` prints `opts.code || base.code` in front, and `moves.js` carries codes like "L1", so `mountFigure()` in `app.js` sets the label after mounting. The figure source (build.py) is a Claude Project doc, out of reach of a repo session, so the template wasn't rebuilt. Next figure rebuild: drop the code from the `text.chrome` label in `mount()` (and the `code` fields in the moves sources), then `mountFigure()` can go back to a plain `Figs.mount`. `codeFor()` and `CODE_FALLBACK` are gone; `code` stays in the data, unused on screen. Old What's new cards (v0.40 and earlier) still say Push A and so on: they are past the five a phone can be shown.
 
 Day-by-day detail: `claude/PROGRAM.md`.
 
@@ -266,7 +266,7 @@ Jonny's call (December 17): markers on the calendar instead of codes, tap a mark
 - Names must tell days apart on their own (Jonny: the recap and the choose-your-workout screen): `program.spec.js` fails if two days in a program share a name or a name ends in a bare A/B/C; `calendar.spec.js` checks the picker and a recap.
 - Codes off Home (`.ro-code`), the Swap button (`.dp-code`) and the picker rows (a colour swatch, `.pick-tone`, instead); the history sheet's session rows show the day name.
 - Recent workouts rows: the code chip became the same check marker. "Already logged today" on Home and the Clear today confirm use day names.
-- Day names (Claude's defaults, by emphasis or lead lift; Jonny said he'd rather replace A/B than explain them): PH-PPL Heavy / Volume Push, Pull, Legs; Restart: Leg Press Restart, Squat Restart (lead lift the hack squat; "Hack Squat Restart" overflowed the demo figure label when it carried the day name; since v0.48.1 the label shows only the move, so the longer name would fit again, Jonny's call); Full Body 3: Squat Day, Deadlift Day (lead lift is the Romanian deadlift), Leg Press Day; Upper/Lower: Bench Upper, Squat Lower, Incline Upper, Hack Squat Lower. ULF and Rolling PPL had no letters. Ids and codes unchanged, so history, calendar and records are untouched; the golden fixture changed in the six PH-PPL names.
+- Day names (Claude's defaults, by emphasis or lead lift; Jonny said he'd rather replace A/B than explain them): PH-PPL Heavy / Volume Push, Pull, Legs; Restart: Leg Press Restart, Squat Restart (lead lift the hack squat; "Hack Squat Restart" overflowed the demo figure label when it carried the day name; since v0.48.2 the label shows only the move, so the longer name would fit again, Jonny's call); Full Body 3: Squat Day, Deadlift Day (lead lift is the Romanian deadlift), Leg Press Day; Upper/Lower: Bench Upper, Squat Lower, Incline Upper, Hack Squat Lower. ULF and Rolling PPL had no letters. Ids and codes unchanged, so history, calendar and records are untouched; the golden fixture changed in the six PH-PPL names.
 - Removed: `labelFor()`, `SIZE_SUFFIX`. Added: `dayMark()`, `workEntries()`, `entryName()`. Tests: `tests/calendar.spec.js` (one marker and no codes, a stored rest mark hidden but kept; a workout day's stats with no edit; blank, rest-marked and future days do nothing and change nothing).
 
 ## Timed carries (v0.48)
