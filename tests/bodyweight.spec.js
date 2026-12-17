@@ -81,7 +81,9 @@ test('a typed number saves only after + or − is picked (dips)', async ({ page 
 
   await page.locator('.bw-sign-btn', { hasText: 'Assist' }).click();
   await expect(readout(page)).toHaveText('BW − 25 lb');
-  await expect(page.locator('#bw-sign')).toBeHidden();
+  // The row stays after a pick (v0.49.1), the pick lit, so nothing jumps under the finger.
+  await expect(page.locator('#bw-sign')).toBeVisible();
+  await expect(page.locator('.bw-sign-btn.on')).toHaveText(/Assist/);
   await save(page);
   let s = await sets(page, 'weighted-dips-a');
   expect(s[0].display).toBe('BW-25 × 8');
@@ -158,4 +160,33 @@ test("an old Free pick goes back to the signed number; Free sets stay as typed",
   // Last time reads the session on the BW scale; the Free set doesn't hijack it.
   await expect(page.locator('.stat-card').first()).toContainText('BW+25');
   await expect(page.locator('.stat-card').nth(1)).not.toContainText('100');
+});
+
+test('sign buttons: right under the box, big, and a tap with the box focused lands once', async ({ page }) => {
+  await seeded(page);
+  await openMove(page, 'push-a', 'Dips');
+  const reps = await page.inputValue('#reps-input');
+  await page.locator('#weight-input').click();
+  await page.locator('#weight-input').fill('');
+  await page.keyboard.type('30');
+  await expect(page.locator('#bw-sign')).toBeVisible();
+  await expect(page.locator('#bw-sign')).toHaveClass(/need/);
+  const box = await page.locator('#weight-input').boundingBox();
+  const row = await page.locator('#bw-sign').boundingBox();
+  const btn = await page.locator('.bw-sign-btn').first().boundingBox();
+  expect(row.y - (box.y + box.height)).toBeLessThan(40);
+  expect(btn.height).toBeGreaterThanOrEqual(48);
+  expect(btn.width).toBeGreaterThan(140);
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('weight-input');
+  await page.locator('.bw-sign-btn', { hasText: 'Assist' }).tap();
+  await expect(readout(page)).toHaveText('BW − 30 lb');
+  await expect(page.locator('#reps-input')).toHaveValue(reps);          // the tap didn't fall through to +1
+  expect(await page.evaluate(() => document.activeElement.id)).not.toBe('weight-input');   // keyboard closed
+  // Changed mind: the other button switches sides.
+  await page.locator('.bw-sign-btn', { hasText: 'Added' }).tap();
+  await expect(readout(page)).toHaveText('BW + 30 lb');
+  // Back to 0 hides the row.
+  for (let i = 0; i < 6; i++) await page.locator('.load-adj').first().click();
+  await expect(readout(page)).toHaveText('Body Weight');
+  await expect(page.locator('#bw-sign')).toBeHidden();
 });

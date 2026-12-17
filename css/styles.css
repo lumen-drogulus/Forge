@@ -1020,9 +1020,17 @@ button { font: inherit; color: inherit; }
 .bw-readout.need { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
 .bw-readout.flash { color: var(--red); animation: bw-shake .3s; }
 @keyframes bw-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-.bw-sign { display: flex; gap: 8px; margin-top: 8px; }
+/* v0.49.1: a full-width row right under the weight box, big and lit, so it's
+   plain that one must be picked, and easy to hit with the keyboard up. */
+.bw-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; scroll-margin-bottom: calc(var(--kb, 0px) + 16px); }
 .bw-sign[hidden] { display: none; }
-.bw-sign-btn { min-width: 92px; height: 40px; padding: 0 12px; background: var(--bg-elevated); border: 1px solid var(--acc); border-radius: var(--radius); color: var(--acc); font-family: var(--font-mono); font-size: 13px; font-weight: 700; cursor: pointer; }
+.bw-sign-btn { height: 56px; background: var(--acc-tint); border: 2px solid var(--acc); border-radius: var(--radius); color: var(--acc); font-family: var(--font-mono); font-size: 16px; font-weight: 800; letter-spacing: 1px; cursor: pointer; touch-action: manipulation; }
+/* Lit and pulsing while a pick is needed; after, the pick is filled and the other dims. */
+.bw-sign.need .bw-sign-btn { animation: bw-glow 1.2s ease-in-out infinite alternate; }
+.bw-sign:not(.need) .bw-sign-btn { background: none; border-color: var(--border); color: var(--text-muted); }
+.bw-sign .bw-sign-btn.on { background: var(--acc); border-color: var(--acc); color: var(--bg-primary); }
+@keyframes bw-glow { from { box-shadow: 0 0 0 0 var(--acc-tint); } to { box-shadow: 0 0 0 4px var(--acc-tint); } }
+@media (prefers-reduced-motion: reduce) { .bw-sign.need .bw-sign-btn { animation: none; } }
 .load-bw { font-family: var(--font-mono); font-weight: 800; font-size: 56px; line-height: 1.15; color: var(--text-secondary); }
 .reps-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .reps-input {

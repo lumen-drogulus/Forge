@@ -2557,10 +2557,6 @@ Store.saveActiveWorkout({
                   <label class="load-label" for="weight-input" id="bw-label">${bwT.label}</label>
                   <input type="number" class="load-input" id="weight-input" value="${lastShown}" inputmode="decimal" enterkeyhint="done" placeholder="0" min="0" oninput="FORGE.bwTyped()">
                   <div class="bw-readout${bwT.need ? ' need' : ''}" id="bw-readout" aria-live="polite">${bwT.readout}</div>
-                  <div class="bw-sign" id="bw-sign"${bwT.need ? '' : ' hidden'}>
-                    <button type="button" class="bw-sign-btn" onclick="FORGE.bwPickSign(1)" aria-label="Added weight">+ Added</button>
-                    <button type="button" class="bw-sign-btn" onclick="FORGE.bwPickSign(-1)" aria-label="Assistance">\u2212 Assist</button>
-                  </div>
                 </div>
                 <button class="load-adj" onclick="FORGE.adjWeight(1)" aria-label="Plus ${wStep()}: more added weight or less assistance">+${wStep()}</button>
               ` : isBW ? `
@@ -2577,6 +2573,11 @@ Store.saveActiveWorkout({
                 <button class="load-adj" onclick="FORGE.adjWeight(1)" aria-label="Plus ${wStep()}">+${wStep()}</button>
               `}
             </div>
+            ${bwMove ? `
+            <div class="bw-sign${bwT.need ? ' need' : ''}" id="bw-sign"${bwT.need ? '' : ' hidden'}>
+              <button type="button" class="bw-sign-btn" data-s="1" onpointerdown="event.preventDefault(); FORGE.bwPickSign(1)" onclick="FORGE.bwPickSign(1)" aria-label="Added weight">+ Added</button>
+              <button type="button" class="bw-sign-btn" data-s="-1" onpointerdown="event.preventDefault(); FORGE.bwPickSign(-1)" onclick="FORGE.bwPickSign(-1)" aria-label="Assistance">\u2212 Assist</button>
+            </div>` : ''}
             ${isCarry ? timeRows : `
             <div class="reps-row">
               <button class="reps-adj" onclick="FORGE.adjReps(-1)" aria-label="Minus 1 rep">−1</button>
@@ -3323,7 +3324,19 @@ Store.saveActiveWorkout({
     const signs = document.getElementById('bw-sign');
     if (lab) lab.textContent = t.label;
     if (out) { out.textContent = t.readout; out.classList.toggle('need', t.need); out.classList.toggle('flash', !!flash && t.need); }
-    if (signs) signs.hidden = !t.need;
+    if (signs) {
+      const was = signs.hidden;
+      // v0.49.1: once picked, the row stays (the pick lit) until the number
+      // goes back to 0 or is typed again. Hiding it moved the reps row up
+      // under the finger, and the same tap hit +1.
+      signs.hidden = !(t.need || (b.picked && (parseFloat(input.value) || 0) > 0));
+      signs.classList.toggle('need', t.need);
+      signs.querySelectorAll('.bw-sign-btn').forEach(btn =>
+        btn.classList.toggle('on', !t.need && Number(btn.dataset.s) === b.sign));
+      // With the keyboard up the buttons could sit under it. Bring them into
+      // view the moment they appear.
+      if (was && !signs.hidden && signs.scrollIntoView) signs.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }
   function bwTyped() {
     const input = document.getElementById('weight-input');
@@ -3331,6 +3344,7 @@ Store.saveActiveWorkout({
     const n = parseFloat(input.value) || 0;
     state.bw.sign = 0;
     state.bw.pending = n > 0;
+    state.bw.picked = false;
     bwRefresh();
   }
   function bwPickSign(sign) {
@@ -3338,7 +3352,11 @@ Store.saveActiveWorkout({
     if (!input || !state.bw || !((parseFloat(input.value) || 0) > 0)) return;
     state.bw.sign = sign > 0 ? 1 : -1;
     state.bw.pending = false;
+    state.bw.picked = true;
     bwRefresh();
+    // The buttons act on touch-down (v0.49.1), before the keyboard closes and
+    // the page jumps under the finger. Close it now that the number is done.
+    if (document.activeElement === input) input.blur();
   }
   // At save: refuse a typed number with no sign, else set the move's mode
   // from the sign (kept per move, as the old toggle was). false = not saved.
