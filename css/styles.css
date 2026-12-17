@@ -239,13 +239,6 @@ button { font: inherit; color: inherit; }
   text-wrap: balance;
 }
 .ro-name.long { font-size: 46px; }
-.ro-code {
-  font-family: var(--font-mono);
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--acc);
-}
 .ro-meta {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -336,14 +329,6 @@ button { font: inherit; color: inherit; }
   color: var(--text-primary);
   cursor: pointer;
   text-align: left;
-}
-.dp-code {
-  padding: 2px 6px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--acc);
-  background: var(--acc-tint);
 }
 .dp-name {
   flex: 1;
@@ -477,24 +462,6 @@ button { font: inherit; color: inherit; }
 }
 .start-btn .ti { font-size: 22px; }
 .start-btn:active { filter: brightness(0.92); }
-.rest-link-btn {
-  height: 56px;
-  padding: 0 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 15px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-.rest-link-btn .ti { font-size: 16px; }
 
 .resume-card {
   display: flex;
@@ -846,7 +813,6 @@ button { font: inherit; color: inherit; }
   text-align: left;
 }
 .pick-row.selected { background: var(--bg-elevated); }
-.pick-row .cal-code { font-size: 11px; min-width: 30px; text-align: center; line-height: 18px; }
 .pick-body { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .pick-name { font-size: 15px; font-weight: 600; }
 .pick-sub { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
@@ -1333,7 +1299,7 @@ button { font: inherit; color: inherit; }
 .hist-list .hist-row {
   height: 44px;
   display: grid;
-  grid-template-columns: 58px 30px minmax(0, 1fr) auto;
+  grid-template-columns: 58px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 6px;
   padding: 0 8px;
@@ -1349,7 +1315,7 @@ button { font: inherit; color: inherit; }
 .hist-row.active { background: var(--bg-elevated); }
 .hist-row-date { color: var(--text-secondary); }
 .hist-row.active .hist-row-date { color: var(--text-primary); }
-.hist-row-code { font-size: 10px; font-weight: 700; }
+.hist-row-code { font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hist-row-top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hist-row-vol { color: var(--text-secondary); text-align: right; }
 
@@ -1824,3 +1790,40 @@ body.sandbox .header-date { display: none; }
 
 .vib-toggle { color: var(--text-muted); min-width: 92px; justify-content: center; }
 .vib-toggle.on { color: var(--text-primary); border-color: var(--border-light); }
+
+/* ===== CALENDAR MARKER (v0.48) =====
+   One mark: a check in the day's colour for a day worked out. */
+.day-mark {
+  width: 18px; height: 18px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; color: #0B0C0E; font-size: 12px; font-weight: 700;
+  background: var(--amber);
+}
+.day-mark .ti { font-size: 12px; line-height: 1; }
+.day-mark.pwr  { background: var(--amber); }
+.day-mark.hyp  { background: var(--cyan); }
+.day-mark.cal  { background: var(--green); }
+.day-mark.core { background: var(--violet); }
+.day-mark.kb   { background: var(--rose); }
+.cal-day .day-mark { margin: auto; margin-top: 2px; }
+.key-cell {
+  width: 30px; height: 24px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--rule); border-radius: var(--radius);
+}
+.cal-day:not([onclick]), div.wk-day { cursor: default; }
+.day-stat { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.day-stat-head { display: flex; align-items: center; gap: 10px; }
+.day-stat-name { font-family: var(--font-display); font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+.day-stat-meta { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin: 4px 0 8px; }
+.day-stat-ex { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; }
+.day-stat-ex-name { color: var(--text-primary); }
+.day-stat-ex-sets { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); text-align: right; }
+.day-stat-recap { margin-top: 10px; }
+
+/* Day picker rows (v0.48): a colour swatch where the code was. */
+.pick-tone { width: 10px; height: 10px; flex-shrink: 0; border-radius: 2px; background: var(--amber); }
+.pick-tone.hyp { background: var(--cyan); }
+.pick-tone.cal { background: var(--green); }
+.pick-tone.core { background: var(--violet); }
+.pick-tone.kb { background: var(--rose); }

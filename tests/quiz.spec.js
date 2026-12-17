@@ -24,7 +24,7 @@ test('a fresh phone gets the quiz, and five taps pick the program', async ({ pag
   await expect(page.locator('#quiz-title')).toHaveText(/upper\/lower/i);
   await page.locator('#quiz-go').click();             // tap 5
   await expect(page.locator('#quiz-overlay')).toHaveCount(0);
-  await expect(page.locator('.ro-name')).toHaveText('Upper A');
+  await expect(page.locator('.ro-name')).toHaveText('Bench Upper');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
   expect(s.program).toEqual({ id: 'ul4', goal: 'hypertrophy', days: 4, experience: 'new' });
   expect(s.figure).toBe('female');
@@ -61,7 +61,7 @@ test('Skip gives Full Body 3, general fitness', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
   await page.locator('.quiz-skip').click();
-  await expect(page.locator('.ro-name')).toHaveText('Full Body A');
+  await expect(page.locator('.ro-name')).toHaveText('Squat Day');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
   expect(s.program).toEqual({ id: 'fb3', goal: 'general' });
   expect(s.figure).toBe('male');
@@ -82,7 +82,7 @@ test('a phone with v0.42 history keeps PH-PPL and sees no quiz', async ({ page }
   await expect(page.locator('#quiz-overlay')).toHaveCount(0);
   await expect(page.locator('#release-overlay')).toBeVisible({ timeout: 5000 });
   await page.locator('#release-ack').click();
-  await expect(page.locator('.ro-name')).toHaveText('Pull A');
+  await expect(page.locator('.ro-name')).toHaveText('Heavy Pull');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
   expect(s.program).toEqual({ id: 'ph-ppl' });
   expect(s.workoutSize).toBe('extended');
@@ -93,7 +93,7 @@ test('switching program in Settings keeps history readable', async ({ page }) =>
   await page.goto('/index.html');
   await waitSplash(page);
   await page.locator('.quiz-skip').click();
-  // Log a Full Body A session through the app.
+  // Log a Squat Day (Full Body 3) session through the app.
   await page.locator('.start-btn').click();
   await page.locator('.start-confirm').click();
   await page.locator('.wo-item', { hasText: 'Barbell Back Squat' }).click();
@@ -104,7 +104,7 @@ test('switching program in Settings keeps history readable', async ({ page }) =>
   await page.locator('.back-btn').first().click();
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
   await page.locator('.complete-btn').click();
-  await expect(page.locator('.ro-name')).toHaveText('Full Body B');
+  await expect(page.locator('.ro-name')).toHaveText('Deadlift Day');
   // Settings > Change program > Power/Hypertrophy PPL.
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('button', { hasText: 'Change program' }).click();
@@ -112,10 +112,11 @@ test('switching program in Settings keeps history readable', async ({ page }) =>
   await page.locator('.pick-row', { hasText: 'Power/Hypertrophy PPL' }).click();
   await expect(page.locator('.settings-next').first()).toHaveText('Power/Hypertrophy PPL');
   await page.click('.nav-item[data-tab="home"]');
-  await expect(page.locator('.ro-name')).toHaveText('Push A');
-  // The Full Body A session is still on the calendar with its own code.
+  await expect(page.locator('.ro-name')).toHaveText('Heavy Push');
+  // The Squat Day session is still on the calendar, marked and readable.
   await page.click('.nav-item[data-tab="tracker"]');
-  await expect(page.locator('.cal-code', { hasText: 'F1' }).first()).toBeVisible();
+  await page.locator('.cal-day.worked').first().click();
+  await expect(page.locator('.day-stat-name').first()).toHaveText('Squat Day');
   const cd = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_completedDays')));
   expect(cd.map(c => c.dayId)).toContain('fb3-a');
 });

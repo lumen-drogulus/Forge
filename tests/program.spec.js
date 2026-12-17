@@ -70,6 +70,11 @@ test('every program is well formed', () => {
     }
     const ids = p.cycle.concat(p.alternates);
     expect(new Set(ids).size, pid + ': a day listed twice').toBe(ids.length);
+    // v0.48: no codes on screen, so the name alone has to tell days apart
+    // (recap, picker, calendar sheet). No letters standing in for a name.
+    const names = ids.map(id => p.days[id].name);
+    expect(new Set(names).size, pid + ': two days share a name').toBe(names.length);
+    for (const n of names) expect(n, pid + ': A/B-style name ' + n).not.toMatch(/ [A-C]$/);
     expect(Object.keys(p.days).sort(), pid + ': days and lists disagree').toEqual(ids.slice().sort());
     for (const [did, d] of Object.entries(p.days)) {
       const where = `${pid}.${did}`;

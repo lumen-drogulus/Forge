@@ -19,7 +19,7 @@ async function openApp(page) {
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
 }
 
-// Home > Start > confirm on the start sheet. A PH-PPL phone with no history starts on Push A.
+// Home > Start > confirm on the start sheet. A PH-PPL phone with no history starts on Heavy Push.
 async function startWorkout(page) {
   await page.locator('.start-btn').click();
   await page.locator('.start-confirm').click();
@@ -48,7 +48,7 @@ test('1. app loads', async ({ page }) => {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await openApp(page);
-  await expect(page.locator('.ro-name')).toHaveText('Push A');
+  await expect(page.locator('.ro-name')).toHaveText('Heavy Push');
   await expect(page.locator('.start-btn')).toBeVisible();
   expect(errors).toEqual([]);
 });

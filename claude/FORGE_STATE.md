@@ -1,8 +1,8 @@
-# FORGE: current state (v0.47)
+# FORGE: current state (v0.48)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 17, 2026 (v0.47, cache v46)
+Last updated: December 17, 2026 (v0.48, cache v47)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.47 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.48 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is the one release now out unchecked.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -106,14 +106,14 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v46. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v47. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
 
 ## Program
 
-Cycle: Push A (P1), Pull A (B1), Legs A (L1), Push B (P2), Pull B (B2), Legs B (L2). A = power, B = hypertrophy. Rest is a calendar mark, not a slot.
+Cycle: Heavy Push (P1), Heavy Pull (B1), Heavy Legs (L1), Volume Push (P2), Volume Pull (B2), Volume Legs (L2); until v0.48 they were Push A to Legs B (ids push-a … legs-b unchanged). Heavy = power, Volume = hypertrophy. Older notes below use the old names. Rest is a calendar mark, not a slot.
 
 Alternates: Calisthenics Push (CP), Pull (CB), Legs (CL), Full Body (CF) count as the scheduled slot by default. Back & Core (C) and Kettlebell Full Body (KB, v0.37) are bonuses. The "Counts as" toggle overrides any of them.
 
@@ -131,7 +131,7 @@ Cardio (v0.32): Treadmill (time, distance, incline %), Stair Stepper (time, floo
 
 The library (More moves) since v0.41: the four neck moves plus 20 common gym moves on no day: Conventional Deadlift, Single-Arm DB Row, Neutral-Grip Lat Pulldown, T-Bar / Machine Row, Straight-Arm Pulldown, DB Bench Press, Machine Chest Press, Pec Deck, Seated DB Shoulder Press, Machine Shoulder Press, Reverse Pec Deck, DB Curls, Cable Curl, Front Squat, Hack Squat, DB Reverse Lunge, Cable Glute Kickback, Leg Press Calf Raise, Plank, Side Plank. All have figures. Two names were close: the bodyweight `bw-lunge` is "Bodyweight Walking Lunges" since v0.41 (the dumbbell `walking-lunges` keeps "Walking Lunges").
 
-Calendar codes: day code plus size mark, − light, ✱ normal, + extended. ✕ rest, · empty past day, faded = projected. Marks from before November 12 use the old size meaning.
+Calendar (v0.48): no codes in the cells. One marker: a check in the day's colour for a day worked out; nothing for any other day, rest marks included (the projected schedule is gone from the cells; Home says what's next). Same on the Home week strip. Day codes (P1, F1…) still exist in the data but no longer show anywhere a user reads them (v0.48, Jonny: Home card, day picker and history sheet too). The one place left is the chrome label of the exercise demo figure (`Figs.mount(…, { code })`, "P1 · …"), not yet raised with him.
 
 Day-by-day detail: `claude/PROGRAM.md`.
 
@@ -176,7 +176,7 @@ Six programs, all gym only, no body-part split. Day ids are unique across every 
 - Boot: `isFreshPhone()` = no program, no logs, no calendar marks, no workout in progress. A phone with history and no program is stamped `{ id: 'ph-ppl' }` (`stampLegacyProgram()`), so Jonny and the Uncle never see the quiz and nothing changes for them except the new Settings cards. A fresh phone gets the quiz after the splash, and its release is stamped silently.
 - Quiz (five taps): figure, days a week (2 to 6), experience (new / coming back / experienced), goal (stronger / muscle / general), Start. Skip on every screen: Full Body 3, general. Mapping (`quizProgram()`): 2 days Restart; 3 days new FB3, coming back Restart, experienced ULF; 4 days UL; 5 to 6 days new UL, otherwise Rolling PPL.
 - Result screen (v0.44): two ways out. Start <suggested program>, or Pick my own: the six programs in a list, the suggestion tagged, the quiz goal still setting the reps (`quizPickOwn()`, `quizPick(id)`; Back returns to the suggestion). When the quiz gives fewer days than picked, one amber line says why (`quizReason()`): 3 days and coming back, "Starting at 2 days to rebuild."; 5 or 6 days and new, "Starting at 4 days while you learn the lifts."
-- Later, not yet (Jonny, December 16): renaming or explaining the A and B day names; making calendar codes clear to new users.
+- Done in v0.48: A/B day names replaced (see Calendar and day names), calendar codes replaced by two markers.
 - Settings: Program card (name, days, goal) with Change program (goal buttons, the six programs, Retake the quiz; refused while a workout runs; asks first; keeps history). Form figures card: Male / Female. Only the male figure exists; both draw it, and the card says so. Charter wording for the quiz wasn't available to Claude; the questions are Claude's, approved by Jonny on December 16.
 - Restore keeps the phone's program and figure when the backup has none. Clear all data rebuilds PH-PPL in memory and shows the quiz.
 - Switching rebuilds in place (`applyProgram()` then `migrateCompletedDays()`, `refreshCycle()`), no reload. The new program starts at its first day unless its days were done before.
@@ -254,6 +254,34 @@ Android's keyboard slides over the page without shrinking it, so anything pinned
 `.info-panel.open` uses `bottom: var(--kb)` and `max-height: calc((100vh - var(--kb)) * 0.82)`. Every open sheet, and the plate panel (same class), sits on top of the keyboard. Closed sheets stay at bottom 0. No change when no keyboard is up.
 
 The Add exercise search box is `position: sticky` (top −10 px, the panel's top padding) with a panel-coloured shadow around it, so it stays at the top of the sheet while the list scrolls.
+
+## Calendar and day names (v0.48)
+
+Jonny's call (December 17): markers on the calendar instead of codes, tap a marked day for its stats, keep the lists below for detail. He first asked for a rest marker too (the cell crossed out) and "add a rest day" on blank days, then dropped rest days from the calendar entirely: "No rest marker, no crossed-out cells, and no add a rest day. An empty day stays blank and tapping it does nothing."
+
+- Marker (`dayMark(entries)`): a day with any workout entry gets `.worked` and `.day-mark <tone>`, a check in the day's colour. Rest entries are skipped (`workEntries()`); any stored from before stay in `forge_completedDays`, untouched, and still keep the cycle logic as it was. Month grid and Home week strip. Only marked cells are tappable (`onclick` only on them; the rest are plain divs with `data-date`).
+- Day sheet (`openDaySheet()`): returns unless the day has a workout. Shows name, size, minutes, sets, each move's sets (`showSet`, so units apply) and Full recap. No delete, no add.
+- Gone from the calendar: adding a workout or rest day by hand, deleting a logged workout (Settings → Clear today's workout still deletes today's). Old hand-added workout marks still show, as "added by hand". Settings' Next up help now points at Swap instead of the calendar.
+- Home's REST button is gone (Jonny, December 17), with `logRestToday()`, `markDay()`, `addDayEntry()`, `clearDayEntry()` and `refreshView()`, which nothing calls any more. Rest entries already in people's data stay as they are: hidden on the calendar, still read by the cycle logic as before, and still shown by name in Home's "Already logged today" if one is dated today.
+- Names must tell days apart on their own (Jonny: the recap and the choose-your-workout screen): `program.spec.js` fails if two days in a program share a name or a name ends in a bare A/B/C; `calendar.spec.js` checks the picker and a recap.
+- Codes off Home (`.ro-code`), the Swap button (`.dp-code`) and the picker rows (a colour swatch, `.pick-tone`, instead); the history sheet's session rows show the day name.
+- Recent workouts rows: the code chip became the same check marker. "Already logged today" on Home and the Clear today confirm use day names.
+- Day names (Claude's defaults, by emphasis or lead lift; Jonny said he'd rather replace A/B than explain them): PH-PPL Heavy / Volume Push, Pull, Legs; Restart: Leg Press Restart, Hack Squat Restart; Full Body 3: Squat Day, Deadlift Day (lead lift is the Romanian deadlift), Leg Press Day; Upper/Lower: Bench Upper, Squat Lower, Incline Upper, Hack Squat Lower. ULF and Rolling PPL had no letters. Ids and codes unchanged, so history, calendar and records are untouched; the golden fixture changed in the six PH-PPL names.
+- Removed: `labelFor()`, `SIZE_SUFFIX`. Added: `dayMark()`, `workEntries()`, `entryName()`. Tests: `tests/calendar.spec.js` (one marker and no codes, a stored rest mark hidden but kept; a workout day's stats with no edit; blank, rest-marked and future days do nothing and change nothing).
+
+## Timed carries (v0.48)
+
+Farmer Carry and Suitcase Carry (`timed: true` in `MOVES`) log a timed walk: weight plus seconds, no reps. Jonny's reason: "40" reps (or yards, or steps) can't be counted mid-carry and every gym's route differs; he walks 4 laps of a set route per set, and a stopwatch covers any route.
+
+- Program text: "40 yd" became "30-60s" (farmer, PH-PPL Legs A) and "30-60s ea" (suitcase, PH-PPL Legs B, Back & Core, KB Full Body). The golden fixture changed in exactly those four `reps` fields plus `timed`.
+- Screen: the weight box (per hand on the farmer carry), then the same stopwatch and seconds box as dead hangs (`timeRows` in `renderExercise()`). Seconds open on this session's last walk, else last session's timed walk, else 45 (`carrySeconds()`, `CARRY_DEFAULT_SECS`). Old rep sets never seed it.
+- A set: `{ weight, entered, reps: 0, repsDisplay: '45s', display: '2×50 · 45s', secs: 45, perHand? }`. reps 0 so seconds stay out of rep totals and Load moved. `readSetLb()` reads the text as before (pair or free load), so history charts and trends rank carries by load across old and new sets; on kg the " · 45s" tail is kept.
+- Records: heavier wins; at the same load a longer walk wins, but only against another timed record, so an old rep-logged record ("2×50 × 40") holds until a heavier walk. Timed records carry `secs`, `reps: 0`, `e1rm: null`; `prSetDisplay()` reads them "2×50 · 45s".
+- Old history logged as reps is untouched and still reads "2×50 × 40". Editing an old rep set turns it into a timed set (it opens on 45 s).
+- Also fixed: `recordOfSet()` read sets through `readSet()`, which on kg (v0.45) converted the load, so a record rebuilt after an edit on kg stored kg numbers. It now reads `readSetLb()`.
+- Not changed: the demo figures in `js/moves.js` still animate "Walk 40 yd" with a "/ 40 YD" counter (both carries). That file is generated, not hand-edited, so the animation text waits for a regeneration.
+- No other move uses distance as reps. Other non-rep targets are already time ("30s", "20-40s ea", "max time") or reps per side ("ea", "each leg"); the warm-up line "Lateral band walks, 10 steps each direction" is untracked text.
+- Tests: `tests/carry.spec.js` (a timed set with the stopwatch, stored shape, record, kg; old rep-logged carries read, rank and store exactly as before, including after a unit switch).
 
 ## Units (v0.45)
 
@@ -545,6 +573,12 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.48
+
+Calendar: see Calendar and day names. Added `dayMark()`, `workEntries()`, `entryName()`, CSS `.day-mark`, `.worked`, `.key-cell`, `.day-stat*`; removed `labelFor()`, `SIZE_SUFFIX`; rewrote `openDaySheet()`, `openKeySheet()`, week strip and month cells.
+
+Carries: added `timed` on two moves, `CARRY_DEFAULT_SECS`, `prevSecs()`, `carrySeconds()`, `timeRows` and `isCarry` in `renderExercise()`. Changed: `saveSet()` / `updateSet()` timed-carry branch and `secs` on the set; `checkAndUpdatePR(…, secs)`, `recBetter()`, `recordOfSet()` (also reads lb now), `prSetDisplay()`; `readSet()` keeps a " · 45s" tail on kg. `RELEASES` gains v0.48.
 
 ### v0.47
 

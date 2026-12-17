@@ -259,6 +259,7 @@ const MOVES = {
     equip: ["dumbbell"],
     weightMode: "free",
     pair: true,
+    timed: true,   // v0.48: a set is a timed walk (weight + seconds), not reps
     video: "https://www.youtube.com/results?search_query=farmer+carry+proper+form",
     tip: "Log the weight in ONE hand. Heavy dumbbells or handles, ribs down, shoulders back, walk tall and controlled. Grip usually quits first, which is the training effect. Nothing after this needs your grip, so empty the tank.",
   },
@@ -494,6 +495,7 @@ const MOVES = {
     cats: ["fullbody", "core"],
     equip: ["dumbbell"],
     weightMode: "free",
+    timed: true,   // v0.48: a set is a timed walk (weight + seconds), not reps
     video: "https://www.youtube.com/results?search_query=suitcase+carry+core+exercise+form",
     tip: "One weight, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. This is direct anti-tilt training for the same lower back the back extensions are protecting. Switch hands each set.",
   },
