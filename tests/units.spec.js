@@ -167,11 +167,11 @@ test('switching units mid-exercise shows at once and keeps what was typed', asyn
   await expect(page.locator('#weight-input')).toHaveValue('61.2');
   await expect(page.locator('#reps-input')).toHaveValue('7');
   await expect(page.locator('.stat-value').first()).not.toContainText('lb');
-  // And back: 61.2 kg reads as 134.9 lb, not a new number.
+  // And back, untouched: the exact 135 is still behind the box (v0.47).
   await units(page, 'lb');
   await page.click('.nav-item[data-tab="home"]');
   await page.click('.resume-card');
-  await expect(page.locator('#weight-input')).toHaveValue('134.9');
+  await expect(page.locator('#weight-input')).toHaveValue('135');
 
   // The rower, the way Jonny hit it: yards on screen, switch to km, meters.
   await page.evaluate(() => { FORGE.backToOverview(); FORGE.addExercise('cardio-rower'); FORGE.dismissPanel(); });
@@ -184,4 +184,44 @@ test('switching units mid-exercise shows at once and keeps what was typed', asyn
   await expect(page.locator('.cardio-unit').nth(1)).toHaveText('m');
   await expect(page.locator('#cardio-dist')).toHaveValue('914');
   await expect(page.locator('.cardio-last-v')).toHaveText('10 min · 2000 m · L5');
+});
+
+// v0.47, from the headless check of v0.46: 135 lb typed, to kg and back,
+// saved, must be 135, not 134.9. An edited box saves what was typed.
+test('a typed weight survives a round trip exactly; an edit saves as typed', async ({ page }) => {
+  await seeded(page);
+  await page.evaluate(() => FORGE.pickDay('push-a'));
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
+  const hop = async (w) => { await units(page, w); await page.click('.nav-item[data-tab="home"]'); await page.click('.resume-card'); };
+  await page.locator('#weight-input').fill('135');
+  await page.locator('#reps-input').fill('6');
+  await hop('kg');
+  await expect(page.locator('#weight-input')).toHaveValue('61.2');
+  await hop('lb');
+  await hop('kg');
+  await hop('lb');
+  await expect(page.locator('#weight-input')).toHaveValue('135');
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  let sets = (await page.evaluate(() => JSON.parse(localStorage.getItem('forge_activeWorkout')))).activeWorkoutLog.exercises.find(e => e.id === 'bb-flat-bench').sets;
+  expect(sets[0].weight).toBe(135);
+  expect(sets[0].display).toBe('135 × 6');
+  // Saved while on kg, untouched: still exactly 135 lb.
+  await page.locator('#weight-input').fill('135');
+  await page.locator('#reps-input').fill('6');
+  await hop('kg');
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  sets = (await page.evaluate(() => JSON.parse(localStorage.getItem('forge_activeWorkout')))).activeWorkoutLog.exercises.find(e => e.id === 'bb-flat-bench').sets;
+  expect(sets[1].weight).toBe(135);
+  expect(sets[1].display).toBe('135 × 6');
+  // Edited after the switch: what was typed is what counts.
+  await page.locator('#weight-input').fill('135');
+  await page.locator('#reps-input').fill('6');
+  await hop('kg');
+  await page.locator('#weight-input').fill('62.5');
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  sets = (await page.evaluate(() => JSON.parse(localStorage.getItem('forge_activeWorkout')))).activeWorkoutLog.exercises.find(e => e.id === 'bb-flat-bench').sets;
+  expect(sets[2].weight).toBeCloseTo(62.5 * LB_PER_KG, 6);
+  await expect(page.locator('.si-data').nth(2)).toHaveText('62.5 × 6');
 });
