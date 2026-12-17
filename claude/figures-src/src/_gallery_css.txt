@@ -1,0 +1,97 @@
+/* Layout: the app's own 480px column. Each movement sits in a replica of the Tips sheet. */
+:root {
+  color-scheme: dark;
+  --bg-primary: #0E0F11;
+  --sheet: #14161A;
+  --plate: #111316;
+  --rule: #23262B;
+  --border: #2B2F35;
+  --border-light: #3A3F46;
+  --text-primary: #E6E8EB;
+  --text-secondary: #9BA1A9;
+  --text-muted: #6B7079;
+  --text-faint: #4B5058;
+  --tip: #C9CDD2;
+  --amber: #F5A524;
+  --amber-glow: rgba(245, 165, 36, 0.13);
+  --cyan: #22C3E6;
+  --cyan-glow: rgba(34, 195, 230, 0.13);
+  --green: #4ADE80;
+  --green-glow: rgba(74, 222, 128, 0.13);
+  --acc: var(--amber);
+  --acc-tint: var(--amber-glow);
+  /* figure tones */
+  --skin: #8C929B;
+  --skin-far: #50555D;
+  --shorts: #31353B;
+  --shorts-far: #25282D;
+  --iron: #1C1F23;
+  --steel: #8A9099;
+  --steel-dim: #3A3F46;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --radius: 2px;
+}
+.power       { --acc: var(--amber); --acc-tint: var(--amber-glow); }
+.hypertrophy { --acc: var(--cyan);  --acc-tint: var(--cyan-glow); }
+.calisthenics { --acc: var(--green); --acc-tint: var(--green-glow); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg-primary); color: var(--text-primary); }
+body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  padding-inline: 16px;
+  padding-block: 0 40px;
+}
+.wrap { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+/* header, same as the app */
+.header { display: flex; align-items: center; justify-content: space-between; height: 52px; border-bottom: 1px solid var(--rule); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { width: 16px; height: 16px; display: block; }
+.brand span { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: 6px; }
+.header-meta { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1.5px; color: var(--text-secondary); }
+
+.intro { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.page-title { font-family: var(--font-display); font-weight: 700; font-size: 30px; letter-spacing: 1px; text-transform: uppercase; line-height: 1; }
+.intro p { font-size: 15px; color: var(--text-secondary); max-width: 60ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 1px; }
+.legend .l-p { background: var(--amber); box-shadow: 0 0 6px rgba(245,165,36,.6); }
+.legend .l-s { background: rgba(245,165,36,.4); }
+.legend .l-c { width: 14px; height: 0; border-top: 1px dashed var(--amber); vertical-align: 3px; }
+
+/* sheet replica */
+.sheet { background: var(--sheet); border-top: 1px solid var(--border); padding: 10px 20px 22px; display: flex; flex-direction: column; }
+.sheet-handle { width: 36px; height: 4px; background: var(--border-light); margin: 0 auto 14px; }
+.sheet-chip { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.sheet-chip b { color: var(--acc); font-weight: 700; }
+.sheet-title { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.05; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; text-wrap: balance; }
+.fig { position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 100%; background: var(--plate); border: 1px solid var(--rule); border-radius: var(--radius); cursor: pointer; overflow: hidden; }
+.fig svg { display: block; width: 100%; height: 100%; }
+.tempo { display: flex; gap: 3px; margin: 8px 0 14px; }
+.tempo .seg { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.tempo .bar { height: 2px; background: var(--rule); position: relative; overflow: hidden; }
+.tempo .bar b { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--acc); }
+.tempo .lab { font-family: var(--font-mono); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-faint); white-space: nowrap; padding-right: 6px; font-variant-numeric: tabular-nums; }
+.tempo .seg.on .lab { color: var(--acc); }
+.tip { font-size: 15px; line-height: 1.55; color: var(--tip); margin-bottom: 14px; }
+.video-btn { height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font-display); font-weight: 600; font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: var(--tip); text-decoration: none; }
+.video-btn svg { width: 14px; height: 14px; }
+
+.set-head { display: flex; align-items: baseline; gap: 10px; padding-top: 10px; border-top: 1px solid var(--rule); font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-muted); }
+.set-tag { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: 2px; color: var(--text-primary); }
+.set-note { margin-left: auto; color: var(--text-faint); }
+.judge { border-top: 1px solid var(--rule); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.judge h2 { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-secondary); }
+.judge ol { list-style: none; display: flex; flex-direction: column; gap: 8px; counter-reset: j; }
+.judge li { font-size: 14px; color: var(--text-secondary); padding-left: 28px; position: relative; counter-increment: j; }
+.judge li::before { content: counter(j, decimal-leading-zero); position: absolute; left: 0; top: 2px; font-family: var(--font-mono); font-size: 10px; color: var(--text-faint); letter-spacing: 1px; }
+.judge li strong { color: var(--text-primary); font-weight: 600; }
+.foot { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.2px; color: var(--text-faint); text-transform: uppercase; }
