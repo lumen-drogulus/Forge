@@ -1,0 +1,19 @@
+window.GALLERY_LEDE = "New in v0.38: two moves that take over neck slots, the cable lateral raise (Push B) and the tibialis raise (Legs A). Then everything before them: the kettlebell moves, second camera angles, the warm-ups and every exercise. Same code the app will run. Tap a figure to pause and see the other end of the rep as a ghost; holds just pause.";
+window.GALLERY_GROUPS = [
+  { tag: "v0.38", title: "Neck slot replacements", note: "New", isNew: true, ids: ["cable-lateral-raise", "tibialis-raise"] },
+  { tag: "v0.37", title: "Kettlebell Full Body", note: "Signed off", isNew: false, ids: ["kb-goblet-squat", "kb-press", "kb-row", "kb-floor-press", "kb-clean", "kb-reverse-lunge", "kb-getup", "kb-windmill"] },
+  { tag: "v0.33", title: "New Extended moves", note: "Signed off", isNew: false, ids: ["incline-db-curl", "ez-skull-crusher", "cable-curl-behind", "ez-reverse-curl", "wrist-curl", "seated-leg-curl", "hip-adduction", "hip-thrust"] },
+  { tag: "v0.31", title: "Core swap and side neck raise", note: "Signed off", isNew: false, ids: ["reverse-crunch", "decline-plate-crunch", "side-neck-raise"] },
+  { tag: "v0.30", title: "Second camera angle", note: "Signed off", isNew: false, ids: ["pushup", "diamond-pushup", "bb-flat-bench", "cg-bench-press", "incline-bb-press", "db-incline-press", "bb-overhead-press", "wide-lat-pulldown", "face-pulls", "bb-back-squat", "bw-squat", "bulgarian-split-squat", "leg-press", "weighted-pullup", "pullup-bw", "chinup-bw", "bird-dog"] },
+  { tag: "Warm-up", title: "Warm-up moves", note: "Signed off", isNew: false, warmup: true, ids: ["arm-circles", "band-pull-apart", "pushup-walkout", "cat-cow", "thoracic-rotation", "leg-swing", "lateral-leg-swing", "hip-circles", "band-dislocate", "scapular-pushup", "scapular-pull", "db-row", "lateral-band-walk", "wrist-rocks", "knee-hug"] },
+  { tag: "Batch 7", title: "Floor, core, holds", note: "Signed off", isNew: false, ids: ["glute-bridge", "superman", "hollow-hold", "dead-bug", "bird-dog", "wall-sit", "burpee", "suitcase-carry", "neck-isometrics"] },
+  { tag: "Batch 6", title: "Bodyweight legs", note: "Signed off", isNew: false, ids: ["bw-squat", "single-leg-rdl", "bw-lunge", "walking-lunges", "bulgarian-split-squat", "assisted-pistol-squat", "step-up", "bw-calf-raise"] },
+  { tag: "Batch 5", title: "Bodyweight push and pull", note: "Signed off", isNew: false, ids: ["pushup", "diamond-pushup", "explosive-pushup", "bench-dip", "pullup-bw", "chinup-bw", "dead-hang", "hanging-leg-raise", "inverted-row"] },
+  { tag: "Batch 4", title: "Seated machines and pads", note: "Signed off", isNew: false, ids: ["preacher-curl", "leg-extension", "hip-abduction", "seated-calf-raise", "crunch-machine", "chest-supported-row", "back-extension", "prone-neck-extension"] },
+  { tag: "Batch 3", title: "Standing free weights", note: "Signed off", isNew: false, ids: ["bb-bent-row", "bb-overhead-press", "bb-shrugs", "db-shrugs", "bb-curls", "db-hammer-curls", "romanian-deadlift", "kb-swings", "standing-calf-raise"] },
+  { tag: "Batch 2", title: "Cable machines", note: "Signed off", isNew: false, ids: ["tricep-pushdown", "cable-oh-tricep-ext", "face-pulls", "cable-crunch", "wide-lat-pulldown", "cable-flyes", "pallof-press"] },
+  { tag: "Batch 1", title: "Lying face up on a bench", note: "Signed off", isNew: false, ids: ["bb-flat-bench", "incline-bb-press", "cg-bench-press", "db-incline-press", "supine-neck-flexion"] },
+  { tag: "Phase 1", title: "3D: bent over and horizontal", note: "Signed off", ids: ["rear-delt-flyes", "archer-pushup"] },
+  { tag: "Set 2", title: "Floor, air, machines", note: "Signed off", ids: ["pike-pushup", "weighted-dips-a", "lying-leg-curl", "leg-press", "broad-jump"] },
+  { tag: "Set 1", title: "Bar, cable, front view, travel", note: "Signed off", ids: ["bb-back-squat", "weighted-pullup", "db-lateral-raise", "seated-cable-row", "farmer-carry"] },
+];

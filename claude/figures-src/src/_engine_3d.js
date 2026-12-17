@@ -1,0 +1,844 @@
+/* =========================================================
+   Shape primitives (all return SVG path data)
+   ========================================================= */
+function circle(c, r) {
+  return `M${r1(c[0] - r)} ${r1(c[1])}a${r1(r)} ${r1(r)} 0 1 0 ${r1(2 * r)} 0a${r1(r)} ${r1(r)} 0 1 0 ${r1(-2 * r)} 0Z`;
+}
+// tapered capsule between A (radius ra) and B (radius rb), one clean outline
+function capsule(A, B, ra, rb) {
+  const v = sub(B, A), d = len(v);
+  if (d < 0.05) return circle(A, Math.max(ra, rb));
+  const u = mul(v, 1 / d), n = [-u[1], u[0]];
+  const s = clamp((ra - rb) / d, -0.95, 0.95), c = Math.sqrt(1 - s * s);
+  const m1 = add(mul(n, c), mul(u, s)), m2 = add(mul(n, -c), mul(u, s));
+  const a1 = add(A, mul(m1, ra)), b1 = add(B, mul(m1, rb)), b2 = add(B, mul(m2, rb)), a2 = add(A, mul(m2, ra));
+  const swB = cross(m1, u) > 0 ? 1 : 0, swA = cross(m2, mul(u, -1)) > 0 ? 1 : 0;
+  const lgB = s < 0 ? 1 : 0, lgA = s >= 0 ? 1 : 0;
+  return `M${P(a1)}L${P(b1)}A${r1(rb)} ${r1(rb)} 0 ${lgB} ${swB} ${P(b2)}L${P(a2)}A${r1(ra)} ${r1(ra)} 0 ${lgA} ${swA} ${P(a1)}Z`;
+}
+// smooth closed curve through points (Catmull-Rom)
+function blob(pts) {
+  const n = pts.length; let d = `M${P(pts[0])}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    d += `C${P(add(p1, mul(sub(p2, p0), 1 / 6)))} ${P(sub(p2, mul(sub(p3, p1), 1 / 6)))} ${P(p2)}`;
+  }
+  return d + "Z";
+}
+function poly(pts) { return "M" + pts.map(P).join("L") + "Z"; }
+function line(a, b) { return `M${P(a)}L${P(b)}`; }
+// muscle belly lying along a limb segment. side: +1 / -1 picks a flank, 0 centres it
+function spindle(A, B, ra, rb, t0, t1, side, thick = 1, reach = 0.42) {
+  const u = nrm(sub(B, A)), n = [u[1], -u[0]], L = len(sub(B, A));
+  const outer = [], inner = [], N = 10;
+  for (let i = 0; i <= N; i++) {
+    const s = i / N, t = lerp(t0, t1, s), r = lerp(ra, rb, t);
+    const c = add(A, mul(u, L * t)), w = Math.pow(Math.sin(Math.PI * s), 0.7);
+    const mid = side * r * reach, h = (side === 0 ? r * 0.72 : r * 0.44) * w * thick;
+    outer.push(add(c, mul(n, mid + h))); inner.push(add(c, mul(n, mid - h)));
+  }
+  return "M" + outer.map(P).join("L") + "L" + inner.reverse().map(P).join("L") + "Z";
+}
+// a frame on a body part: points given as [along, across] mapped into world space
+const frameOf = (origin, ax, ay) => ([a, x]) => add(origin, add(mul(ax, a), mul(ay, x)));
+
+/* =========================================================
+   Body model. Units: roughly centimetres, standing height ~175.
+   ========================================================= */
+const B = { trunk: 55, sh: 51.5, neck: 54, headUp: 15, ua: 31, fa: 26, grip: 33, thigh: 42.5, shin: 42 };
+
+// side-view torso profile: [along 0..1 of trunk, across (+ = front)]
+const TORSO_SIDE = [[-0.13,-5],[-0.1,-11],[0.02,-13],[0.18,-11.4],[0.34,-9.8],[0.55,-11.4],[0.78,-12.4],[0.93,-10.4],[1.02,-5],[1.03,2],[0.97,8],[0.86,11.4],[0.72,12.4],[0.6,10.4],[0.42,9.6],[0.22,10.2],[0.06,10.6],[-0.08,6],[-0.13,1]];
+const SHORTS_SIDE = [[-0.145,-5.4],[-0.11,-11.8],[0.02,-13.8],[0.19,-12.2],[0.25,-11.2],[0.27,10.7],[0.2,11],[0.06,11.4],[-0.09,6.6],[-0.145,1]];
+const MUS_SIDE = {
+  lats:     [[0.36,-9.2],[0.55,-11],[0.74,-11.6],[0.8,-9],[0.66,-6.6],[0.48,-6.4]],
+  midback:  [[0.66,-11.4],[0.84,-11.8],[0.92,-9.4],[0.84,-7.8],[0.72,-8.6]],
+  traps:    [[0.86,-10.6],[0.96,-9.6],[1.01,-5.4],[0.95,-4.6],[0.88,-7.2]],
+  erectors: [[0.06,-11],[0.3,-9.1],[0.46,-9.3],[0.4,-7],[0.2,-7.4],[0.06,-8.8]],
+  glutes:   [[-0.1,-10.6],[0.02,-12.8],[0.16,-11.4],[0.13,-6.6],[0.0,-5.6],[-0.08,-6.6]],
+  core:     [[0.18,7.2],[0.3,9],[0.5,9.2],[0.62,8.2],[0.5,4.2],[0.3,3.6]],
+  chest:    [[0.7,9.8],[0.82,11.8],[0.93,9.6],[0.95,5.6],[0.84,4.4],[0.74,6]],
+};
+const HEAD = [[-10,-1.5],[-7.6,-8],[-1,-11],[5.4,-9.2],[9,-4.4],[9.4,-1.4],[11.6,1.8],[9.7,3.3],[9.9,5],[8.8,8.3],[4,10.2],[-2,8],[-7,5.4]];
+
+/* Solve a side-view pose into world-space joints.
+   pose: trunk, head, thighN/F, shinN/F, footN/F, uaN/F + faN/F (or hand targets), anchor [x,y]
+   anchorJoint: which joint the anchor pins (ankleN, hip, shoulder) */
+function solveSide(pose, anchorJoint, hands) {
+  const J = {};
+  const d = dir(pose.trunk), ant = [-d[1], d[0]];
+  J.hip = [0, 0];
+  J.shoulder = add(mul(d, B.sh), mul(ant, 1));
+  J.neck = add(mul(d, B.neck), mul(ant, -1.5));
+  J.headA = pose.head != null ? pose.head : pose.trunk * 0.4;
+  J.head = add(J.neck, mul(dir(J.headA), B.headUp));
+  for (const s of ["N", "F"]) {
+    J["knee" + s] = mul(dir(pose["thigh" + s]), B.thigh);
+    J["ankle" + s] = add(J["knee" + s], mul(dir(pose["shin" + s]), B.shin));
+  }
+  const off = sub(pose.anchor, J[anchorJoint]);
+  for (const k of ["hip", "shoulder", "neck", "head", "kneeN", "kneeF", "ankleN", "ankleF"]) J[k] = add(J[k], off);
+  J.d = d; J.ant = ant; J.pose = pose;
+  J.T = frameOf(J.hip, mul(d, B.trunk), ant);
+  // head frame: x forward along the face, y down
+  const hf = dir(J.headA + 90), hd = mul(dir(J.headA), -1);
+  J.H = ([x, y]) => add(J.head, add(mul(hf, x), mul(hd, y)));
+  J.chin = J.H([8.8, 8.3]);
+  // arms
+  const tgt = hands ? hands(J) : null;
+  for (const s of ["N", "F"]) {
+    if (tgt && tgt[s]) {
+      // wrist:true plants the wrist (hands flat on the floor); otherwise the grip closes on the target
+      const { at, pref, wrist, handDir } = tgt[s];
+      const L2 = wrist ? B.fa : B.grip;
+      const S = J.shoulder, v = sub(at, S);
+      const dd = clamp(len(v), Math.abs(B.ua - L2) + 0.5, B.ua + L2 - 0.3);
+      const u = nrm(v), A = Math.acos(clamp((B.ua * B.ua + dd * dd - L2 * L2) / (2 * B.ua * dd), -1, 1));
+      const e1 = add(S, mul(rot(u, A), B.ua)), e2 = add(S, mul(rot(u, -A), B.ua));
+      const E = dot(sub(e1, S), pref) >= dot(sub(e2, S), pref) ? e1 : e2;
+      const fu = nrm(sub(at, E));
+      J["elbow" + s] = E; J["wrist" + s] = add(E, mul(fu, B.fa)); J["faDir" + s] = fu;
+      if (wrist) { J["grip" + s] = add(J["wrist" + s], mul(handDir, 5)); J["handEnd" + s] = add(J["wrist" + s], mul(handDir, 9)); }
+      else { J["grip" + s] = add(E, mul(fu, B.grip)); J["handEnd" + s] = add(J["grip" + s], mul(fu, 2)); }
+    } else {
+      J["elbow" + s] = add(J.shoulder, mul(dir(pose["ua" + s]), B.ua));
+      const fu = dir(pose["fa" + s]);
+      J["wrist" + s] = add(J["elbow" + s], mul(fu, B.fa)); J["grip" + s] = add(J["elbow" + s], mul(fu, B.grip)); J["faDir" + s] = fu;
+      J["handEnd" + s] = add(J["grip" + s], mul(fu, 2));
+    }
+  }
+  // feet
+  for (const s of ["N", "F"]) {
+    const u = dir(pose["foot" + s]), dn = [-u[1], u[0]], A = J["ankle" + s];
+    J["heel" + s] = add(A, add(mul(u, -2.5), mul(dn, 4.2)));
+    J["toe" + s] = add(A, add(mul(u, 14), mul(dn, 5.6)));
+  }
+  return J;
+}
+const soleY = (J, s) => Math.max(J["heel" + s][1] + 4.2, J["toe" + s][1] + 2.6);
+
+/* ---------- shading, muscles, shorts ---------- */
+// key light from upper front; each part is shaded across its own axis like a cylinder
+const LIGHT = nrm([0.7, -0.72]);
+const TONES = {
+  body:   [["0", "#9AA0A8"], [".16", "#D3D8DE"], [".4", "#9AA0A8"], [".74", "#4C5158"], ["1", "#686D75"]],
+  far:    [["0", "#555A62"], [".18", "#6F747C"], [".45", "#50555D"], [".78", "#30343A"], ["1", "#3E4248"]],
+  shorts: [["0", "#3A3F46"], [".18", "#5A5F67"], [".45", "#31353B"], [".78", "#1A1C20"], ["1", "#2A2D32"]],
+  "shorts-far": [["0", "#2A2D32"], [".2", "#34383E"], [".5", "#25282D"], [".8", "#151619"], ["1", "#1F2125"]],
+};
+function painter(mus, ghost) {
+  const defs = [], out = [];
+  let gi = 0;
+  const gradAt = (tone, p1, p2) => {
+    const id = `${mus.__id}g${gi++}`;
+    defs.push({ tag: "linearGradient", a: { id, gradientUnits: "userSpaceOnUse", x1: r1(p1[0]), y1: r1(p1[1]), x2: r1(p2[0]), y2: r1(p2[1]) },
+      kids: TONES[tone].map(([o, c]) => ({ tag: "stop", a: { offset: o, "stop-color": c } })) });
+    return `fill:url(#${id})`;
+  };
+  // gradient across the A-B axis; fades to flat when the axis lines up with the light, so it never flips
+  const across = (tone, A, B, r) => {
+    const u = nrm(sub(B, A)), g = sub(LIGHT, mul(u, dot(LIGHT, u))), m = len(g);
+    const gh = m > 1e-4 ? mul(g, 1 / m) : [0, -1], k = r / Math.max(m, 0.35), mid = mul(add(A, B), 0.5);
+    return gradAt(tone, add(mid, mul(gh, k)), sub(mid, mul(gh, k)));
+  };
+  const radial = (tone, c, r) => gradAt(tone, add(c, mul(LIGHT, r)), sub(c, mul(LIGHT, r)));
+  const part = (d, cls, style) => out.push({ tag: "path", a: { d, class: ghost ? "ghost" : cls, style: ghost ? "" : (style || "") } });
+  // shaded part: tone doubles as the css class
+  const shaded = (d, tone, A, B, r, extra = "") => part(d, tone + extra, ghost ? "" : across(tone, A, B, r));
+  const muscle = (name, d) => {
+    if (ghost || !mus[name]) return;
+    const m = mus[name];
+    part(d, "mus-halo", `opacity:${m.h}`);
+    part(d, "mus", `opacity:${m.o}`);
+  };
+  return { defs, out, part, shaded, muscle, across, radial, gradAt };
+}
+// capsule cut straight across at fraction t from A: a shorts leg with a square hem
+function capsuleCut(A, B, ra, rb, t) {
+  const v = sub(B, A), d = len(v), u = mul(v, 1 / d), n = [-u[1], u[0]];
+  const s = clamp((ra - rb) / d, -0.95, 0.95), c = Math.sqrt(1 - s * s);
+  const m1 = add(mul(n, c), mul(u, s)), m2 = add(mul(n, -c), mul(u, s));
+  const a1 = add(A, mul(m1, ra)), b1 = add(B, mul(m1, rb)), b2 = add(B, mul(m2, rb)), a2 = add(A, mul(m2, ra));
+  const c1 = add(a1, mul(sub(b1, a1), t)), c2 = add(a2, mul(sub(b2, a2), t));
+  const swA = cross(m2, mul(u, -1)) > 0 ? 1 : 0;
+  return `M${P(a1)}L${P(c1)}L${P(c2)}L${P(a2)}A${r1(ra)} ${r1(ra)} 0 ${s >= 0 ? 1 : 0} ${swA} ${P(a1)}Z`;
+}
+// the smooth outline as a dense polygon, so it can be cut exactly where the waistband sits
+function sampleCR(pts, per = 10) {
+  const n = pts.length, o = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    const c1 = add(p1, mul(sub(p2, p0), 1 / 6)), c2 = sub(p2, mul(sub(p3, p1), 1 / 6));
+    for (let k = 0; k < per; k++) {
+      const t = k / per, it = 1 - t;
+      o.push([it*it*it*p1[0] + 3*it*it*t*c1[0] + 3*it*t*t*c2[0] + t*t*t*p2[0], it*it*it*p1[1] + 3*it*it*t*c1[1] + 3*it*t*t*c2[1] + t*t*t*p2[1]]);
+    }
+  }
+  return o;
+}
+// keep the part of a polygon where f(p) >= 0 (f linear)
+function clipHalf(poly, f) {
+  const o = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+    if (fa >= 0) o.push(a);
+    if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); o.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t)]); }
+  }
+  return o;
+}
+const WAIST = 0.25, HEM = 0.5;
+const TORSO_SIDE_DENSE = sampleCR(TORSO_SIDE);
+const SHORTS_SIDE_POLY = clipHalf(TORSO_SIDE_DENSE, p => WAIST - p[0]);
+/* v0.49 pilot: male and female bodies share bones and poses; only shapes differ */
+let SEX = "m";
+const TORSO_SIDE_F = [[-0.14,-5],[-0.1,-12.4],[0.03,-14.4],[0.18,-12.2],[0.34,-9.2],[0.55,-10.0],[0.76,-10.8],[0.92,-9.2],[1.01,-4.4],[1.02,1.6],[0.95,7.2],[0.87,10.2],[0.79,13.4],[0.71,13.0],[0.64,9.8],[0.46,9.0],[0.24,9.8],[0.06,10.9],[-0.08,6.4],[-0.14,1]];
+const TSD_F = sampleCR(TORSO_SIDE_F);
+const SHORTS_F = clipHalf(TSD_F, p => WAIST - p[0]);
+const TOP_F = clipHalf(clipHalf(TSD_F, p => p[0] - 0.6), p => 0.99 - p[0]);
+const TS = () => (SEX === "f" ? TORSO_SIDE_F : TORSO_SIDE);
+const SSP = () => (SEX === "f" ? SHORTS_F : SHORTS_SIDE_POLY);
+const NECK = () => (SEX === "f" ? 0.84 : 1);
+
+// two-bone leg: hip to ankle, knee on the side of pref. Returns thigh and shin angles.
+const angOf = v => Math.atan2(v[0], -v[1]) / D2R;
+function legIK(hip, ank, pref) {
+  const LL = B.thigh + B.shin, v = sub(ank, hip), d = clamp(len(v), 10, LL - 0.05), u = nrm(v);
+  const A = Math.acos(clamp((B.thigh ** 2 + d * d - B.shin ** 2) / (2 * B.thigh * d), -1, 1));
+  const k1 = add(hip, mul(rot(u, A), B.thigh)), k2 = add(hip, mul(rot(u, -A), B.thigh));
+  const knee = dot(sub(k1, hip), pref) >= dot(sub(k2, hip), pref) ? k1 : k2;
+  return { thigh: angOf(sub(knee, hip)), shin: angOf(sub(ank, knee)), knee };
+}
+// interior angle at joint B of A-B-C, degrees
+const jointAngle = (A, Bj, C) => Math.acos(clamp(dot(nrm(sub(A, Bj)), nrm(sub(C, Bj))), -1, 1)) / D2R;
+function protractor(Bj, A, C, r) {
+  const a = nrm(sub(A, Bj)), c = nrm(sub(C, Bj)), p1 = add(Bj, mul(a, r)), p2 = add(Bj, mul(c, r));
+  return `M${P(p1)}A${r} ${r} 0 0 ${cross(a, c) > 0 ? 1 : 0} ${P(p2)}`;
+}
+
+
+/* ---------- v0.49 pilot: anatomy pass (muscle-shaped limbs, fists, shoes, face) ---------- */
+// profile multipliers on the linear taper: [t along the bone, front flank, back flank]
+const PROF = {
+  thigh: [[-0.02,0.96,1.0],[0.12,1.06,1.12],[0.3,1.24,1.12],[0.5,1.28,1.02],[0.7,1.16,0.94],[0.86,0.94,0.88],[1.0,0.9,0.95]],
+  shin:  [[0,0.95,1.02],[0.1,0.9,1.26],[0.26,0.88,1.55],[0.42,0.86,1.38],[0.6,0.8,1.0],[0.82,0.78,0.82],[1.0,0.95,0.95]],
+  uarm:  [[-0.04,1.14,1.14],[0.1,1.1,1.14],[0.3,1.04,1.26],[0.55,1.28,1.1],[0.76,1.12,0.96],[0.92,0.9,0.88],[1.0,0.95,0.95]],
+  farm:  [[0,1.0,1.0],[0.15,1.28,1.16],[0.32,1.22,1.08],[0.55,1.0,0.92],[0.8,0.86,0.84],[1.0,0.92,0.92]],
+};
+// draw a set of [d, tone, A, B, r] pieces as one limb: outlines underneath, fills on top without strokes
+function limbSet(K, pieces, ghost) {
+  if (ghost) { for (const [d] of pieces) K.part(d, "ghost"); return; }
+  for (const [d] of pieces) K.part(d, "under");
+  for (const [d, tone, A, Bp, r] of pieces) K.shaded(d, tone, A, Bp, r, " nostroke");
+}
+const flankOf = (A, Bp, ref) => { const u = nrm(sub(Bp, A)), n = [-u[1], u[0]]; return dot(n, ref) >= 0 ? 1 : -1; };
+const bendSin = (A, Bj, C) => Math.abs(cross(nrm(sub(Bj, A)), nrm(sub(C, Bj))));
+const FSCALE = new Map([[PROF.thigh, [1.02, 0.88]], [PROF.shin, [0.88, 0.88]], [PROF.uarm, [0.8, 0.82]], [PROF.farm, [0.84, 0.84]]]);
+function limbPath(A, Bp, ra, rb, prof, fs) {
+  if (SEX === "f" && FSCALE.has(prof)) { const s = FSCALE.get(prof); ra *= s[0]; rb *= s[1]; }
+  const v = sub(Bp, A), d = len(v);
+  if (d < 0.5) return circle(A, Math.max(ra, rb));
+  const u = mul(v, 1 / d), n = [-u[1], u[0]], R = t => lerp(ra, rb, clamp(t, 0, 1));
+  const at = t => add(A, mul(v, t));
+  const f = prof.map(([t, fm]) => add(at(t), mul(n, fs * R(t) * fm)));
+  const b = prof.map(([t, , bm]) => add(at(t), mul(n, -fs * R(t) * bm)));
+  const cap = (C, r, along, from) => [0.5, 1, 1.5].map(k => { const a = k * Math.PI / 2; return add(C, add(mul(along, r * Math.sin(a)), mul(n, from * r * Math.cos(a)))); });
+  const t0 = prof[0][0], t1 = prof[prof.length - 1][0];
+  return blob(f.concat(cap(at(t1), R(1) * 0.94, u, fs), b.reverse(), cap(at(t0), R(0), mul(u, -1), -fs)));
+}
+// front flank of a limb: away from the bend when the joint is bent, else toward ref (the body's front)
+function thighFs(hip, knee, ankle, ref) { return bendSin(hip, knee, ankle) > 0.2 ? -flankOf(hip, knee, sub(ankle, knee)) : flankOf(hip, knee, ref); }
+function uarmFs(S, E, W, ref) { return bendSin(S, E, W) > 0.2 ? flankOf(S, E, sub(W, E)) : flankOf(S, E, ref); }
+function farmFs(S, E, W, ref) { return bendSin(S, E, W) > 0.2 ? flankOf(E, W, sub(S, E)) : flankOf(E, W, ref); }
+// foot frame from the solved ankle, heel and toe (heel = A - 2.5u + 4.2dn, toe = A + 14u + 5.6dn)
+function footFrame(A, H, T) {
+  const h = sub(H, A), t = sub(T, A), det = -72.8;
+  return { u: mul(sub(mul(h, 5.6), mul(t, 4.2)), 1 / det), dn: mul(add(mul(h, -14), mul(t, -2.5)), 1 / det) };
+}
+const SHOE = [[-5.4,-1.8],[-2.6,-0.8],[0.6,-1.4],[3.4,-3.0],[4.8,-2.0],[6.6,-0.2],[9.4,1.2],[12.4,1.9],[14.9,2.6],[16.7,3.9],[17.5,5.6],[17.1,7.2],[10,7.4],[2,7.4],[-6.2,7.4],[-7.2,5.4],[-7.0,2.0]];
+const SOLE = [[17.3,6.2],[17.4,7.4],[16.4,8.2],[12,8.4],[4,8.5],[-4,8.7],[-6.6,8.6],[-7.4,7.4],[-7.0,6.0],[-2,6.4],[4,6.8],[10,6.8],[15,6.6]];
+function shoeEls(K, A, H, T, far, ghost) {
+  const { u, dn } = footFrame(A, H, T), Q = ([x, y]) => add(A, add(mul(u, x), mul(dn, y)));
+  const tone = far ? "shorts-far" : "shorts";
+  K.shaded(blob(SHOE.map(Q)), tone, Q([-6, 3]), Q([16, 3]), 4.5);
+  if (ghost) return;
+  K.part(blob(SOLE.map(Q)), far ? "sole sole-far" : "sole");
+  const c = far ? "crease crease-far" : "crease";
+  K.part(`M${P(Q([4.9, -1.5]))}L${P(Q([3.9, -0.7]))}M${P(Q([6.0, 0.0]))}L${P(Q([5.0, 0.8]))}M${P(Q([7.8, 0.6]))}L${P(Q([7.2, 1.7]))}`, far ? "lace lace-far" : "lace");
+  K.part(`M${P(Q([-4.6, 0.4]))}Q${P(Q([-3.2, 4.0]))} ${P(Q([-1.0, 6.8]))}M${P(Q([12.8, 2.2]))}Q${P(Q([12.0, 4.6]))} ${P(Q([13.2, 6.8]))}`, c);
+}
+// a closed fist around the grip; u = forearm direction, the bar sits at the grip point
+const FIST = [[-0.6,3.0],[2.4,3.6],[5.4,4.1],[8.2,3.6],[9.6,1.4],[9.7,-1.3],[8.3,-3.6],[5.2,-4.0],[2.1,-3.4],[-0.6,-2.9]];
+function fistPiece(W, He, tone, ref) {
+  const u = nrm(sub(He, W)), n = [-u[1], u[0]], s = dot(n, ref) >= 0 ? 1 : -1;
+  const k = SEX === "f" ? 0.88 : 1.08, Q = ([x, y]) => add(W, add(mul(u, x * k), mul(n, s * y * k)));
+  return [blob(FIST.map(Q)), tone, Q([0, 0]), Q([9, 0]), 4];
+}
+function fistLines(K, W, He, tone, ref, ghost) {
+  const u = nrm(sub(He, W)), n = [-u[1], u[0]], s = dot(n, ref) >= 0 ? 1 : -1;
+  const k = SEX === "f" ? 0.88 : 1.08, Q = ([x, y]) => add(W, add(mul(u, x * k), mul(n, s * y * k)));
+  if (ghost) return;
+  const c = tone === "far" ? "crease crease-far" : "crease";
+  K.part([[1.6, 5.4], [-0.4, 9.3], [-2.2, 9.0]].map(([y, x1]) => `M${P(Q([5.4, y]))}L${P(Q([x1, y]))}`).join(""), c);
+  K.part(`M${P(Q([1.2, 3.1]))}Q${P(Q([4.8, 4.6]))} ${P(Q([7.2, 2.4]))}`, c); // thumb wrapping over the fingers
+}
+// face details in head coordinates (x forward, y down)
+const HEAD2 = [[-10,-1],[-9.2,-6],[-5.5,-10.2],[0,-11.6],[5,-10.3],[8.4,-6.8],[9.6,-3.4],[9.2,-1.8],[10.4,0.3],[12,2.6],[10.7,3.5],[10.5,4.6],[10.9,5.4],[10.1,6.2],[10.3,7.6],[9.1,9.2],[5,9.6],[1.4,7.6],[-3,7.8],[-7.4,5.4],[-9.6,2.6]];
+const HAIR = [[-10.3,-0.4],[-9.7,-6.4],[-5.9,-10.7],[0,-12.3],[5.5,-10.9],[8.7,-7.5],[7.8,-6.5],[4,-7.7],[0.4,-7.1],[-1.6,-4.6],[-2.2,-0.6],[-5.4,1.4],[-9.2,1.6]];
+const HEAD_F = [[-10,-1],[-9.2,-6],[-5.5,-10.2],[0,-11.6],[5,-10.3],[8.3,-6.8],[9.3,-3.4],[9.0,-1.8],[10.0,0.3],[11.2,2.4],[10.2,3.3],[10.1,4.5],[10.5,5.3],[9.8,6.1],[9.8,7.3],[8.5,8.7],[4.6,9.0],[1.4,7.4],[-3,7.8],[-7.4,5.4],[-9.6,2.6]];
+const HAIR_F = [[-10.4,1.2],[-10.2,-6.4],[-6.2,-11],[0,-12.6],[5.6,-11.2],[8.9,-7.4],[8.0,-6.0],[4.2,-7.9],[0.4,-7.4],[-1.4,-5],[-2.0,-0.8],[-4.4,1.6],[-8.6,2.4]];
+const TAIL_F = [[-9.6,-7.4],[-13.6,-6.2],[-16.4,-2.2],[-17,3.6],[-16,9.6],[-14.2,13.2],[-13.2,9.2],[-13.2,3.4],[-12.2,-1.6],[-9.8,-2.4]];
+let FACE = "none"; // "clean": profile and one eye line; "none": the app's plain head
+const HEAD_CLEAN = [[-10,-1.2],[-9.2,-6],[-5.5,-10.2],[0,-11.6],[5,-10.3],[8.4,-6.8],[9.4,-3.4],[9.3,-1.4],[10.9,1.6],[9.9,3.0],[10.0,4.8],[9.4,7.2],[7.2,9.0],[3.6,9.4],[0.6,7.6],[-3,7.8],[-7.4,5.4],[-9.6,2.6]];
+const TAIL_HI = [[-8.6,-9.6],[-12.8,-10.2],[-16.0,-8.0],[-17.6,-3.6],[-17.8,2.4],[-16.8,8.4],[-14.8,13.2],[-13.4,14.4],[-13.4,9.6],[-13.6,3.6],[-13.0,-1.6],[-11.0,-5.4]];
+const headShape = () => (FACE === "none" ? HEAD : SEX === "f" ? HEAD_F : HEAD_CLEAN);
+function tailEls(K, H, ghost) {
+  if (ghost || SEX !== "f") return;
+  K.part(blob(TAIL_HI.map(H)), "hair");
+}
+function faceEls(K, H, ghost) {
+  if (ghost) return;
+  if (SEX === "f") { K.part(blob(HAIR_F.map(H)), "hair"); K.part(circle(H([-10.0, -7.6]), 1.4), "hair-tie"); }
+  if (FACE === "none") return;
+  K.part(`M${P(H([5.8, -0.8]))}L${P(H([7.4, -0.7]))}`, "eye");
+}
+// a few anatomy lines on the side torso: pec edge, shoulder blade, collarbone
+function torsoLines(K, T2, ghost) {
+  if (ghost) return;
+  K.part(`M${P(T2([0.7, 11.6]))}Q${P(T2([0.66, 6]))} ${P(T2([0.74, 3]))}M${P(T2([0.88, -10.8]))}Q${P(T2([0.8, -8.4]))} ${P(T2([0.7, -9.6]))}M${P(T2([0.97, 2]))}L${P(T2([0.95, 7.4]))}`, "crease");
+}
+
+/* Emit the side-view body as paint elements, far side first.
+   hooks: {back, afterFar, afterTorso, beforeNearArm, front} arrays of elements
+   mus: {name: {o, glow}} ; ghost: outline only */
+function drawSide(J, mus, hooks = {}, ghost = false) {
+  ghost = ghost || !!(mus && mus.__ghost);
+  const K = painter(mus, ghost), out = K.out;
+  if (!ghost) (hooks.back || []).forEach(e => out.push(e));
+
+  const leg = (s, far) => {
+    const hip = J.hip, knee = J["knee" + s], ankle = J["ankle" + s];
+    const c = far ? "far" : "body";
+    const toeDir = footFrame(ankle, J["heel" + s], J["toe" + s]).u;
+    limbSet(K, [[limbPath(hip, knee, 9.4, 5.8, PROF.thigh, thighFs(hip, knee, ankle, toeDir)), c, hip, knee, 9.4],
+      [limbPath(knee, ankle, 5.8, 3.6, PROF.shin, flankOf(knee, ankle, toeDir)), c, knee, ankle, 5.8]], ghost);
+    shoeEls(K, ankle, J["heel" + s], J["toe" + s], far, ghost);
+    if (!ghost) K.shaded(capsuleCut(hip, knee, 10.6, 7.0, HEM), far ? "shorts-far" : "shorts", hip, knee, 10);
+    if (!far) {
+      K.muscle("quads", spindle(hip, knee, 9.4, 5.8, 0.16, 0.94, 1));
+      K.muscle("hams", spindle(hip, knee, 9.4, 5.8, 0.22, 0.9, -1));
+      K.muscle("calves", spindle(knee, ankle, 5.8, 3.6, 0.07, 0.6, -1, 1.15, 0.62));
+    }
+  };
+  const arm = (s, far) => {
+    const c = far ? "far" : "body";
+    const S = J.shoulder, E = J["elbow" + s], W = J["wrist" + s], Ge = J["handEnd" + s];
+    limbSet(K, [[limbPath(S, E, 6.1, 4.2, PROF.uarm, uarmFs(S, E, W, J.ant)), c, S, E, 6.1],
+      [limbPath(E, W, 4.2, 3.1, PROF.farm, farmFs(S, E, W, J.ant)), c, E, W, 4.2], fistPiece(W, Ge, c, J.ant)], ghost);
+    fistLines(K, W, Ge, c, J.ant, ghost);
+    if (!far) {
+      K.muscle("delts", spindle(S, E, 6.1, 4.2, -0.08, 0.46, 0, 1.1));
+      K.muscle("reardelt", spindle(S, E, 6.1, 4.2, -0.04, 0.42, -1, 1.1));
+      K.muscle("biceps", spindle(S, E, 6.1, 4.2, 0.28, 0.92, 1));
+      K.muscle("triceps", spindle(S, E, 6.1, 4.2, 0.18, 0.9, -1));
+      K.muscle("frontdelt", spindle(S, E, 6.1, 4.2, -0.06, 0.4, 1, 1.1));
+      K.muscle("forearms", spindle(E, W, 4.2, 3.1, 0.04, 0.8, 0, 1.1));
+    }
+  };
+  const FAR = J.farOff || [-2.8, 0];
+  // far limbs, nudged up and back for depth
+  const farStart = out.length;
+  arm("F", true); leg("F", true);
+  if (!ghost) {
+    const g = out.splice(farStart);
+    out.push({ tag: "g", a: { transform: `translate(${FAR[0]} ${FAR[1]})` }, kids: g });
+  }
+  if (!ghost) (hooks.afterFar || []).forEach(e => out.push(e));
+  // neck, torso, shorts
+  tailEls(K, J.H, ghost);
+  K.shaded(capsule(J.neck, J.head, 4.6 * NECK(), 4.4 * NECK()), "body", J.neck, J.head, 4.6);
+  const top = J.T([1, 0]);
+  K.shaded(blob(TS().map(J.T)), "body", J.hip, top, 12);
+  if (!ghost) K.part(poly(SSP().map(J.T)), "shorts shorts-top", K.across("shorts", J.hip, top, 12));
+  if (!ghost && SEX === "f") K.part(poly(TOP_F.map(J.T)), "shorts top-f", K.across("shorts", J.hip, top, 12));
+  torsoLines(K, J.T, ghost);
+  for (const k in MUS_SIDE) K.muscle(k, blob(MUS_SIDE[k].map(J.T)));
+  // head: bald, lit like a sphere
+  K.part(blob(headShape().map(J.H)), "body", ghost ? "" : K.radial("body", J.H([1.5, 0]), 11));
+  faceEls(K, J.H, ghost);
+  if (!ghost) (hooks.afterTorso || []).forEach(e => out.push(e));
+  leg("N", false);
+  if (!ghost) (hooks.beforeNearArm || []).forEach(e => out.push(e));
+  arm("N", false);
+  if (!ghost) (hooks.front || []).forEach(e => out.push(e));
+  return K.defs.concat(out);
+}
+
+/* ---------------- front view ---------------- */
+const TORSO_FRONT_R = [[4,-0.12],[12.4,-0.07],[15.3,0.07],[13.9,0.24],[12.6,0.42],[14.2,0.6],[16.2,0.78],[19.4,0.92],[18.6,0.99],[11,1.03],[5.4,1.07]];
+const TORSO_FRONT = TORSO_FRONT_R.concat(TORSO_FRONT_R.slice().reverse().map(([x, a]) => [-x, a]));
+// front torso outline is [across, along]; cut the shorts at the waistband
+const SHORTS_FRONT_POLY = clipHalf(sampleCR(TORSO_FRONT), p => (WAIST - 0.01) - p[1]);
+
+function solveFront(p) {
+  const J = {};
+  const H = p.anchor; // hip centre
+  J.hip = H;
+  const TF = ([x, a]) => [H[0] + x, H[1] - a * B.trunk];
+  J.TF = TF;
+  for (const [s, sg] of [["R", 1], ["L", -1]]) {
+    const hj = [H[0] + sg * 8.6, H[1]];
+    const knee = add(hj, mul(dir(180 - sg * 2.5), B.thigh));
+    const ankle = add(knee, mul(dir(180 - sg * 0.5), B.shin));
+    J["hip" + s] = hj; J["knee" + s] = knee; J["ankle" + s] = ankle;
+    const sh = [H[0] + sg * 17.5, H[1] - B.sh];
+    J["sh" + s] = sh;
+    const ua = 180 - sg * p.abd, fa = ua + sg * p.bend * (p.abd / 90);
+    J["elbow" + s] = add(sh, mul(dir(ua), B.ua));
+    J["wrist" + s] = add(J["elbow" + s], mul(dir(fa), B.fa));
+    J["grip" + s] = add(J["elbow" + s], mul(dir(fa), B.grip));
+    J["faDir" + s] = dir(fa);
+  }
+  J.neck = [H[0], H[1] - B.neck];
+  J.head = [H[0], H[1] - B.neck - 19];
+  J.shoulderY = H[1] - B.sh;
+  return J;
+}
+function drawFront(J, mus, hooks = {}, ghost = false) {
+  ghost = ghost || !!(mus && mus.__ghost);
+  const K = painter(mus, ghost), out = K.out;
+  for (const s of ["R", "L"]) {
+    const sg = s === "R" ? 1 : -1;
+    K.shaded(capsule(J["hip" + s], J["knee" + s], 9.2, 6), "body", J["hip" + s], J["knee" + s], 9.2);
+    K.shaded(capsule(J["knee" + s], J["ankle" + s], 6, 3.8), "body", J["knee" + s], J["ankle" + s], 6);
+    const a = J["ankle" + s], f1 = add(a, [-sg * 1.5, 5.2]), f2 = add(a, [sg * 4.5, 6.4]);
+    K.shaded(capsule(f1, f2, 3.8, 3), "body", f1, f2, 3.8);
+  }
+  const ntop = add(J.head, [0, 4]);
+  K.shaded(capsule(J.neck, ntop, 5.2, 5), "body", J.neck, ntop, 5.2);
+  const tt = J.TF([0, 1]);
+  K.shaded(blob(TORSO_FRONT.map(J.TF)), "body", J.hip, tt, 17);
+  if (!ghost) {
+    // one gradient for the whole garment so the pieces merge without a seam
+    const sf = K.across("shorts", J.hip, tt, 17);
+    for (const s of ["R", "L"]) K.part(capsuleCut(J["hip" + s], J["knee" + s], 10.1, 6.8, HEM), "shorts", sf);
+    K.part(poly(SHORTS_FRONT_POLY.map(J.TF)), "shorts shorts-top", sf);
+    // soft centre line and collarbones, drawn as cuts
+    const c = J.TF;
+    K.part(`M${P(c([0,0.92]))}L${P(c([0,0.46]))}M${P(c([-4,0.97]))}Q${P(c([-10,0.95]))} ${P(c([-15,0.95]))}M${P(c([4,0.97]))}Q${P(c([10,0.95]))} ${P(c([15,0.95]))}`, "", "fill:none;stroke:var(--plate);stroke-width:1.1;opacity:.7");
+  }
+  // head: bald, lit like a sphere
+  const h = J.head;
+  if (!ghost) for (const sg of [1, -1]) out.push({ tag: "ellipse", a: { cx: r1(h[0] + sg * 9.2), cy: r1(h[1] + 0.8), rx: 1.7, ry: 3, class: "ear" } });
+  out.push({ tag: "ellipse", a: { cx: r1(h[0]), cy: r1(h[1]), rx: 9.2, ry: 11.2, class: ghost ? "ghost" : "body", style: ghost ? "" : K.radial("body", add(h, [1.5, -2]), 11) } });
+  // arms
+  for (const s of ["R", "L"]) {
+    const S = J["sh" + s], E = J["elbow" + s], W = J["wrist" + s], G = add(J["grip" + s], mul(J["faDir" + s], 1.5));
+    K.shaded(capsule(S, E, 6.4, 4.3), "body", S, E, 6.4);
+    K.shaded(capsule(E, W, 4.3, 3.2), "body", E, W, 4.3);
+    K.shaded(capsule(W, G, 3.4, 3.1), "body", W, G, 3.4);
+    K.muscle("delts", spindle(S, E, 6.4, 4.3, -0.1, 0.5, 0, 1.25));
+  }
+  if (!ghost) (hooks.front || []).forEach(e => out.push(e));
+  return K.defs.concat(out);
+}
+
+/* =========================================================
+   Equipment helpers
+   ========================================================= */
+const el = (tag, a, text) => ({ tag, a, text });
+const pth = (d, cls, style) => el("path", { d, class: cls, style: style || "" });
+function rectPath(c, w, h, ang = 0) {
+  const u = [Math.cos(ang * D2R), Math.sin(ang * D2R)], v = [-u[1], u[0]];
+  const pts = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => add(c, add(mul(u, x), mul(v, y))));
+  return poly(pts);
+}
+function roundRect(x, y, w, h, r = 1.5) {
+  return `M${r1(x + r)} ${r1(y)}H${r1(x + w - r)}Q${r1(x + w)} ${r1(y)} ${r1(x + w)} ${r1(y + r)}V${r1(y + h - r)}Q${r1(x + w)} ${r1(y + h)} ${r1(x + w - r)} ${r1(y + h)}H${r1(x + r)}Q${r1(x)} ${r1(y + h)} ${r1(x)} ${r1(y + h - r)}V${r1(y + r)}Q${r1(x)} ${r1(y)} ${r1(x + r)} ${r1(y)}Z`;
+}
+// rectangle whose long side runs along a direction vector
+const rectAlong = (c, axis, along, across) => rectPath(c, along, across, Math.atan2(axis[1], axis[0]) / D2R);
+// side-on dumbbell, handle horizontal through c
+function dumbbellSide(c, cls, heads = 18) {
+  return [
+    pth(rectPath(c, 14, 3.4), cls),
+    pth(roundRect(c[0] - 16, c[1] - heads / 2, 8.5, heads, 1.6), cls),
+    pth(roundRect(c[0] + 7.5, c[1] - heads / 2, 8.5, heads, 1.6), cls),
+  ];
+}
+// side-on dumbbell rotated: handle along unit vector u (2D)
+function dumbbellAlong(c, u, cls, heads = 18) {
+  const n = [-u[1], u[0]], at = (a, b) => add(c, add(mul(u, a), mul(n, b)));
+  const plate = k => poly([at(k - 4.25, -heads / 2), at(k + 4.25, -heads / 2), at(k + 4.25, heads / 2), at(k - 4.25, heads / 2)]);
+  return [pth(poly([at(-7, -1.7), at(7, -1.7), at(7, 1.7), at(-7, 1.7)]), cls), pth(plate(-11.75), cls), pth(plate(11.75), cls)];
+}
+// hex dumbbell seen end-on
+function hexEnd(c, r, cls) {
+  const pts = []; for (let i = 0; i < 6; i++) { const a = (i * 60 + 30) * D2R; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); }
+  return [pth(poly(pts), cls), pth(circle(c, r * 0.32), "line-dim")];
+}
+function floorEls(y, x0, x1, shift = 0) {
+  const e = [el("line", { x1: x0, y1: y, x2: x1, y2: y, class: "floor" })];
+  let d = "";
+  const st = 10, off = ((shift % st) + st) % st;
+  for (let x = x0 - st + off; x <= x1; x += st) {
+    if (x < x0) continue;
+    const big = Math.round((x - off) / st) % 5 === 0;
+    d += `M${r1(x)} ${y + 1}V${y + (big ? 6 : 3)}`;
+  }
+  e.push(pth(d, "tick"));
+  return e;
+}
+// soft contact shadow on the floor
+const floorShadow = (ctx, cx, y, rx, o = 1, flat = 0.13) => el("ellipse", { cx: r1(cx), cy: r1(y), rx: r1(rx), ry: r1(rx * flat), fill: `url(#fs${ctx.uid})`, style: `opacity:${o}` });
+const cueLine = (a, b, on) => pth(line(a, b), "cue" + (on ? " on" : ""));
+const SVGNS = "http://www.w3.org/2000/svg";
+function paint(parent, els) {
+  const kids = parent.childNodes;
+  let rebuild = kids.length !== els.length;
+  if (!rebuild) for (let i = 0; i < els.length; i++) if (kids[i].nodeName !== els[i].tag) { rebuild = true; break; }
+  if (rebuild) {
+    while (parent.firstChild) parent.removeChild(parent.firstChild);
+    for (const e of els) parent.appendChild(make(e));
+    return;
+  }
+  for (let i = 0; i < els.length; i++) update(kids[i], els[i]);
+}
+function make(e) {
+  const n = document.createElementNS(SVGNS, e.tag);
+  n._a = {};
+  update(n, e);
+  return n;
+}
+function update(n, e) {
+  for (const k in e.a) { const v = e.a[k]; if (n._a[k] !== v) { n.setAttribute(k, v); n._a[k] = v; } }
+  if (e.text != null && n.textContent !== e.text) n.textContent = e.text;
+  if (e.kids) paint(n, e.kids);
+}
+
+/* =========================================================
+   3D body, orthographic, for front views of bent-over and
+   horizontal bodies. World: x right, y up, z toward camera, cm.
+   Capsules project to capsules exactly under orthographic
+   projection, so limbs reuse the 2D capsule outline. The torso
+   is a stack of elliptical cross-sections; consecutive pairs are
+   hulled and the union is drawn as one silhouette.
+   ========================================================= */
+const a3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const s3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const m3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const d3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const x3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const l3 = a => Math.hypot(a[0], a[1], a[2]);
+const n3 = a => { const l = l3(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+// rotate unit vector u toward unit vector v by deg (v made perpendicular to u first)
+function tilt3(u, v, deg) {
+  const p = n3(s3(v, m3(u, d3(v, u)))), r = deg * D2R;
+  return n3(a3(m3(u, Math.cos(r)), m3(p, Math.sin(r))));
+}
+
+// camera: straight on from the front, raised by elev degrees and looking down.
+// x0, floorY place world (0,0,0) on the 2D page; the figure frame does the rest.
+// yaw turns the camera around the body (degrees, positive swings toward the body's right side)
+function camera3(elev, x0 = 150, floorY = 260, yaw = 0) {
+  const c = Math.cos(elev * D2R), s = Math.sin(elev * D2R);
+  const cy = Math.cos(yaw * D2R), sy = Math.sin(yaw * D2R);
+  const X = p => p[0] * cy + p[2] * sy, Z = p => -p[0] * sy + p[2] * cy;
+  return {
+    elev, yaw,
+    P: p => [x0 + X(p), floorY - (p[1] * c - Z(p) * s)],
+    depth: p => p[1] * s + Z(p) * c,
+    // the direction from the body toward the camera
+    toCam: [-sy * c, s, cy * c],
+  };
+}
+
+// two-bone IK in 3D: mid joint on the side of pole
+function ik3(A, C, L1, L2, pole) {
+  const v = s3(C, A), u = n3(v);
+  const d = clamp(l3(v), Math.abs(L1 - L2) + 0.5, L1 + L2 - 0.05);
+  const a = (L1 * L1 + d * d - L2 * L2) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const pv = n3(s3(pole, m3(u, d3(pole, u))));
+  const M = a3(A, a3(m3(u, a), m3(pv, h)));
+  return { mid: M, end: a3(M, m3(n3(s3(C, M)), L2)) };
+}
+const angle3 = (A, Bj, C) => Math.acos(clamp(d3(n3(s3(A, Bj)), n3(s3(C, Bj))), -1, 1)) / D2R;
+
+// cross-sections: [t along trunk, half width, half depth, front offset]
+const TORSO_3D = [
+  [-0.14, 12.6, 9.4, -1.6], [-0.02, 15.2, 11.2, -1.2], [0.12, 14.6, 10.8, -0.6], [0.25, 13.4, 9.8, 0],
+  [0.42, 13.0, 9.6, 0], [0.6, 14.6, 10.6, 0.3], [0.78, 16.8, 11.2, 0.4], [0.9, 18.8, 9.8, -0.4],
+  [0.97, 17.2, 7.6, -1.2], [1.03, 11.5, 5.6, -1.5],
+];
+
+/* Solve a body from a spec.
+   spec.pelvis [x,y,z]; spec.spine unit-ish vector hip->shoulders; spec.lat hint (default +x);
+   spec.head: degrees of neck extension (crown tips back) ;
+   spec.arms.R/L: { at, pole, wrist?: bool, hand?: dir } ; at = grip point, or wrist point when wrist:true
+   spec.legs.R/L: { ankle, pole, foot: heel->toe direction, sole: sole normal pointing down out of the foot } */
+function solve3(spec) {
+  const s = n3(spec.spine), latH = spec.lat || [1, 0, 0];
+  const lat = n3(s3(latH, m3(s, d3(latH, s)))), ant = x3(lat, s);
+  const P0 = spec.pelvis;
+  // spec.curl: spinal flexion in degrees, spread evenly from pelvis to neck (constant curvature).
+  // Positive curls the trunk toward the front (a crunch). The pelvis itself does not move.
+  const k = (spec.curl || 0) * D2R;
+  const sAt = t => (Math.abs(k) < 1e-4 ? s : n3(a3(m3(s, Math.cos(k * t)), m3(ant, Math.sin(k * t)))));
+  const aAt = t => (Math.abs(k) < 1e-4 ? ant : n3(s3(m3(ant, Math.cos(k * t)), m3(s, Math.sin(k * t)))));
+  const C = t => (Math.abs(k) < 1e-4 ? m3(s, t * B.trunk)
+    : a3(m3(s, B.trunk * Math.sin(k * t) / k), m3(ant, B.trunk * (1 - Math.cos(k * t)) / k)));
+  // spec.twist: upper-body rotation in degrees about the spine, none at the pelvis and
+  // all of it by the shoulders (thoracic rotation). Positive turns the chest toward the
+  // body's right side. The hips do not turn, so the legs stay where they are.
+  let lAt = null, aT = aAt;
+  if (spec.twist) {
+    const tw = t => spec.twist * D2R * clamp((t - 0.2) / 0.75, 0, 1);
+    lAt = t => { const f = tw(t); return a3(m3(lat, Math.cos(f)), m3(aAt(t), -Math.sin(f))); };
+    aT = t => { const f = tw(t); return a3(m3(aAt(t), Math.cos(f)), m3(lat, Math.sin(f))); };
+  }
+  const T = lAt ? (t, l, a) => a3(P0, a3(C(t), a3(m3(lAt(t), l), m3(aT(t), a))))
+    : (t, l, a) => a3(P0, a3(C(t), a3(m3(lat, l), m3(aAt(t), a))));
+  const J = { s, lat, ant, T, aAt: aT, pelvis: P0, sTop: sAt(1), antTop: aT(1) };
+  if (lAt) { J.lAt = lAt; J.latTop = lAt(1); }
+  // spec.headBack: pull the head straight back (cm), as when a bar passes the face
+  J.neck = a3(T(B.neck / B.trunk, 0, -1), m3(J.antTop, -(spec.headBack || 0)));
+  J.headDir = tilt3(J.sTop, m3(J.antTop, -1), spec.head || 0);
+  // spec.headSide: lateral neck flexion in degrees, the ear toward the body's right shoulder (+)
+  // or left shoulder (-). Skipped when absent, so every other figure is untouched.
+  if (spec.headSide) {
+    const hl = J.latTop || lat, f = spec.headSide * D2R, h0 = J.headDir;
+    J.headDir = n3(a3(m3(h0, Math.cos(f)), m3(hl, Math.sin(f))));
+    J.headLat = n3(s3(m3(hl, Math.cos(f)), m3(h0, Math.sin(f))));
+  }
+  J.head = a3(J.neck, m3(J.headDir, 17));
+  for (const [S, sg] of [["R", 1], ["L", -1]]) {
+    // spec.shAnt: shoulder joints moved toward the front of the chest (cm), for
+    // the shoulder blades sliding round the ribs (protraction +, retraction -)
+    J["sh" + S] = a3(T(B.sh / B.trunk, sg * 17.5, spec.shAnt || 0), m3(J.sTop, spec.shrug || 0));
+    J["hip" + S] = T(0, sg * 8.6, 0);
+  }
+  J.shoulder = mix3(J.shR, J.shL, 0.5);
+  const ARMS = typeof spec.arms === "function" ? spec.arms(J) : spec.arms;
+  J._armsSpec = ARMS;
+  for (const [S, sg] of [["R", 1], ["L", -1]]) {
+    void sg;
+    const arm = ARMS[S];
+    const L2 = arm.wrist ? B.fa : B.grip;
+    // arm.elbow: a designed elbow (lengths already exact), so no IK and no flip near straight
+    const r = arm.elbow ? { mid: arm.elbow, end: a3(arm.elbow, m3(n3(s3(arm.at, arm.elbow)), L2)) } : ik3(J["sh" + S], arm.at, B.ua, L2, arm.pole);
+    J["elbow" + S] = r.mid;
+    const fu = n3(s3(r.end, r.mid));
+    J["wrist" + S] = a3(r.mid, m3(fu, B.fa));
+    if (arm.wrist) { J["grip" + S] = a3(J["wrist" + S], m3(arm.hand, 5)); J["handEnd" + S] = a3(J["wrist" + S], m3(arm.hand, 9)); }
+    else { J["grip" + S] = r.end; J["handEnd" + S] = a3(r.end, m3(fu, 2)); }
+    const leg = spec.legs[S];
+    // leg.knee: a designed knee (lengths already exact), so no IK
+    const q = leg.knee ? { mid: leg.knee, end: a3(leg.knee, m3(n3(s3(leg.ankle, leg.knee)), B.shin)) } : ik3(J["hip" + S], leg.ankle, B.thigh, B.shin, leg.pole);
+    J["knee" + S] = q.mid; J["ankle" + S] = q.end;
+    const fd = n3(leg.foot), dn = n3(leg.sole || [0, -1, 0]);
+    J["heel" + S] = a3(q.end, a3(m3(fd, -2.5), m3(dn, 4.2)));
+    J["toe" + S] = a3(q.end, a3(m3(fd, 14), m3(dn, 5.6)));
+  }
+  J.shoulder = mix3(J.shR, J.shL, 0.5);
+  return J;
+}
+
+// convex hull, monotone chain
+function hull2(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  up.pop(); lo.pop();
+  return lo.concat(up);
+}
+
+/* Paint a solved 3D body. Everything is a depth-sorted item; extra items
+   (equipment, cues that should be occluded) come in through `items` as
+   { depth, els }. mus muscle names may be suffixed with R / L to light
+   one side only (e.g. tricepsR); unsuffixed names light both sides. */
+function draw3D(J, cam, mus, items = [], ghost = false) {
+  ghost = ghost || !!(mus && mus.__ghost);
+  const K = painter(mus, ghost), list = [];
+  const P = cam.P, D = cam.depth;
+  const item = (depth, fn, tag) => list.push({ depth, fn, tag });
+  const musOn = (name, S) => (mus[name + S] ? name + S : mus[name] ? name : null);
+  // side-on (sagittal plane facing the camera): use the 2D side profiles for torso,
+  // head and muscles so these figures match the flat side-view ones exactly
+  const sideOn = Math.abs(d3(J.lat, cam.toCam)) > 0.9;
+  const farOf = S => d3(m3(J.lat, S === "R" ? 1 : -1), cam.toCam) < -0.7;
+  const latTop = J.headLat || J.latTop || J.lat;
+  const face = n3(x3(latTop, J.headDir));
+  const H3 = ([x, y]) => P(a3(J.head, a3(m3(face, x), m3(J.headDir, -y))));
+  const out3s = S => m3(J.lat, S === "R" ? 1 : -1);
+  // which flank (+1/-1, in spindle terms) of the projected segment A-B faces world direction w
+  const sideTo = (A, Bp, w) => { const u = nrm(sub(Bp, A)), nn = [u[1], -u[0]], q = sub(P(a3(J.pelvis, m3(w, 10))), P(J.pelvis)); return dot(nn, q) >= 0 ? 1 : -1; };
+
+  // torso: sections -> projected ellipses -> hulled bands
+  const secs = TORSO_3D.map(([t, w, dd, ao]) => {
+    const c = J.T(t, 0, ao), pts = [];
+    for (let i = 0; i < 18; i++) {
+      const ph = (i / 18) * Math.PI * 2;
+      pts.push(P(a3(c, a3(m3(J.lAt ? J.lAt(t) : J.lat, w * Math.cos(ph)), m3(J.aAt(t), dd * Math.sin(ph))))));
+    }
+    return { t, c, pts };
+  });
+  const bands = [];
+  for (let i = 0; i < secs.length - 1; i++) {
+    const a = secs[i], b = secs[i + 1];
+    bands.push({ d: poly(hull2(a.pts.concat(b.pts))), depth: (D(a.c) + D(b.c)) / 2, shorts: b.t <= WAIST + 1e-6 });
+  }
+  const torsoDepth = bands.reduce((s, b) => s + b.depth, 0) / bands.length;
+  item(torsoDepth, () => {
+    if (sideOn) tailEls(K, H3, ghost);
+    const pb = P(J.pelvis), pt = P(J.T(1, 0, 0));
+    if (sideOn) {
+      const T2 = ([a, x]) => P(J.T(a, 0, x));
+      K.shaded(blob(TS().map(T2)), "body", pb, pt, 12);
+      if (!ghost) K.part(poly(SSP().map(T2)), "shorts shorts-top", K.across("shorts", pb, pt, 12));
+      if (!ghost && SEX === "f") K.part(poly(TOP_F.map(T2)), "shorts top-f", K.across("shorts", pb, pt, 12));
+      torsoLines(K, T2, ghost);
+      for (const k in MUS_SIDE) K.muscle(k, blob(MUS_SIDE[k].map(T2)));
+      return;
+    }
+    if (ghost) { K.part(poly(hull2([].concat(...secs.map(s => s.pts)))), "ghost"); return; }
+    const skin = K.across("body", pb, pt, 17), cloth = K.across("shorts", pb, pt, 17);
+    for (const b of bands) K.part(b.d, "", "fill:var(--plate);stroke:var(--plate);stroke-width:2.6;stroke-linejoin:round");
+    for (const b of bands.slice().sort((x, y) => x.depth - y.depth)) K.part(b.d, "", (b.shorts ? cloth : skin) + ";stroke:none");
+    // chest and abs, drawn only when the front faces the camera
+    const front = J.aAt(0.8);
+    if (d3(front, cam.toCam) > 0.2) {
+      if (mus.chest) for (const sg of [1, -1]) K.muscle("chest", blob([[0.72, 2], [0.72, 12], [0.84, 15], [0.93, 11], [0.93, 2], [0.86, 1]].map(([t, l]) => P(J.T(t, sg * l, 10.4)))));
+      if (mus.core) K.muscle("core", blob([[0.2, -6], [0.2, 6], [0.4, 8], [0.62, 7.5], [0.66, 0], [0.62, -7.5], [0.4, -8]].map(([t, l]) => P(J.T(t, l, 9.6)))));
+    }
+    // upper back, drawn only when the back faces the camera
+    const back = m3(J.ant, -1);
+    if (mus.midback && d3(back, cam.toCam) > 0.08) {
+      const q = [[0.66, 0], [0.8, 9], [0.93, 7], [0.93, -7], [0.8, -9]].map(([t, l]) => P(J.T(t, l, -10.5)));
+      K.muscle("midback", blob(q));
+    }
+  }, "torso");
+
+  // neck and head
+  item(D(J.neck) + 0.5, () => {
+    const a = P(J.neck), b = P(a3(J.neck, m3(J.headDir, 8)));
+    K.shaded(capsule(a, b, 5.4 * NECK(), 5.2 * NECK()), "body", a, b, 5.4);
+    if (mus.neck || mus.neckBack) {
+      const u = nrm(sub(b, a)), nn = [u[1], -u[0]], f2 = sub(P(a3(J.neck, face)), a), sd = dot(nn, f2) >= 0 ? 1 : -1;
+      if (mus.neck) K.muscle("neck", spindle(a, b, 5.4, 5.2, -0.1, 1.05, sd, 1.3));
+      if (mus.neckBack) K.muscle("neckBack", spindle(a, b, 5.4, 5.2, -0.1, 1.05, -sd, 1.3));
+    }
+    // one flank of the neck (lateral flexion): neckSideR / neckSideL light the side toward that shoulder
+    for (const [S, sg] of [["R", 1], ["L", -1]]) if (mus["neckSide" + S]) K.muscle("neckSide" + S, spindle(a, b, 5.4, 5.2, -0.1, 1.05, sideTo(a, b, m3(J.lat, sg)), 1.3));
+    if (sideOn) {
+      K.part(blob(headShape().map(H3)), "body", ghost ? "" : K.radial("body", H3([1.5, 0]), 11));
+      faceEls(K, H3, ghost);
+    }
+  }, "neck");
+  item(D(J.head), () => {
+    if (sideOn) return; // drawn with the neck
+    if (!ghost) for (const sg of [1, -1]) {
+      const e = P(a3(J.head, m3(latTop, sg * 9.2)));
+      out.push({ tag: "ellipse", a: { cx: r1(e[0]), cy: r1(e[1]), rx: 1.8, ry: 2.4, class: "ear" } });
+    }
+    const h0 = P(a3(J.head, m3(J.headDir, -2))), h1 = P(a3(J.head, m3(J.headDir, 2)));
+    K.part(capsule(h0, h1, 9.4, 9.4), "body", ghost ? "" : K.radial("body", add2(P(J.head), [1.5, -2]), 11));
+  }, "head");
+
+  // limbs, one item per segment
+  const fwd2 = sub(P(a3(J.pelvis, m3(J.ant, 10))), P(J.pelvis));
+  for (const S of ["R", "L"]) {
+    const sh = J["sh" + S], el_ = J["elbow" + S], wr = J["wrist" + S], he = J["handEnd" + S];
+    const hip = J["hip" + S], kn = J["knee" + S], an = J["ankle" + S];
+    const far = farOf(S), tone = far ? "far" : "body";
+    const M = (name, d) => { const m = !far && musOn(name, S); if (m) K.muscle(m, d); };
+    if (sideOn) {
+      item((D(sh) + D(wr)) / 2, () => {
+        const A = P(sh), E2 = P(el_), W2 = P(wr), H2 = P(he);
+        limbSet(K, [[limbPath(A, E2, 6.4, 4.3, PROF.uarm, uarmFs(A, E2, W2, fwd2)), tone, A, E2, 6.4],
+          [limbPath(E2, W2, 4.3, 3.2, PROF.farm, farmFs(A, E2, W2, fwd2)), tone, E2, W2, 4.3], fistPiece(W2, H2, tone, fwd2)], ghost);
+        fistLines(K, W2, H2, tone, fwd2, ghost);
+        M("delts", spindle(A, E2, 6.4, 4.3, -0.1, 0.5, 0, 1.25));
+        M("frontdelt", spindle(A, E2, 6.4, 4.3, -0.06, 0.42, 0, 1.15));
+        M("triceps", spindle(A, E2, 6.4, 4.3, 0.2, 0.92, 0, 0.9));
+        M("biceps", spindle(A, E2, 6.4, 4.3, 0.28, 0.92, 0, 0.9));
+        M("forearms", spindle(E2, W2, 4.3, 3.2, 0.04, 0.8, 0, 1.1));
+      }, "uarm" + S);
+      item((D(hip) + D(an)) / 2, () => {
+        const A = P(hip), K2 = P(kn), A2 = P(an), toeD = footFrame(A2, P(J["heel" + S]), P(J["toe" + S])).u;
+        limbSet(K, [[limbPath(A, K2, 9.2, 6, PROF.thigh, thighFs(A, K2, A2, toeD)), tone, A, K2, 9.2],
+          [limbPath(K2, A2, 6, 3.8, PROF.shin, flankOf(K2, A2, toeD)), tone, K2, A2, 6]], ghost);
+        if (!ghost) K.shaded(capsuleCut(A, K2, 10.6, 7.1, HEM), far ? "shorts-far" : "shorts", A, K2, 10);
+        const fwd = sideTo(A, K2, J.ant);
+        M("quads", spindle(A, K2, 9.2, 6, 0.16, 0.94, fwd, 1));
+        M("hams", spindle(A, K2, 9.2, 6, 0.22, 0.9, -fwd, 1));
+        M("calves", spindle(K2, A2, 6, 3.8, 0.07, 0.6, -sideTo(K2, A2, J.ant), 1.15, 0.62));
+        M("shins", spindle(K2, A2, 6, 3.8, 0.08, 0.72, sideTo(K2, A2, J.ant), 0.95, 0.6));
+      }, "thigh" + S);
+      item((D(J["heel" + S]) + D(J["toe" + S])) / 2, () => shoeEls(K, P(an), P(J["heel" + S]), P(J["toe" + S]), far, ghost), "foot" + S);
+      continue;
+    }
+    item((D(sh) + D(el_)) / 2, () => {
+      const A = P(sh), Bp = P(el_);
+      K.shaded(sideOn ? limbPath(A, Bp, 6.4, 4.3, PROF.uarm, uarmFs(A, Bp, P(wr), fwd2)) : capsule(A, Bp, 6.4, 4.3), tone, A, Bp, 6.4);
+      M("delts", spindle(A, Bp, 6.4, 4.3, -0.1, 0.5, 0, 1.25));
+      M("frontdelt", spindle(A, Bp, 6.4, 4.3, -0.06, 0.42, 0, 1.15));
+      M("triceps", spindle(A, Bp, 6.4, 4.3, 0.2, 0.92, 0, 0.9));
+      M("biceps", spindle(A, Bp, 6.4, 4.3, 0.28, 0.92, 0, 0.9));
+    }, "uarm" + S);
+    item((D(el_) + D(wr)) / 2, () => {
+      const A = P(el_), Bp = P(wr);
+      K.shaded(sideOn ? limbPath(A, Bp, 4.3, 3.2, PROF.farm, farmFs(P(sh), A, Bp, fwd2)) : capsule(A, Bp, 4.3, 3.2), tone, A, Bp, 4.3);
+      M("forearms", spindle(A, Bp, 4.3, 3.2, 0.04, 0.8, 0, 1.1));
+    }, "farm" + S);
+    item((D(wr) + D(he)) / 2 + 0.3, () => { const A = P(wr), Bp = P(he); if (sideOn) fistEls(K, A, Bp, tone, fwd2, ghost); else K.shaded(capsule(A, Bp, 3.4, 3.1), tone, A, Bp, 3.4); }, "hand" + S);
+    item((D(hip) + D(kn)) / 2, () => {
+      const A = P(hip), Bp = P(kn);
+      const toeD = footFrame(P(an), P(J["heel" + S]), P(J["toe" + S])).u;
+      K.shaded(sideOn ? limbPath(A, Bp, 9.2, 6, PROF.thigh, thighFs(A, Bp, P(an), toeD)) : capsule(A, Bp, 9.2, 6), tone, A, Bp, 9.2);
+      if (!ghost) K.shaded(capsuleCut(A, Bp, sideOn ? 10.6 : 10.1, sideOn ? 7.1 : 6.8, HEM), far ? "shorts-far" : "shorts", A, Bp, 10);
+      const fwd = sideTo(A, Bp, J.ant), backSide = -fwd;
+      M("quads", spindle(A, Bp, 9.2, 6, 0.16, 0.94, sideOn ? fwd : 0, sideOn ? 1 : 0.9));
+      M("hams", spindle(A, Bp, 9.2, 6, 0.22, 0.9, sideOn ? backSide : 0, sideOn ? 1 : 0.9));
+      M("abductors", spindle(A, Bp, 9.2, 6, -0.12, 0.42, sideTo(A, Bp, out3s(S)), 1.1));
+      M("adductors", spindle(A, Bp, 9.2, 6, 0.08, 0.78, -sideTo(A, Bp, out3s(S)), 1.1));   // inner thigh (v0.33)
+    }, "thigh" + S);
+    item((D(kn) + D(an)) / 2, () => {
+      const A = P(kn), Bp = P(an);
+      const toeS = footFrame(Bp, P(J["heel" + S]), P(J["toe" + S])).u;
+      K.shaded(sideOn ? limbPath(A, Bp, 6, 3.8, PROF.shin, flankOf(A, Bp, toeS)) : capsule(A, Bp, 6, 3.8), tone, A, Bp, 6);
+      if (sideOn) M("calves", spindle(A, Bp, 6, 3.8, 0.07, 0.6, -sideTo(A, Bp, J.ant), 1.15, 0.62));
+      if (sideOn) M("shins", spindle(A, Bp, 6, 3.8, 0.08, 0.72, sideTo(A, Bp, J.ant), 0.95, 0.6));   // front of the shin (v0.38)
+    }, "shin" + S);
+    item((D(J["heel" + S]) + D(J["toe" + S])) / 2, () => {
+      const A = P(J["heel" + S]), Bp = P(J["toe" + S]);
+      if (sideOn) shoeEls(K, P(an), A, Bp, far, ghost); else K.shaded(capsule(A, Bp, 3.8, 3), tone, A, Bp, 3.8);
+    }, "foot" + S);
+  }
+  if (!ghost) for (const it of items) list.push({ depth: it.depth, fn: () => it.els.forEach(e => out.push(e)), tag: it.tag || "item" });
+
+  const out = K.out;
+  J._depths = {};
+  for (const it of list) J._depths[it.tag] = it.depth;
+  // a calibrated camera sorts by each part's average depth over the whole rep,
+  // so overlapping parts never swap mid-motion (no popping)
+  const key = it => (cam.avg && cam.avg[it.tag] != null ? cam.avg[it.tag] : it.depth);
+  list.sort((a, b) => key(a) - key(b)).forEach(it => it.fn());
+  J._order = list.map(it => it.tag);
+  return K.defs.concat(out);
+}
+const add2 = add;
+
+// average each part's depth over sample poses; draw3D then uses a fixed order
+function calibrate3(cam, build, samples) {
+  cam.avg = null;
+  const sum = {}, n = {};
+  for (const smp of samples) {
+    const J = build(smp);
+    for (const t in J._depths) { sum[t] = (sum[t] || 0) + J._depths[t]; n[t] = (n[t] || 0) + 1; }
+  }
+  cam.avg = {};
+  for (const t in sum) cam.avg[t] = sum[t] / n[t];
+}
