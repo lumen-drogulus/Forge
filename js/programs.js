@@ -239,7 +239,7 @@ const PROGRAMS = {
           { move: "hip-adduction", tier: 3, role: "accessory", reps: "15-20", rpe: "8-9" },
           { move: "standing-calf-raise", tier: 1, role: "accessory", sets: 4, reps: "10", rpe: "8", rest: 60 },
           { move: "hanging-leg-raise", tier: 1, role: "core" },
-          { move: "farmer-carry", tier: 2, role: "core", reps: "40 yd", rest: 60 },
+          { move: "farmer-carry", tier: 2, role: "core", reps: "30-60s", rest: 60 },
           { move: "pallof-press", tier: 2, role: "core", reps: "12-15 ea" },
           { move: "tibialis-raise", tier: 1, role: "accessory", reps: "15-20", rpe: "8" }
         ]
@@ -322,7 +322,7 @@ const PROGRAMS = {
           { move: "hip-thrust", tier: 3, role: "secondary", rest: 45 },
           { move: "seated-calf-raise", tier: 1, role: "accessory", sets: 4, reps: "15" },
           { move: "standing-calf-raise", tier: 3, role: "accessory", reps: "10", rpe: "8" },
-          { move: "suitcase-carry", tier: 2, role: "core", reps: "40 yd ea", rpe: "8", rest: 60 },
+          { move: "suitcase-carry", tier: 2, role: "core", reps: "30-60s ea", rpe: "8", rest: 60 },
           { move: "back-extension", tier: 1, role: "core" },
           { move: "reverse-crunch", tier: 1, role: "core", rpe: "8-9" }
         ]
@@ -455,7 +455,7 @@ const PROGRAMS = {
           { move: "hanging-leg-raise", tier: 2, role: "core" },
           { move: "bird-dog", tier: 3, role: "core", reps: "10-12 ea", rpe: "7" },
           { move: "decline-plate-crunch", tier: 3, role: "core", reps: "12-15", rpe: "8-9" },
-          { move: "suitcase-carry", tier: 3, role: "core", reps: "40 yd ea", rest: 60 },
+          { move: "suitcase-carry", tier: 3, role: "core", reps: "30-60s ea", rest: 60 },
           { move: "hip-thrust", tier: 3, role: "secondary", reps: "8-12", rpe: "8-9", rest: 45 }
         ]
       },
@@ -481,7 +481,7 @@ const PROGRAMS = {
           { move: "kb-floor-press", tier: 1, role: "secondary", reps: "8-10 ea", rest: 45 },
           { move: "kb-clean", tier: 2, role: "secondary", reps: "5 ea", rpe: "7-8" },
           { move: "kb-reverse-lunge", tier: 2, role: "secondary", reps: "8 ea" },
-          { move: "suitcase-carry", tier: 2, role: "core", reps: "40 yd ea", rest: 60, tip: "One kettlebell, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. Switch hands each set." },
+          { move: "suitcase-carry", tier: 2, role: "core", reps: "30-60s ea", rest: 60, tip: "One kettlebell, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. Switch hands each set." },
           { move: "kb-getup", tier: 3, role: "secondary", reps: "1 ea", rpe: "7" },
           { move: "kb-windmill", tier: 3, role: "secondary", sets: 2, reps: "5 ea", rpe: "7", rest: 45 }
         ]

@@ -1,8 +1,8 @@
-# FORGE: current state (v0.47)
+# FORGE: current state (v0.48)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 17, 2026 (v0.47, cache v46)
+Last updated: December 17, 2026 (v0.48, cache v47)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.47 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.48 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is the one release now out unchecked.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -106,7 +106,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v46. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker, cache v47. Network first for app code, cache first for the rest |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -254,6 +254,20 @@ Android's keyboard slides over the page without shrinking it, so anything pinned
 `.info-panel.open` uses `bottom: var(--kb)` and `max-height: calc((100vh - var(--kb)) * 0.82)`. Every open sheet, and the plate panel (same class), sits on top of the keyboard. Closed sheets stay at bottom 0. No change when no keyboard is up.
 
 The Add exercise search box is `position: sticky` (top −10 px, the panel's top padding) with a panel-coloured shadow around it, so it stays at the top of the sheet while the list scrolls.
+
+## Timed carries (v0.48)
+
+Farmer Carry and Suitcase Carry (`timed: true` in `MOVES`) log a timed walk: weight plus seconds, no reps. Jonny's reason: "40" reps (or yards, or steps) can't be counted mid-carry and every gym's route differs; he walks 4 laps of a set route per set, and a stopwatch covers any route.
+
+- Program text: "40 yd" became "30-60s" (farmer, PH-PPL Legs A) and "30-60s ea" (suitcase, PH-PPL Legs B, Back & Core, KB Full Body). The golden fixture changed in exactly those four `reps` fields plus `timed`.
+- Screen: the weight box (per hand on the farmer carry), then the same stopwatch and seconds box as dead hangs (`timeRows` in `renderExercise()`). Seconds open on this session's last walk, else last session's timed walk, else 45 (`carrySeconds()`, `CARRY_DEFAULT_SECS`). Old rep sets never seed it.
+- A set: `{ weight, entered, reps: 0, repsDisplay: '45s', display: '2×50 · 45s', secs: 45, perHand? }`. reps 0 so seconds stay out of rep totals and Load moved. `readSetLb()` reads the text as before (pair or free load), so history charts and trends rank carries by load across old and new sets; on kg the " · 45s" tail is kept.
+- Records: heavier wins; at the same load a longer walk wins, but only against another timed record, so an old rep-logged record ("2×50 × 40") holds until a heavier walk. Timed records carry `secs`, `reps: 0`, `e1rm: null`; `prSetDisplay()` reads them "2×50 · 45s".
+- Old history logged as reps is untouched and still reads "2×50 × 40". Editing an old rep set turns it into a timed set (it opens on 45 s).
+- Also fixed: `recordOfSet()` read sets through `readSet()`, which on kg (v0.45) converted the load, so a record rebuilt after an edit on kg stored kg numbers. It now reads `readSetLb()`.
+- Not changed: the demo figures in `js/moves.js` still animate "Walk 40 yd" with a "/ 40 YD" counter (both carries). That file is generated, not hand-edited, so the animation text waits for a regeneration.
+- No other move uses distance as reps. Other non-rep targets are already time ("30s", "20-40s ea", "max time") or reps per side ("ea", "each leg"); the warm-up line "Lateral band walks, 10 steps each direction" is untracked text.
+- Tests: `tests/carry.spec.js` (a timed set with the stopwatch, stored shape, record, kg; old rep-logged carries read, rank and store exactly as before, including after a unit switch).
 
 ## Units (v0.45)
 
@@ -545,6 +559,10 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.48
+
+Added: `timed` on two moves, `CARRY_DEFAULT_SECS`, `prevSecs()`, `carrySeconds()`, `timeRows` and `isCarry` in `renderExercise()`. Changed: `saveSet()` / `updateSet()` timed-carry branch and `secs` on the set; `checkAndUpdatePR(…, secs)`, `recBetter()`, `recordOfSet()` (also reads lb now), `prSetDisplay()`; `readSet()` keeps a " · 45s" tail on kg. `RELEASES` gains v0.48.
 
 ### v0.47
 

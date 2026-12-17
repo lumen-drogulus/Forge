@@ -781,11 +781,12 @@
      ],
      "weightMode": "free",
      "pair": true,
+     "timed": true,
      "video": "https://www.youtube.com/results?search_query=farmer+carry+proper+form",
      "tip": "Log the weight in ONE hand. Heavy dumbbells or handles, ribs down, shoulders back, walk tall and controlled. Grip usually quits first, which is the training effect. Nothing after this needs your grip, so empty the tank.",
      "tier": 2,
      "sets": 3,
-     "reps": "40 yd",
+     "reps": "30-60s",
      "rpe": "8",
      "rest": 60,
      "restLabel": "60 sec"
@@ -1476,11 +1477,12 @@
       "core"
      ],
      "weightMode": "free",
+     "timed": true,
      "video": "https://www.youtube.com/results?search_query=suitcase+carry+core+exercise+form",
      "tip": "One weight, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. This is direct anti-tilt training for the same lower back the back extensions are protecting. Switch hands each set.",
      "tier": 2,
      "sets": 3,
-     "reps": "40 yd ea",
+     "reps": "30-60s ea",
      "rpe": "8",
      "rest": 60,
      "restLabel": "60 sec"
@@ -2472,11 +2474,12 @@
       "core"
      ],
      "weightMode": "free",
+     "timed": true,
      "video": "https://www.youtube.com/results?search_query=suitcase+carry+core+exercise+form",
      "tip": "One weight, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. This is direct anti-tilt training for the same lower back the back extensions are protecting. Switch hands each set.",
      "tier": 3,
      "sets": 3,
-     "reps": "40 yd ea",
+     "reps": "30-60s ea",
      "rpe": "8",
      "rest": 60,
      "restLabel": "60 sec"
@@ -2668,11 +2671,12 @@
       "core"
      ],
      "weightMode": "free",
+     "timed": true,
      "video": "https://www.youtube.com/results?search_query=suitcase+carry+core+exercise+form",
      "tip": "One kettlebell, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. Switch hands each set.",
      "tier": 2,
      "sets": 3,
-     "reps": "40 yd ea",
+     "reps": "30-60s ea",
      "rpe": "8",
      "rest": 60,
      "restLabel": "60 sec"

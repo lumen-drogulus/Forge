@@ -1211,6 +1211,9 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.48', items: [
+      ['Carries are timed', 'Farmer and suitcase carries now log the weight and how long you walked, not reps. Tap the stopwatch when you pick the weights up and again when you set them down, wherever your route goes. Aim for 30 to 60 seconds a set. Carries you already logged stay exactly as they were.'],
+    ] },
     { id: 'v0.46', items: [
       ['Rowing machine in yards', 'The rower now follows the Distance setting too: yards on miles, meters on km. Your rows are still saved in meters, so switching changes nothing in your history. Most rowers count in meters, so if yours does, set Distance to km.'],
       ['Units switch at once', 'Change units in Settings in the middle of an exercise and it shows in the new units when you go back. Anything you had typed carries over, converted.'],
@@ -1653,7 +1656,7 @@ Store.saveActiveWorkout({
     return String(label || '').replace(/\s*sec(onds)?/i, 's');
   }
   // "10-12" reads "10-12 reps", "12-15 ea" reads "12-15 reps each",
-  // anything else as written ("to failure", "40 yd each", "30s").
+  // anything else as written ("to failure", "30-60s each", "30s").
   function repsText(r) {
     const s = String(r);
     const m = /^(\d+(?:-\d+)?)(\s*(?:ea|each))?$/.exec(s);
@@ -2547,6 +2550,8 @@ Store.saveActiveWorkout({
 
     // Build rep options (or seconds for time-tracked exercises)
     const isTimeMode = ex.trackMode === 'time';
+    // A carry (v0.48) logs weight and time: the weight box plus the stopwatch.
+    const isCarry = !!ex.timed && !isTimeMode;
     // Every new set opens on the program's rep target (v0.36), so a short set
     // doesn't hide what you were aiming for. "To failure" and "max" moves have
     // no target, so they carry the last set's count instead.
@@ -2557,8 +2562,22 @@ Store.saveActiveWorkout({
       : editingSet ? (parseInt(editingSet.reps) || 0)
       : (!hasRepTarget && lastReps) ? lastReps
       : getDefaultReps(ex.reps);
-    const lastSeconds = isTimeMode ? (draft && draft.secs !== null ? draft.secs : editingSet ? editingSet.reps : (log.sets.length > 0 ? log.sets[log.sets.length - 1].reps : 30)) : 0;
+    const holdSeconds = isTimeMode ? (draft && draft.secs !== null ? draft.secs : editingSet ? editingSet.reps : (log.sets.length > 0 ? log.sets[log.sets.length - 1].reps : 30)) : 0;
+    const lastSeconds = isCarry ? carrySeconds(ex, log, editingSet, draft, prevSecs(ex.id, day.id)) : holdSeconds;
     const allSetsDone = currentSet >= numSets;
+    // Stopwatch and seconds box: dead hangs and planks alone, carries under the weight.
+    const timeRows = `
+            <div class="stopwatch-widget ${state.stopwatchRunning ? 'running' : ''}" onclick="FORGE.toggleStopwatch()" id="stopwatch-widget" role="button" aria-label="Start or stop the stopwatch">
+              <i class="ti ti-${state.stopwatchRunning ? 'player-stop' : 'player-play'} stopwatch-icon"></i>
+              <span class="stopwatch-time" id="stopwatch-display">${state.stopwatchRunning ? formatTime(state.stopwatchElapsed) : 'Tap to time'}</span>
+            </div>
+            <div class="reps-row">
+              <button class="reps-adj" onclick="FORGE.adjSeconds(-5)" aria-label="Minus 5 seconds">−5</button>
+              <label class="load-label" for="seconds-input">Seconds</label>
+              <input type="number" class="reps-input" id="seconds-input" value="${lastSeconds}" inputmode="numeric" enterkeyhint="done" placeholder="0">
+              <button class="reps-adj" onclick="FORGE.adjSeconds(5)" aria-label="Plus 5 seconds">+5</button>
+            </div>
+`;
 
     // Trend reads the shared history; once a move has any logged session the
     // card is a button that opens its history sheet (v0.29).
@@ -2654,18 +2673,7 @@ Store.saveActiveWorkout({
         ` : ''}
 
         <div class="load-block ${typeClass}">
-          ${isTimeMode ? `
-            <div class="stopwatch-widget ${state.stopwatchRunning ? 'running' : ''}" onclick="FORGE.toggleStopwatch()" id="stopwatch-widget" role="button" aria-label="Start or stop the stopwatch">
-              <i class="ti ti-${state.stopwatchRunning ? 'player-stop' : 'player-play'} stopwatch-icon"></i>
-              <span class="stopwatch-time" id="stopwatch-display">${state.stopwatchRunning ? formatTime(state.stopwatchElapsed) : 'Tap to time'}</span>
-            </div>
-            <div class="reps-row">
-              <button class="reps-adj" onclick="FORGE.adjSeconds(-5)" aria-label="Minus 5 seconds">−5</button>
-              <label class="load-label" for="seconds-input">Seconds</label>
-              <input type="number" class="reps-input" id="seconds-input" value="${lastSeconds}" inputmode="numeric" enterkeyhint="done" placeholder="0">
-              <button class="reps-adj" onclick="FORGE.adjSeconds(5)" aria-label="Plus 5 seconds">+5</button>
-            </div>
-          ` : `
+          ${isTimeMode ? timeRows : `
             <div class="load-row">
               ${isBW ? `
                 <span style="width:56px"></span>
@@ -2681,12 +2689,14 @@ Store.saveActiveWorkout({
                 <button class="load-adj" onclick="FORGE.adjWeight(1)" aria-label="Plus ${wStep()}">+${wStep()}</button>
               `}
             </div>
+            ${isCarry ? timeRows : `
             <div class="reps-row">
               <button class="reps-adj" onclick="FORGE.adjReps(-1)" aria-label="Minus 1 rep">−1</button>
               <label class="load-label" for="reps-input">Reps</label>
               <input type="number" class="reps-input" id="reps-input" value="${repsValue}" inputmode="numeric" enterkeyhint="done" placeholder="0">
               <button class="reps-adj" onclick="FORGE.adjReps(1)" aria-label="Plus 1 rep">+1</button>
             </div>
+            `}
           `}
         </div>
 
@@ -2757,13 +2767,20 @@ Store.saveActiveWorkout({
     if (isCardio(ex)) { saveCardio(ex, log, null); return; }
     const isBW = ex.weightMode === 'bw';
 
-   let weight, reps, display, entered = null;
+   let weight, reps, display, entered = null, secs = null;
 
     if (ex.trackMode === 'time') {
       weight = state.bodyWeight;
       const seconds = parseInt(document.getElementById('seconds-input').value) || 0;
       reps = String(seconds);
       display = `BW · ${seconds}s`;
+    } else if (ex.timed) {
+      // A carry (v0.48): the weight and how long you walked, no reps.
+      entered = typedW();
+      weight = entered;
+      secs = parseInt(document.getElementById('seconds-input').value) || 0;
+      reps = `${secs}s`;
+      display = `${isPaired(ex) ? '2\u00d7' : ''}${lbText(entered)} \u00b7 ${secs}s`;
     } else if (isBW) {
       weight = state.bodyWeight;
       reps = document.getElementById('reps-input').value;
@@ -2786,7 +2803,7 @@ Store.saveActiveWorkout({
       }
     }
 
-    const repsNum = reps === 'F' ? 0 : parseInt(reps) || 0;
+    const repsNum = secs !== null || reps === 'F' ? 0 : parseInt(reps) || 0;
 
     log.sets.push({
       weight: weight,
@@ -2795,6 +2812,7 @@ Store.saveActiveWorkout({
       repsDisplay: reps,
       display: display,
       timestamp: Date.now(),
+      ...(secs !== null ? { secs: secs } : {}),
       ...(isPaired(ex) ? { perHand: true } : {})
     });
 
@@ -2812,6 +2830,11 @@ Store.saveActiveWorkout({
       const seconds = parseInt(reps) || 0;
       if (seconds > 0) {
         const isPR = checkAndUpdateTimePR(ex.id, ex.name, seconds);
+        if (isPR) showPRCelebration(ex, isPR);
+      }
+    } else if (secs !== null) {
+      if (secs > 0 && weight > 0) {
+        const isPR = checkAndUpdatePR(ex.id, ex.name, weight, 0, entered, ex, secs);
         if (isPR) showPRCelebration(ex, isPR);
       }
     } else if (repsNum > 0 && (weight > 0 || ex.weightMode === 'bw')) {
@@ -2838,13 +2861,20 @@ Store.saveActiveWorkout({
     if (isCardio(ex)) { saveCardio(ex, log, idx); return; }
     const isBW = ex.weightMode === 'bw';
 
-    let weight, reps, display, entered = null;
+    let weight, reps, display, entered = null, secs = null;
 
     if (ex.trackMode === 'time') {
       weight = state.bodyWeight;
       const seconds = parseInt(document.getElementById('seconds-input').value) || 0;
       reps = String(seconds);
       display = `BW · ${seconds}s`;
+    } else if (ex.timed) {
+      // A carry (v0.48): the weight and how long you walked, no reps.
+      entered = typedW();
+      weight = entered;
+      secs = parseInt(document.getElementById('seconds-input').value) || 0;
+      reps = `${secs}s`;
+      display = `${isPaired(ex) ? '2\u00d7' : ''}${lbText(entered)} \u00b7 ${secs}s`;
     } else if (isBW) {
       weight = state.bodyWeight;
       reps = document.getElementById('reps-input').value;
@@ -2866,7 +2896,7 @@ Store.saveActiveWorkout({
       }
     }
 
-    const repsNum = reps === 'F' ? 0 : parseInt(reps) || 0;
+    const repsNum = secs !== null || reps === 'F' ? 0 : parseInt(reps) || 0;
 
     log.sets[idx] = {
       weight: weight,
@@ -2875,6 +2905,7 @@ Store.saveActiveWorkout({
       repsDisplay: reps,
       display: display,
       timestamp: Date.now(),
+      ...(secs !== null ? { secs: secs } : {}),
       ...(isPaired(ex) ? { perHand: true } : {})
     };
 
@@ -3415,16 +3446,21 @@ Store.saveActiveWorkout({
     if (a.mode === 'time') return (a.bestTime || 0) > (b.bestTime || 0);
     if (a.mode === 'reps') return (a.bestReps || 0) > (b.bestReps || 0);
     const da = addedLoad(a), db = addedLoad(b);
-    return da > db || (da === db && (a.reps || 0) > (b.reps || 0));
+    if (da !== db) return da > db;
+    if (typeof a.secs === 'number') return typeof b.secs === 'number' && a.secs > b.secs;
+    return (a.reps || 0) > (b.reps || 0);
   }
 
   // One logged set as a record, by the same rules checkAndUpdatePR uses when
   // the set is saved. null = this set can't be a record for this move.
   function recordOfSet(set, ex, mode) {
     if (!set || set.cardio) return null;
-    const x = readSet(set);
-    const reps = parseInt(set.reps) || 0;
-    if (reps <= 0) return null;
+    // Stored lb whatever the units setting (v0.48; readSet gave a record kg
+    // numbers when rebuilt on kg).
+    const x = readSetLb(set);
+    const timed = typeof set.secs === 'number';
+    const reps = timed ? 0 : parseInt(set.reps) || 0;
+    if (timed ? set.secs <= 0 : reps <= 0) return null;
     const date = set.timestamp ? new Date(set.timestamp).toISOString() : new Date().toISOString();
     if (mode === 'time') return x.form === 'time' ? { name: ex.name, mode: 'time', bestTime: x.secs, isTime: true, date: date, prVersion: 2 } : null;
     if (mode === 'reps') return x.form === 'bw' ? { name: ex.name, mode: 'reps', bestReps: reps, date: date, prVersion: 3 } : null;
@@ -3441,7 +3477,8 @@ Store.saveActiveWorkout({
       entered = x.load;
     }
     const rec = { name: ex.name, mode: 'weight', weight: weight, entered: entered, weightMode: weightMode,
-                  reps: reps, e1rm: e1rmOf(weight, reps), date: date, prVersion: 3 };
+                  reps: reps, e1rm: timed ? null : e1rmOf(weight, reps), date: date, prVersion: 3 };
+    if (timed) rec.secs = set.secs;
     if (x.form === 'pair') rec.perHand = true;
     return rec;
   }
@@ -3472,7 +3509,10 @@ Store.saveActiveWorkout({
     if (changed) Store.savePRs(prs);
   }
 
-  function checkAndUpdatePR(exerciseId, exerciseName, weight, reps, entered, ex) {
+  // secs: a timed carry set (v0.48). Heavier wins; at the same load, longer
+  // wins, but only against another timed set (an old rep-logged record holds).
+  function checkAndUpdatePR(exerciseId, exerciseName, weight, reps, entered, ex, secs) {
+    const timed = typeof secs === 'number';
     const prs = Store.getPRs();
     const mode = prModeOf(ex);
     const now = new Date().toISOString();
@@ -3497,7 +3537,7 @@ Store.saveActiveWorkout({
     const was_ = isFirst ? 0 : addedLoad(prev);
     const beaten = !isFirst && (
       now_ > was_ ||
-      (now_ === was_ && reps > prev.reps)
+      (now_ === was_ && (timed ? typeof prev.secs === 'number' && secs > prev.secs : reps > prev.reps))
     );
 
     if (isFirst || beaten) {
@@ -3507,8 +3547,9 @@ Store.saveActiveWorkout({
         entered: (entered === null || entered === undefined) ? weight : entered,
         weightMode: ex ? ex.weightMode : 'free',
         reps: reps,
-        e1rm: e1rmOf(weight, reps),
+        e1rm: timed ? null : e1rmOf(weight, reps),
         date: now, prVersion: 3,
+        ...(timed ? { secs: secs } : {}),
         ...(isPaired(ex) ? { perHand: true } : {})
       };
       Store.savePRs(prs);
@@ -3524,6 +3565,7 @@ Store.saveActiveWorkout({
     if (pr.mode === 'reps') return `BW \u00d7 ${pr.bestReps}`;
     const raw = (pr.entered !== undefined && pr.entered !== null) ? pr.entered : pr.weight;
     const shown = isKg() && typeof raw === 'number' ? fmtLoad(shownW(raw)) : raw;
+    if (typeof pr.secs === 'number') return `${pr.perHand ? '2\u00d7' : ''}${shown} \u00b7 ${pr.secs}s`;
     if (pr.weightMode === 'bw-plus') return `BW+${shown} \u00d7 ${pr.reps}`;
     if (pr.weightMode === 'bw-minus') return `BW-${shown} \u00d7 ${pr.reps}`;
     if (pr.perHand) return pairDisplay(shown, pr.reps);
@@ -3584,6 +3626,22 @@ Store.saveActiveWorkout({
   }
 
   // ===== TIME-BASED EXERCISE HELPERS =====
+  // A carry's seconds box (v0.48): what's typed, the set being edited, this
+  // session's last walk, last session's, else 45 (the middle of 30-60s).
+  // Old rep-logged carries have no seconds, so they never seed it.
+  const CARRY_DEFAULT_SECS = 45;
+  function prevSecs(exerciseId, dayId) {
+    const exLog = lastExLog(exerciseId, dayId);
+    const timed = exLog ? exLog.sets.filter(x => typeof x.secs === 'number') : [];
+    return timed.length ? timed[timed.length - 1].secs : null;
+  }
+  function carrySeconds(ex, log, editingSet, draft, prev) {
+    if (draft && draft.secs !== null) return draft.secs;
+    if (editingSet) return typeof editingSet.secs === 'number' ? editingSet.secs : CARRY_DEFAULT_SECS;
+    const here = log.sets.filter(x => typeof x.secs === 'number');
+    if (here.length) return here[here.length - 1].secs;
+    return prev !== null ? prev : CARRY_DEFAULT_SECS;
+  }
   function getTimePreviousData(exerciseId, dayId) {
     const exLog = lastExLog(exerciseId, dayId);
     if (!exLog) return null;
@@ -3632,7 +3690,8 @@ Store.saveActiveWorkout({
     if (!isKg() || r.form === 'time') return r;
     // kg (v0.45): the same set, every load converted and the text rebuilt.
     // The reps part of the text is kept exactly as it was logged.
-    const i = r.label.indexOf(' × ', r.form === 'pair' ? 2 : 0);
+    let i = r.label.indexOf(' × ', r.form === 'pair' ? 2 : 0);
+    if (i < 0) i = r.label.indexOf(' \u00b7 ');   // a timed carry: "50 · 45s"
     const tail = i >= 0 ? r.label.slice(i) : '';
     const out = Object.assign({}, r, { w: shownW(r.w) });
     if (r.form === 'signed') {
