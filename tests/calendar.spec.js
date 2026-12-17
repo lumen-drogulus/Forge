@@ -83,3 +83,20 @@ test('blank, rest-marked and future days do nothing when tapped', async ({ page 
   }
   expect(await page.evaluate(() => localStorage.getItem('forge_completedDays'))).toBe(before);
 });
+
+test('no day codes on Home, the picker or history; no REST button', async ({ page }) => {
+  await seeded(page);
+  await expect(page.locator('.ro-name')).toHaveText('Heavy Pull');
+  await expect(page.locator('.ro-code, .dp-code, .rest-link-btn')).toHaveCount(0);
+  await expect(page.locator('.home-readout')).not.toContainText(/\bB1\b/);
+  await expect(page.locator('.action-row button')).toHaveCount(1);   // Start workout only
+  await page.evaluate(() => FORGE.openPickerSheet());
+  await expect(page.locator('#info-panel-content .pick-row').first()).toBeVisible();
+  await expect(page.locator('#info-panel-content .cal-code')).toHaveCount(0);
+  await expect(page.locator('#info-panel-content')).not.toContainText(/\b[PBL][12]\b/);
+  await page.evaluate(() => { FORGE.dismissPanel(); FORGE.openHistory('bb-flat-bench'); });
+  await expect(page.locator('.hist-row-code').first()).toHaveText('Heavy Push');
+  // The stored rest mark is still in the data.
+  const cd = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_completedDays')));
+  expect(cd.filter(c => c.type === 'rest')).toHaveLength(1);
+});
