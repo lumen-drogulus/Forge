@@ -1,8 +1,8 @@
-# FORGE: current state (v0.49)
+# FORGE: current state (v0.49.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 17, 2026 (v0.49, cache v50)
+Last updated: December 17, 2026 (v0.49.1, cache v51)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.49 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.49.1 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34, v0.48.2 #35, v0.49 #36); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug the uncle hit, but it changes a screen, so it counts unless Jonny says otherwise.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug the uncle hit, but it changes a screen, so it counts unless Jonny says otherwise. December 17: Jonny's phone check of v0.48.2 and v0.49 passed 7 of 8, which clears the cap for two more. The one miss (step 5, the + / − buttons hard to tap with the keyboard up) is v0.49.1. Forge-Uncle waits for v0.49.1 (Jonny: his first look shouldn't be the awkward version).
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -289,7 +289,8 @@ The bug (Jonny's uncle): tapping Free on Pull-Ups set the mode to `free`, `hasBW
 
 - Which moves: any with a `bw`, `bw-plus` or `bw-minus` weightMode in data.js (32), except timed holds (`trackMode: 'time'`), which have no load box. `ex.baseMode` keeps the data's mode (set in `applyBwModes()`), since `ex.weightMode` follows the saved pick.
 - The box holds the size, `state.bw = { sign, pending }` holds the side. 0 reads "Body Weight"; + / − step through zero ("BW + 25 lb", "BW − 40 lb"); the label reads Load, Added or Assist.
-- Typing a number sets `pending`: "Added or assist?" with + Added and − Assist buttons, and Save does nothing (the prompt shakes red) until one is tapped. While pending, the steppers change the size only.
+- Typing a number sets `pending`: "Added or assist?" and a full-width row of + Added and − Assist right under the weight box (56 px tall, lit and pulsing), and Save does nothing (the prompt shakes red) until one is tapped. While pending, the steppers change the size only.
+- v0.49.1 (Jonny's phone check, step 5: hard to tap with the keyboard up): the row moved out from beside the number to under the whole load row, bigger, scrolled into view when it appears. The buttons act on `pointerdown` (with `preventDefault`, so the box keeps focus and nothing shifts first), then close the keyboard. After a pick the row stays with the pick filled (`state.bw.picked`) until the number goes back to 0 or is retyped; hiding it moved the reps row up under the finger and the same tap hit +1 (seen in the headless run).
 - At save, `bwCommit(ex)` turns the sign into the mode (BW+ above 0, BW− below, at 0 `bwZeroMode()`: plain BW on moves that start there, BW+0 on the rest) and saves it in `bwModes` as the toggle did. After that the old save path runs, so sets, records and history keep their shape.
 - Prefill: the set being edited, else the last set today, else last time's heaviest signed set (`prevData.add`), else 0. An old Free set comes back with its number and pending, so an edit can't silently save it as BW+.
 - Old data: a `bwModes` pick of `free` on a bodyweight move is dropped on load and that move's record is rebuilt from the log (a Free 100 × 6 had ranked as 100 lb added). Sets logged as Free stay as typed in the log and history.
