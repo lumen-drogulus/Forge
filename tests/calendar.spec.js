@@ -127,7 +127,7 @@ test('the picker and the recap name each day distinctly', async ({ page }) => {
   expect(new Set(fb).size).toBe(fb.length);
 });
 
-test('the demo figure label reads the day name, not a code', async ({ page }) => {
+test('the demo figure label shows just the move', async ({ page }) => {
   await seeded(page);
   await page.evaluate(() => FORGE.pickDay('push-a'));
   await page.locator('.start-btn').click();
@@ -135,6 +135,34 @@ test('the demo figure label reads the day name, not a code', async ({ page }) =>
   await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
   await page.locator('.action-btn', { hasText: 'Tips' }).click();
   const label = page.locator('#info-figure text.chrome').first();
-  await expect(label).toHaveText(/^HEAVY PUSH · /);
-  await expect(label).not.toHaveText(/P1/);
+  await expect(label).toHaveText('BB-FLAT-BENCH');
+});
+
+test('no figure label carries a day code or day name', async ({ page }) => {
+  await seeded(page);
+  await page.evaluate(() => FORGE.pickDay('legs-a'));
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Barbell Back Squat' }).click();
+  await page.locator('.action-btn', { hasText: 'Tips' }).click();
+  const label = page.locator('#info-figure text.chrome').first();
+  await expect(label).not.toHaveText(/·/);
+  await expect(label).toHaveText('BB-BACK-SQUAT');
+});
+
+test('warm-up figure labels show just the move', async ({ page }) => {
+  await seeded(page);
+  const found = await page.evaluate(() => {
+    for (const [id, w] of Object.entries(FORGE_DATA.workouts)) {
+      const ms = (w.warmup && w.warmup.movements) || [];
+      const i = ms.findIndex(m => m && m.fig && [].concat(m.fig).some(f => ForgeFigures.has(f)));
+      if (i >= 0) return { id, i, figs: [].concat(ms[i].fig) };
+    }
+  });
+  await page.evaluate(d => FORGE.pickDay(d), found.id);
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.evaluate(i => FORGE.showWarmupInfo(i), found.i);
+  const label = page.locator('#info-figure-0 text.chrome').first();
+  await expect(label).toHaveText(found.figs[0].toUpperCase());
 });

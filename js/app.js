@@ -4711,11 +4711,21 @@ Store.saveActiveWorkout({
     const slot = document.getElementById('info-figure');
     const Figs = window.ForgeFigures;
     if (Figs) Figs.stopAll();
-    // The figure's top label reads the day name, not its code (v0.48).
-    const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, { code: day.name.toUpperCase(), name: ex.name }) : null;
+    const fig = Figs && Figs.has(ex.id) ? mountFigure(Figs, slot, ex.id, ex.name) : null;
     if (!fig && slot) slot.remove();   // no figure: the tip stands alone
 
     showPanel('info-panel');
+  }
+
+  // The figure's top label shows just the move (v0.48.2). The built figures
+  // print a day code ("L1 · ...") from moves.js when none is passed, and
+  // those files are generated, so the label is set here after mounting.
+  // Once the figure source is rebuilt without codes this can go.
+  function mountFigure(Figs, slot, id, name) {
+    const fig = Figs.mount(slot, id, { name });
+    const label = fig && slot && slot.querySelector('text.chrome');
+    if (label) label.textContent = id.toUpperCase();
+    return fig;
   }
 
   // Warm-up tips (v0.26): the same sheet as an exercise's Tips, for a warm-up line.
@@ -4741,7 +4751,7 @@ Store.saveActiveWorkout({
     if (Figs) Figs.stopAll();
     figs.forEach((f, k) => {
       const slot = document.getElementById('info-figure-' + k);
-      const fig = Figs && Figs.has(f) ? Figs.mount(slot, f, { code: day.name.toUpperCase(), name: m.name }) : null;
+      const fig = Figs && Figs.has(f) ? mountFigure(Figs, slot, f, m.name) : null;
       if (!fig && slot) slot.remove();
     });
 
