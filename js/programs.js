@@ -163,7 +163,7 @@ const PROGRAMS = {
     alternates: ["cal-push", "cal-pull", "cal-legs", "cal-full", "back-core", "kb-full"],
     days: {
       "push-a": {
-        name: "Push A", code: "P1", goal: "power",
+        name: "Heavy Push", code: "P1", goal: "power",
         minutes: { light: 64, normal: 90, extended: 109 },
         warmup: {
           name: "Dynamic Warm-Up",
@@ -190,7 +190,7 @@ const PROGRAMS = {
         ]
       },
       "pull-a": {
-        name: "Pull A", code: "B1", goal: "power",
+        name: "Heavy Pull", code: "B1", goal: "power",
         minutes: { light: 62, normal: 87, extended: 106 },
         warmup: {
           name: "Dynamic Warm-Up",
@@ -217,7 +217,7 @@ const PROGRAMS = {
         ]
       },
       "legs-a": {
-        name: "Legs A", code: "L1", goal: "power",
+        name: "Heavy Legs", code: "L1", goal: "power",
         minutes: { light: 63, normal: 87, extended: 105 },
         warmup: {
           name: "Dynamic Warm-Up",
@@ -245,7 +245,7 @@ const PROGRAMS = {
         ]
       },
       "push-b": {
-        name: "Push B", code: "P2", goal: "hypertrophy",
+        name: "Volume Push", code: "P2", goal: "hypertrophy",
         minutes: { light: 58, normal: 84, extended: 102 },
         warmup: {
           name: "Dynamic Warm-Up",
@@ -272,7 +272,7 @@ const PROGRAMS = {
         ]
       },
       "pull-b": {
-        name: "Pull B", code: "B2", goal: "hypertrophy",
+        name: "Volume Pull", code: "B2", goal: "hypertrophy",
         minutes: { light: 58, normal: 84, extended: 102 },
         warmup: {
           name: "Dynamic Warm-Up",
@@ -299,7 +299,7 @@ const PROGRAMS = {
         ]
       },
       "legs-b": {
-        name: "Legs B", code: "L2", goal: "hypertrophy",
+        name: "Volume Legs", code: "L2", goal: "hypertrophy",
         minutes: { light: 67, normal: 91, extended: 110 },
         warmup: {
           name: "Dynamic Warm-Up",
@@ -503,7 +503,7 @@ const PROGRAMS = {
     alternates: [],
     days: {
       "fbr-a": {
-        name: "Restart A", code: "R1", goal: "$goal", warmup: "full",
+        name: "Leg Press Restart", code: "R1", goal: "$goal", warmup: "full",
         exercises: [
           { move: "leg-press", tier: 1, role: "main", sets: 3 },
           { move: "machine-chest-press", tier: 1, role: "main", sets: 3 },
@@ -516,7 +516,7 @@ const PROGRAMS = {
         ]
       },
       "fbr-b": {
-        name: "Restart B", code: "R2", goal: "$goal", warmup: "full",
+        name: "Hack Squat Restart", code: "R2", goal: "$goal", warmup: "full",
         exercises: [
           { move: "hack-squat", tier: 1, role: "main", sets: 3 },
           { move: "neutral-lat-pulldown", tier: 1, role: "main", sets: 3 },
@@ -540,7 +540,7 @@ const PROGRAMS = {
     alternates: [],
     days: {
       "fb3-a": {
-        name: "Full Body A", code: "F1", goal: "$goal", warmup: "full",
+        name: "Squat Day", code: "F1", goal: "$goal", warmup: "full",
         exercises: [
           { move: "bb-back-squat", tier: 1, role: "main" },
           { move: "db-bench-press", tier: 1, role: "main" },
@@ -553,7 +553,7 @@ const PROGRAMS = {
         ]
       },
       "fb3-b": {
-        name: "Full Body B", code: "F2", goal: "$goal", warmup: "full",
+        name: "Deadlift Day", code: "F2", goal: "$goal", warmup: "full",
         exercises: [
           { move: "romanian-deadlift", tier: 1, role: "main" },
           { move: "db-shoulder-press", tier: 1, role: "main" },
@@ -566,7 +566,7 @@ const PROGRAMS = {
         ]
       },
       "fb3-c": {
-        name: "Full Body C", code: "F3", goal: "$goal", warmup: "full",
+        name: "Leg Press Day", code: "F3", goal: "$goal", warmup: "full",
         exercises: [
           { move: "leg-press", tier: 1, role: "main" },
           { move: "incline-bb-press", tier: 1, role: "main" },
@@ -642,7 +642,7 @@ const PROGRAMS = {
     alternates: [],
     days: {
       "ul-upper-a": {
-        name: "Upper A", code: "UA", goal: "$goal", warmup: "upper",
+        name: "Bench Upper", code: "UA", goal: "$goal", warmup: "upper",
         exercises: [
           { move: "bb-flat-bench", tier: 1, role: "main" },
           { move: "bb-bent-row", tier: 1, role: "main" },
@@ -655,7 +655,7 @@ const PROGRAMS = {
         ]
       },
       "ul-lower-a": {
-        name: "Lower A", code: "LA", goal: "$goal", warmup: "lower",
+        name: "Squat Lower", code: "LA", goal: "$goal", warmup: "lower",
         exercises: [
           { move: "bb-back-squat", tier: 1, role: "main" },
           { move: "romanian-deadlift", tier: 1, role: "secondary" },
@@ -668,7 +668,7 @@ const PROGRAMS = {
         ]
       },
       "ul-upper-b": {
-        name: "Upper B", code: "UB", goal: "$goal", warmup: "upper",
+        name: "Incline Upper", code: "UB", goal: "$goal", warmup: "upper",
         exercises: [
           { move: "db-incline-press", tier: 1, role: "main" },
           { move: "neutral-lat-pulldown", tier: 1, role: "main" },
@@ -681,7 +681,7 @@ const PROGRAMS = {
         ]
       },
       "ul-lower-b": {
-        name: "Lower B", code: "LB", goal: "$goal", warmup: "lower",
+        name: "Hack Squat Lower", code: "LB", goal: "$goal", warmup: "lower",
         exercises: [
           { move: "hack-squat", tier: 1, role: "main" },
           { move: "hip-thrust", tier: 1, role: "secondary" },

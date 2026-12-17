@@ -113,7 +113,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 
 ## Program
 
-Cycle: Push A (P1), Pull A (B1), Legs A (L1), Push B (P2), Pull B (B2), Legs B (L2). A = power, B = hypertrophy. Rest is a calendar mark, not a slot.
+Cycle: Heavy Push (P1), Heavy Pull (B1), Heavy Legs (L1), Volume Push (P2), Volume Pull (B2), Volume Legs (L2); until v0.48 they were Push A to Legs B (ids push-a … legs-b unchanged). Heavy = power, Volume = hypertrophy. Older notes below use the old names. Rest is a calendar mark, not a slot.
 
 Alternates: Calisthenics Push (CP), Pull (CB), Legs (CL), Full Body (CF) count as the scheduled slot by default. Back & Core (C) and Kettlebell Full Body (KB, v0.37) are bonuses. The "Counts as" toggle overrides any of them.
 
@@ -131,7 +131,7 @@ Cardio (v0.32): Treadmill (time, distance, incline %), Stair Stepper (time, floo
 
 The library (More moves) since v0.41: the four neck moves plus 20 common gym moves on no day: Conventional Deadlift, Single-Arm DB Row, Neutral-Grip Lat Pulldown, T-Bar / Machine Row, Straight-Arm Pulldown, DB Bench Press, Machine Chest Press, Pec Deck, Seated DB Shoulder Press, Machine Shoulder Press, Reverse Pec Deck, DB Curls, Cable Curl, Front Squat, Hack Squat, DB Reverse Lunge, Cable Glute Kickback, Leg Press Calf Raise, Plank, Side Plank. All have figures. Two names were close: the bodyweight `bw-lunge` is "Bodyweight Walking Lunges" since v0.41 (the dumbbell `walking-lunges` keeps "Walking Lunges").
 
-Calendar codes: day code plus size mark, − light, ✱ normal, + extended. ✕ rest, · empty past day, faded = projected. Marks from before November 12 use the old size meaning.
+Calendar (v0.48): no codes in the cells. Two markers: a check in the day's colour for a day worked out, and the whole cell crossed out for a rest day; nothing for an empty or future day (the projected schedule is gone from the cells; Home says what's next). Same on the Home week strip. Day codes (P1, F1…) still exist in the data and show on the Home card, the day picker and history; Jonny hasn't said whether those go too.
 
 Day-by-day detail: `claude/PROGRAM.md`.
 
@@ -176,7 +176,7 @@ Six programs, all gym only, no body-part split. Day ids are unique across every 
 - Boot: `isFreshPhone()` = no program, no logs, no calendar marks, no workout in progress. A phone with history and no program is stamped `{ id: 'ph-ppl' }` (`stampLegacyProgram()`), so Jonny and the Uncle never see the quiz and nothing changes for them except the new Settings cards. A fresh phone gets the quiz after the splash, and its release is stamped silently.
 - Quiz (five taps): figure, days a week (2 to 6), experience (new / coming back / experienced), goal (stronger / muscle / general), Start. Skip on every screen: Full Body 3, general. Mapping (`quizProgram()`): 2 days Restart; 3 days new FB3, coming back Restart, experienced ULF; 4 days UL; 5 to 6 days new UL, otherwise Rolling PPL.
 - Result screen (v0.44): two ways out. Start <suggested program>, or Pick my own: the six programs in a list, the suggestion tagged, the quiz goal still setting the reps (`quizPickOwn()`, `quizPick(id)`; Back returns to the suggestion). When the quiz gives fewer days than picked, one amber line says why (`quizReason()`): 3 days and coming back, "Starting at 2 days to rebuild."; 5 or 6 days and new, "Starting at 4 days while you learn the lifts."
-- Later, not yet (Jonny, December 16): renaming or explaining the A and B day names; making calendar codes clear to new users.
+- Done in v0.48: A/B day names replaced (see Calendar and day names), calendar codes replaced by two markers.
 - Settings: Program card (name, days, goal) with Change program (goal buttons, the six programs, Retake the quiz; refused while a workout runs; asks first; keeps history). Form figures card: Male / Female. Only the male figure exists; both draw it, and the card says so. Charter wording for the quiz wasn't available to Claude; the questions are Claude's, approved by Jonny on December 16.
 - Restore keeps the phone's program and figure when the backup has none. Clear all data rebuilds PH-PPL in memory and shows the quiz.
 - Switching rebuilds in place (`applyProgram()` then `migrateCompletedDays()`, `refreshCycle()`), no reload. The new program starts at its first day unless its days were done before.
@@ -254,6 +254,17 @@ Android's keyboard slides over the page without shrinking it, so anything pinned
 `.info-panel.open` uses `bottom: var(--kb)` and `max-height: calc((100vh - var(--kb)) * 0.82)`. Every open sheet, and the plate panel (same class), sits on top of the keyboard. Closed sheets stay at bottom 0. No change when no keyboard is up.
 
 The Add exercise search box is `position: sticky` (top −10 px, the panel's top padding) with a panel-coloured shadow around it, so it stays at the top of the sheet while the list scrolls.
+
+## Calendar and day names (v0.48)
+
+Jonny's call (December 17): markers on the calendar instead of codes, tap a marked day for its stats, keep the lists below for detail. One marker for a day worked out, one for rest, easy to tell apart ("X out the entire box for rest"). Tapping a marked day only shows stats; tapping a blank day offers a rest day; no adding a workout that wasn't logged, "as the app would have been used".
+
+- Markers (`dayMark(entries)`): a workout anywhere on the day wins; `.worked` cell with `.day-mark <tone>` (a check in the day's colour); `.rested` cell crossed out corner to corner in CSS. Month grid and the Home week strip. Legend and Key sheet show the two marks and the colours; the size marks and code list are gone from the Key.
+- Day sheet (`openDaySheet()`): a workout day shows name, size, minutes, sets, each move's sets (`showSet`, so units apply) and Full recap; no delete, no add. A rest day shows Rest day and **Remove rest day** (Claude's default, for a mis-tap). A blank day today or earlier: Nothing logged, **Mark as a rest day**, and a note that workouts are logged in the app and Swap picks a different day. Future days open nothing (as before).
+- Gone: adding a workout by hand (`markDay` is only called with 'rest' now; old manual workout marks still show, as "added by hand"), and deleting a logged workout from the calendar. Settings → Clear today's workout still deletes today's. Settings' Next up help now points at Swap instead of the calendar.
+- Recent workouts rows: the code chip became the same check marker. "Already logged today" on Home and the Clear today confirm use day names.
+- Day names (Claude's defaults, by emphasis or lead lift; Jonny said he'd rather replace A/B than explain them): PH-PPL Heavy / Volume Push, Pull, Legs; Restart: Leg Press Restart, Hack Squat Restart; Full Body 3: Squat Day, Deadlift Day (lead lift is the Romanian deadlift), Leg Press Day; Upper/Lower: Bench Upper, Squat Lower, Incline Upper, Hack Squat Lower. ULF and Rolling PPL had no letters. Ids and codes unchanged, so history, calendar and records are untouched; the golden fixture changed in the six PH-PPL names.
+- Removed: `labelFor()`, `SIZE_SUFFIX`. Added: `dayMark()`, `entryName()`. Tests: `tests/calendar.spec.js` (markers, a workout day's stats with no edit, a rest day removed, a blank day marked rest, future days open nothing).
 
 ## Timed carries (v0.48)
 
@@ -562,7 +573,9 @@ CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-
 
 ### v0.48
 
-Added: `timed` on two moves, `CARRY_DEFAULT_SECS`, `prevSecs()`, `carrySeconds()`, `timeRows` and `isCarry` in `renderExercise()`. Changed: `saveSet()` / `updateSet()` timed-carry branch and `secs` on the set; `checkAndUpdatePR(…, secs)`, `recBetter()`, `recordOfSet()` (also reads lb now), `prSetDisplay()`; `readSet()` keeps a " · 45s" tail on kg. `RELEASES` gains v0.48.
+Calendar: see Calendar and day names. Added `dayMark()`, `entryName()`, CSS `.day-mark`, `.worked`/`.rested`, `.key-cell`, `.legend-rest`, `.day-stat*`, `.sr-only`; removed `labelFor()`, `SIZE_SUFFIX`; rewrote `openDaySheet()`, `openKeySheet()`, week strip and month cells.
+
+Carries: added `timed` on two moves, `CARRY_DEFAULT_SECS`, `prevSecs()`, `carrySeconds()`, `timeRows` and `isCarry` in `renderExercise()`. Changed: `saveSet()` / `updateSet()` timed-carry branch and `secs` on the set; `checkAndUpdatePR(…, secs)`, `recBetter()`, `recordOfSet()` (also reads lb now), `prSetDisplay()`; `readSet()` keeps a " · 45s" tail on kg. `RELEASES` gains v0.48.
 
 ### v0.47
 

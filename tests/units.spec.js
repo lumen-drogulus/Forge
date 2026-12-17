@@ -85,7 +85,7 @@ test('a set typed in kg is stored in lb and reads back exactly', async ({ page }
   await seeded(page);
   await units(page, 'kg');
   await page.click('.nav-item[data-tab="home"]');
-  await page.evaluate(() => FORGE.pickDay('push-a'));   // the seeded log makes Pull A next
+  await page.evaluate(() => FORGE.pickDay('push-a'));   // the seeded log makes Heavy Pull next
   await page.locator('.start-btn').click();
   await page.locator('.start-confirm').click();
   await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();

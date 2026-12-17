@@ -1824,3 +1824,50 @@ body.sandbox .header-date { display: none; }
 
 .vib-toggle { color: var(--text-muted); min-width: 92px; justify-content: center; }
 .vib-toggle.on { color: var(--text-primary); border-color: var(--border-light); }
+
+/* ===== CALENDAR MARKERS (v0.48) =====
+   Two marks only: a check in the day's colour for a day worked out, and the
+   whole cell crossed out for a rest day. */
+.day-mark {
+  width: 18px; height: 18px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; color: #0B0C0E; font-size: 12px; font-weight: 700;
+  background: var(--amber);
+}
+.day-mark .ti { font-size: 12px; line-height: 1; }
+.day-mark.pwr  { background: var(--amber); }
+.day-mark.hyp  { background: var(--cyan); }
+.day-mark.cal  { background: var(--green); }
+.day-mark.core { background: var(--violet); }
+.day-mark.kb   { background: var(--rose); }
+.cal-day .day-mark { margin: auto; margin-top: 2px; }
+.cal-day.rested, .wk-day.rested, .key-cell.rested {
+  background:
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--gray) calc(50% - 1px), var(--gray) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(to top left, transparent calc(50% - 1px), var(--gray) calc(50% - 1px), var(--gray) calc(50% + 1px), transparent calc(50% + 1px)),
+    var(--bg-surface);
+}
+.cal-day.rested .cal-date, .wk-day.rested .wk-date, .wk-day.rested .wk-dow { align-self: flex-start; background: var(--bg-surface); padding: 0 2px; border-radius: 2px; }
+.wk-day.rested .wk-date, .wk-day.rested .wk-dow { align-self: center; }
+.cal-day.today-ring.rested, .wk-day.today.rested { background-color: var(--bg-elevated); }
+.key-cell {
+  width: 30px; height: 24px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--rule); border-radius: var(--radius);
+}
+.legend-rest {
+  width: 10px; height: 10px; display: inline-block; border: 1px solid var(--gray);
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.6px), var(--gray) 50%, transparent calc(50% + 0.6px)),
+    linear-gradient(to top left, transparent calc(50% - 0.6px), var(--gray) 50%, transparent calc(50% + 0.6px));
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.day-stat { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.day-stat-head { display: flex; align-items: center; gap: 10px; }
+.day-stat-name { font-family: var(--font-display); font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+.day-stat-meta { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin: 4px 0 8px; }
+.day-stat-ex { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; }
+.day-stat-ex-name { color: var(--text-primary); }
+.day-stat-ex-sets { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); text-align: right; }
+.day-stat-recap, .day-stat-undo { margin-top: 10px; }
+.day-stat.rest .day-stat-head { margin-bottom: 4px; }

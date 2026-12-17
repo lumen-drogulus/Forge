@@ -5,7 +5,7 @@
  "cycleDays": [
   {
    "id": "push-a",
-   "name": "Push A",
+   "name": "Heavy Push",
    "type": "power",
    "label": "Power",
    "color": "amber",
@@ -13,7 +13,7 @@
   },
   {
    "id": "pull-a",
-   "name": "Pull A",
+   "name": "Heavy Pull",
    "type": "power",
    "label": "Power",
    "color": "amber",
@@ -21,7 +21,7 @@
   },
   {
    "id": "legs-a",
-   "name": "Legs A",
+   "name": "Heavy Legs",
    "type": "power",
    "label": "Power",
    "color": "amber",
@@ -29,7 +29,7 @@
   },
   {
    "id": "push-b",
-   "name": "Push B",
+   "name": "Volume Push",
    "type": "hypertrophy",
    "label": "Hypertrophy",
    "color": "cyan",
@@ -37,7 +37,7 @@
   },
   {
    "id": "pull-b",
-   "name": "Pull B",
+   "name": "Volume Pull",
    "type": "hypertrophy",
    "label": "Hypertrophy",
    "color": "cyan",
@@ -45,7 +45,7 @@
   },
   {
    "id": "legs-b",
-   "name": "Legs B",
+   "name": "Volume Legs",
    "type": "hypertrophy",
    "label": "Hypertrophy",
    "color": "cyan",
@@ -146,7 +146,7 @@
  "workouts": {
   "push-a": {
    "id": "push-a",
-   "name": "Push A",
+   "name": "Heavy Push",
    "type": "power",
    "label": "Power",
    "goal": "Strength — heavy compounds, low reps, long rest",
@@ -370,7 +370,7 @@
   },
   "pull-a": {
    "id": "pull-a",
-   "name": "Pull A",
+   "name": "Heavy Pull",
    "type": "power",
    "label": "Power",
    "goal": "Strength — heavy compounds, low reps, long rest",
@@ -597,7 +597,7 @@
   },
   "legs-a": {
    "id": "legs-a",
-   "name": "Legs A",
+   "name": "Heavy Legs",
    "type": "power",
    "label": "Power",
    "goal": "Strength — heavy compounds, low reps, long rest",
@@ -827,7 +827,7 @@
   },
   "push-b": {
    "id": "push-b",
-   "name": "Push B",
+   "name": "Volume Push",
    "type": "hypertrophy",
    "label": "Hypertrophy",
    "goal": "Volume — moderate loads, higher reps, controlled tempos",
@@ -1049,7 +1049,7 @@
   },
   "pull-b": {
    "id": "pull-b",
-   "name": "Pull B",
+   "name": "Volume Pull",
    "type": "hypertrophy",
    "label": "Hypertrophy",
    "goal": "Volume — moderate loads, higher reps, controlled tempos",
@@ -1274,7 +1274,7 @@
   },
   "legs-b": {
    "id": "legs-b",
-   "name": "Legs B",
+   "name": "Volume Legs",
    "type": "hypertrophy",
    "label": "Hypertrophy",
    "goal": "Volume — moderate loads, higher reps, controlled tempos",

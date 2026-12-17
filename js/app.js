@@ -150,7 +150,6 @@
     'push-b': 'P2', 'pull-b': 'B2', 'legs-b': 'L2',
     'back-core': 'C', 'rest': '\u2715'
   };
-  const SIZE_SUFFIX = { light: '\u2212', normal: '\u2731', extended: '+' };
 
   function cycleLen() { return FORGE_DATA.cycleDays.length; }
 
@@ -608,10 +607,21 @@
     return CODE_FALLBACK[dayId] || (dayId || '?').slice(0, 2).toUpperCase();
   }
 
-  function labelFor(entry) {
-    if (entry.type === 'rest') return '\u2715';
-    return codeFor(entry.dayId) + (SIZE_SUFFIX[entry.size] || SIZE_SUFFIX.normal);
+  // Calendar markers (v0.48): one for a day worked out (a check in the day's
+  // colour), one for a rest day (the whole cell crossed out, a CSS class).
+  // The cycle codes stay off the calendar.
+  function dayMark(entries) {
+    const work = entries.filter(c => c.type !== 'rest');
+    if (work.length) return { cls: ' worked', html: `<span class="day-mark ${toneOf(work[0])}" aria-label="Worked out"><i class="ti ti-check"></i></span>` };
+    if (entries.length) return { cls: ' rested', html: '<span class="sr-only">Rest day</span>' };
+    return { cls: '', html: '' };
   }
+  function entryName(c) {
+    if (c.type === 'rest') return 'Rest day';
+    const d = dayById(c.dayId);
+    return d ? d.name : c.dayId;
+  }
+
 
   // Sortable timestamp. Manual calendar entries get noon on their date so they
   // order sanely against real workouts logged the same day.
@@ -1212,6 +1222,8 @@ Store.saveActiveWorkout({
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
     { id: 'v0.48', items: [
+      ['A simpler calendar', 'Each day now shows one of two marks: a check for a day you worked out (in that day\u2019s colour) or the whole box crossed out for a rest day. Tap a marked day to see what you did. Tap an empty day to mark it as a rest day.'],
+      ['Clearer day names', 'Days have names instead of letters. Push A is now Heavy Push and Push B is Volume Push, and the same for Pull and Legs. Your history is untouched.'],
       ['Carries are timed', 'Farmer and suitcase carries now log the weight and how long you walked, not reps. Tap the stopwatch when you pick the weights up and again when you set them down, wherever your route goes. Aim for 30 to 60 seconds a set. Carries you already logged stay exactly as they were.'],
     ] },
     { id: 'v0.46', items: [
@@ -1539,7 +1551,7 @@ Store.saveActiveWorkout({
     const todayStr = todayLocal();
     const todayEntries = Store.getCompletedDays().filter(c => c.date === todayStr);
     const doneLine = todayEntries.length
-      ? `<div class="today-done-line">Already logged today ${todayEntries.map(c => `<span class="cal-code ${toneOf(c)}">${labelFor(c)}</span>`).join(' ')}</div>`
+      ? `<div class="today-done-line">Already logged today: ${todayEntries.map(entryName).join(', ')}</div>`
       : '';
     const label = state.workoutActive ? 'In progress' : isAlt ? 'Swapped in' : todayEntries.length ? 'Next up' : 'Today';
     const pad2 = n => String(n).padStart(2, '0');
@@ -1606,7 +1618,8 @@ Store.saveActiveWorkout({
   }
 
   // Rolling week: two days back, today, four ahead. Past days and today open
-  // the day sheet (same as the calendar); future days show the projection.
+  // the day sheet (same as the calendar). Future days stay blank (v0.48: the
+  // projected codes went with the rest of the codes; Home says what's next).
   function renderWeekStrip(typeClass) {
     const byDate = entriesByDate();
     const now = new Date();
@@ -1616,17 +1629,9 @@ Store.saveActiveWorkout({
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
       const ds = dateStrOf(d);
       const entries = byDate[ds] || [];
-      let codes;
-      if (entries.length) {
-        codes = `<span class="cal-code ${toneOf(entries[0])}">${labelFor(entries[0])}</span>` +
-          (entries.length > 1 ? `<span class="cal-code more">+${entries.length - 1}</span>` : '');
-      } else if (off < 0) {
-        codes = '<span class="cal-code blank">·</span>';
-      } else {
-        const fd = FORGE_DATA.cycleDays[projectedIndex(off)];
-        codes = `<span class="cal-code ${toneOf(fd)} projected">${codeFor(fd.id)}</span>`;
-      }
-      const cls = off === 0 ? 'wk-day today' : off > 0 ? 'wk-day future' : 'wk-day';
+      const mark = dayMark(entries);
+      const codes = mark.html;
+      const cls = (off === 0 ? 'wk-day today' : off > 0 ? 'wk-day future' : 'wk-day') + mark.cls;
       const inner = `<span class="wk-dow">${DOW[d.getDay()]}</span><span class="wk-date">${String(d.getDate()).padStart(2, '0')}</span><span class="wk-codes">${codes}</span>`;
       cells += off > 0
         ? `<div class="${cls}">${inner}</div>`
@@ -1854,24 +1859,9 @@ Store.saveActiveWorkout({
       if (isToday) cls += ' today-ring';
       if (isFuture) cls += ' future';
 
-      let body = `<div class="cal-date">${d}</div>`;
-
-      if (entries.length) {
-        // Two codes fit at phone width. Beyond that, show one and a count.
-        const shown = entries.length > 2 ? entries.slice(0, 1) : entries;
-        const chips = shown.map(c =>
-          `<span class="cal-code ${toneOf(c)}">${labelFor(c)}</span>`
-        ).join('');
-        const more = entries.length > 2 ? `<span class="cal-code more">+${entries.length - 1}</span>` : '';
-        body += `<div class="cal-codes">${chips}${more}</div>`;
-      } else if (!isPast) {
-        // Projected schedule for today and ahead
-        const daysAhead = Math.round((thisDate - todayMidnight) / (1000 * 60 * 60 * 24));
-        const fd = FORGE_DATA.cycleDays[projectedIndex(daysAhead)];
-        body += `<div class="cal-codes"><span class="cal-code ${toneOf(fd)} projected">${codeFor(fd.id)}</span></div>`;
-      } else {
-        body += `<div class="cal-codes"><span class="cal-code blank">·</span></div>`;
-      }
+      const mark = dayMark(entries);
+      cls += mark.cls;
+      const body = `<div class="cal-date">${d}</div>${mark.html}`;
 
       grid += `<div class="${cls}" onclick="FORGE.openDaySheet('${dateStr}')">${body}</div>`;
     }
@@ -1891,7 +1881,7 @@ Store.saveActiveWorkout({
           <div><span class="legend-dot" style="background:var(--green)"></span>Cal</div>
           <div><span class="legend-dot" style="background:var(--violet)"></span>Core</div>
           <div><span class="legend-dot" style="background:var(--rose)"></span>KB</div>
-          <div style="color:var(--gray)">✕ Rest</div>
+          <div><span class="legend-rest"></span>Rest</div>
           <button class="legend-key-btn" onclick="FORGE.openKeySheet()">
             <i class="ti ti-help-circle"></i> Key
           </button>
@@ -1903,29 +1893,11 @@ Store.saveActiveWorkout({
   // Full code key. Lives behind a button rather than on the home screen,
   // because a permanent nine-row legend costs more space than it earns.
   function openKeySheet() {
-    const keyRow = d =>
-      `<div class="key-row"><span class="cal-code ${toneOf(d)}">${codeFor(d.id)}</span><span>${d.name}</span></div>`;
-    const rows = FORGE_DATA.cycleDays.map(keyRow).join('');
-    const altRows = Object.values(FORGE_DATA.alternates || {}).map(keyRow).join('');
-
     document.getElementById('info-panel-content').innerHTML = `
       <div class="info-panel-title">Calendar key</div>
-
-      <div class="sheet-section-label">Cycle</div>
       <div class="key-grid">
-        ${rows}
-        <div class="key-row"><span class="cal-code rest">\u2715</span><span>Rest day</span></div>
-      </div>
-
-      ${altRows ? `<div class="sheet-section-label">Alternates</div>
-      <div class="key-grid">${altRows}</div>` : ''}
-
-      <div class="sheet-section-label">Size</div>
-      <div class="key-grid">
-        <div class="key-row"><span class="cal-code pwr">\u2212</span><span>Light \u00b7 ~60 min</span></div>
-        <div class="key-row"><span class="cal-code pwr">\u2731</span><span>Normal \u00b7 ~85 min</span></div>
-        <div class="key-row"><span class="cal-code pwr">+</span><span>Extended \u00b7 ~105 min</span></div>
-        <div class="key-row"><span class="cal-code cal">\u2212</span><span>Calisthenics, Back &amp; Core, Kettlebell \u00b7 ~30 / 55 / 80</span></div>
+        <div class="key-row"><span class="key-cell"><span class="day-mark pwr"><i class="ti ti-check"></i></span></span><span>Worked out</span></div>
+        <div class="key-row"><span class="key-cell rested"></span><span>Rest day</span></div>
       </div>
 
       <div class="sheet-section-label">Colour</div>
@@ -1935,22 +1907,20 @@ Store.saveActiveWorkout({
         <div class="key-row"><span class="key-swatch" style="background:var(--green, #10B981)"></span><span>Calisthenics</span></div>
         <div class="key-row"><span class="key-swatch" style="background:var(--violet, #8B5CF6)"></span><span>Back &amp; Core</span></div>
         <div class="key-row"><span class="key-swatch" style="background:var(--rose)"></span><span>Kettlebell</span></div>
-        <div class="key-row"><span class="key-swatch" style="background:var(--gray)"></span><span>Rest</span></div>
       </div>
 
       <div class="sheet-note">
-        So <strong>B1\u2212</strong> is a light Pull A, and <strong>L2+</strong> is an extended Legs B.
-        A day can hold more than one entry; a cell showing <strong>+2</strong> has more than fits.
-        Faded codes on future days are the projected schedule, not something you did.
+        Tap a marked day to see what you did. Tap an empty day, today or earlier, to mark it as a rest day.
       </div>
     `;
     showPanel('info-panel');
   }
 
   // ===== CALENDAR DAY SHEET =====
-  // Tap any day to record what actually happened. This is the override: the
-  // cycle follows the calendar, so correcting a day here corrects what the app
-  // serves you next.
+  // v0.48: a marked day shows what was done, read only. A rest day can be
+  // taken back (a mis-tap). An empty day, today or earlier, can be marked as
+  // rest. There is no adding a workout after the fact: a workout is logged
+  // in the app as it happens, and Swap on Home picks a different day.
   function openDaySheet(dateStr) {
     const todayStr = todayLocal();
     if (dateStr > todayStr) return;   // nothing to record in the future
@@ -1963,41 +1933,43 @@ Store.saveActiveWorkout({
     const pretty = new Date(dateStr + 'T12:00:00').toLocaleDateString('default',
       { weekday: 'long', month: 'short', day: 'numeric' });
 
-    const logged = entries.length ? `
-      <div class="sheet-section-label">Logged</div>
-      ${entries.map(c => {
-        const d = dayById(c.dayId);
-        const nm = c.type === 'rest' ? 'Rest day' : (d ? d.name : c.dayId);
-        const sz = c.type === 'rest' ? '' : ` · ${c.size || 'normal'}`;
-        const uid = entryUid(c).replace(/'/g, "\\'");
-        const info = `
-              <div class="sheet-row-name">${nm}</div>
-              <div class="sheet-row-detail">${labelFor(c)}${sz}${c.manual ? ' · added manually' : ''}</div>`;
+    const SIZE_WORD = { light: 'Light', normal: 'Normal', extended: 'Extended' };
+    const rows = entries.map(c => {
+      const uid = entryUid(c).replace(/'/g, "\\'");
+      if (c.type === 'rest') {
         return `
-          <div class="sheet-row">
-            ${logForEntry(c)
-              ? `<button class="sheet-recap" onclick="FORGE.openRecap('${uid}')" aria-label="${nm} recap"><div>${info}</div><span class="sheet-recap-go">Recap <i class="ti ti-chevron-right"></i></span></button>`
-              : `<div>${info}</div>`}
-            <button class="sheet-del" onclick="FORGE.clearDayEntry('${uid}')">
-              <i class="ti ti-trash"></i>
-            </button>
+          <div class="day-stat rest">
+            <div class="day-stat-head"><span class="key-cell rested"></span><span class="day-stat-name">Rest day</span></div>
+            <button class="skip-btn day-stat-undo" onclick="FORGE.clearDayEntry('${uid}')">Remove rest day</button>
           </div>`;
-      }).join('')}
-    ` : '<div class="sheet-empty">Nothing logged this day.</div>';
-
-    const allDays = FORGE_DATA.cycleDays.concat(Object.values(FORGE_DATA.alternates || {}));
-    const options = allDays.map(d => `
-      <button class="sheet-add ${toneOf(d)}"
-              onclick="FORGE.markDay('${d.id}')">${codeFor(d.id)} ${d.name}</button>
-    `).join('');
+      }
+      const log = logForEntry(c);
+      const sets = log ? log.exercises.reduce((n, e) => n + e.sets.length, 0) : 0;
+      const meta = [SIZE_WORD[c.size] || 'Normal'];
+      if (log && log.durationMin > 0) meta.push(`${log.durationMin} min`);
+      if (log) meta.push(`${sets} set${sets === 1 ? '' : 's'}`);
+      if (c.manual) meta.push('added by hand');
+      const lines = log ? log.exercises.filter(e => e.sets.length).map(e => `
+            <div class="day-stat-ex">
+              <span class="day-stat-ex-name">${e.name}</span>
+              <span class="day-stat-ex-sets">${e.sets.map(x => showSet(x, exDef(e.id))).join(', ')}</span>
+            </div>`).join('') : '';
+      return `
+          <div class="day-stat">
+            <div class="day-stat-head">${dayMark([c]).html}<span class="day-stat-name">${entryName(c)}</span></div>
+            <div class="day-stat-meta">${meta.join(' \u00b7 ')}</div>
+            ${lines}
+            ${log ? `<button class="skip-btn day-stat-recap" onclick="FORGE.openRecap('${uid}')">Full recap <i class="ti ti-chevron-right"></i></button>` : ''}
+          </div>`;
+    }).join('');
 
     document.getElementById('info-panel-content').innerHTML = `
       <div class="info-panel-title">${pretty}</div>
-      ${logged}
-      <div class="sheet-section-label">Add</div>
-      <button class="sheet-add rest" onclick="FORGE.markDay('rest')">\u2715 Rest day</button>
-      <div class="sheet-add-grid">${options}</div>
-      <div class="sheet-note">Manually added workouts count toward your cycle position. Rest days do not.</div>
+      ${entries.length ? rows : `
+        <div class="sheet-empty">Nothing logged this day.</div>
+        <button class="sheet-add rest" onclick="FORGE.markDay('rest')">\u2715 Mark as a rest day</button>
+        <div class="sheet-note">Workouts get logged in the app as you do them. To do a different day than the one scheduled, use Swap on Home.</div>
+      `}
     `;
     showPanel('info-panel');
   }
@@ -4934,7 +4906,7 @@ Store.saveActiveWorkout({
       const totalReps = log.exercises.reduce((s, e) =>
         s + e.sets.reduce((r, set) => r + (set.reps || 0), 0), 0);
       const durStr = log.durationMin > 0 ? ` · ${log.durationMin} min` : '';
-      const chip = `<span class="cal-code ${toneOf(dayInfo || { type: 'power' })}">${codeFor(log.dayId)}${SIZE_SUFFIX[log.size] || SIZE_SUFFIX.normal}</span>`;
+      const chip = `<span class="day-mark ${toneOf(dayInfo || { type: 'power' })}"><i class="ti ti-check"></i></span>`;
 
       let detail = '';
       log.exercises.forEach(ex => {
@@ -5086,7 +5058,7 @@ Store.saveActiveWorkout({
           <span class="settings-k">Next up</span>
           <div class="settings-next">${nextDay().name}</div>
           <div class="settings-help">
-            Worked out from your log. To correct it, tap the day on the calendar and fix what you actually did.
+            Worked out from your log. To do a different day today, use Swap on Home.
           </div>
         </div>
         <div class="warmup-card settings-field">
@@ -5366,7 +5338,7 @@ Store.saveActiveWorkout({
       return;
     }
 
-    const names = todayEntries.map(c => labelFor(c)).join(', ');
+    const names = todayEntries.map(entryName).join(', ');
     if (confirm(`Clear everything logged today (${names})? Cycle position recalculates on its own.`)) {
       const logs = Store.getLogs();
       const touched = activeIds();
