@@ -28,6 +28,7 @@
     weightUnit: 'lbs',      // 'lbs' or 'kg': how weights show (storage is always lb), v0.45
     distUnit: 'mi',         // 'mi' or 'km': how cardio distance shows (v0.45; rower too from v0.46)
     inputDraft: null,       // typed values kept across a tab switch, v0.46
+    carried: {},            // exact stored values behind converted boxes, v0.47
     workoutStartTime: null,
     calendarMonth: new Date().getMonth(),
     calendarYear: new Date().getFullYear(),
@@ -424,6 +425,8 @@
     const draft = takeDraft();
     const pre = (draft && draft.cardio) || (editing && editing.cardio) || (lastSet && lastSet.cardio) || {};
     const dist = distOf(ex);
+    state.carried = draft && draft.cardio && draft.cardio.dist
+      ? { 'cardio-dist': { shown: distNum(draft.cardio.dist * dist.f, dist.unit), v: draft.cardio.dist } } : {};
     const level = ex.level || { label: 'Resistance', unit: 'level' };
     const ticks = plan.map((p, i) => {
       const d = state.activeWorkoutLog.exercises[i] && state.activeWorkoutLog.exercises[i].completed;
@@ -502,6 +505,8 @@
       const el = document.getElementById('cardio-dist');
       c.dist = (parseFloat(el.value) || 0) / df;
     }
+    const exact = carriedValue('cardio-dist');
+    if (exact !== null && c.dist) c.dist = exact;
     if (!c.min && !c.dist) {
       const first = document.getElementById('cardio-min');
       if (first) first.focus();
@@ -2290,7 +2295,12 @@ Store.saveActiveWorkout({
   function storedW(v) { return isKg() ? v * LB_PER_KG : v; }
   // The text a new set is stored with: lb, as before. A kg-typed number is
   // rounded to 0.1 lb for the text only; the number itself keeps full precision.
-  function lbText(lb) { return isKg() ? fmtLoad(lb) : String(lb); }
+  // A long fraction (a carried-over kg value saved on lb, v0.47) rounds too;
+  // a number typed in lb keeps its text exactly as before.
+  function lbText(lb) {
+    const long = Math.abs(lb * 100 - Math.round(lb * 100)) > 1e-6;
+    return isKg() || long ? fmtLoad(lb) : String(lb);
+  }
   // The +/- buttons: 5 lb, or 2.5 kg (the smallest pair of plates).
   function wStep() { return isKg() ? 2.5 : 5; }
   // Cardio distance follows the Distance switch (v0.46): miles or km for the
@@ -2320,10 +2330,11 @@ Store.saveActiveWorkout({
     if (isCardio(ex)) {
       if (!document.getElementById('cardio-min')) return;
       const dist = num('cardio-dist');
-      d.cardio = { min: num('cardio-min') || 0, dist: dist ? dist / distOf(ex).f : 0, level: num('cardio-level') || 0 };
+      const exact = carriedValue('cardio-dist');
+      d.cardio = { min: num('cardio-min') || 0, dist: exact !== null ? exact : dist ? dist / distOf(ex).f : 0, level: num('cardio-level') || 0 };
     } else {
       const w = num('weight-input');
-      d.w = w === null ? null : storedW(w);
+      d.w = w === null ? null : typedW();
       d.reps = num('reps-input');
       d.secs = num('seconds-input');
       if (d.w === null && d.reps === null && d.secs === null) return;
@@ -2335,6 +2346,22 @@ Store.saveActiveWorkout({
     state.inputDraft = null;
     if (!d || d.ex !== state.currentExerciseIndex || d.set !== state.currentSetIndex || d.edit !== state.editingSetIndex) return null;
     return d;
+  }
+  // A carried-over number shows rounded in the new units (135 lb as 61.2 kg).
+  // If the box still holds exactly that, the exact stored value is the one
+  // meant, so a round trip saves 135, not 134.9. Edit it and what you typed
+  // counts. v0.47.
+  function carriedValue(id) {
+    const el = document.getElementById(id);
+    const c = state.carried[id];
+    return el && c && el.value.trim() === String(c.shown) ? c.v : null;
+  }
+  // The weight box as lb to store.
+  function typedW() {
+    const exact = carriedValue('weight-input');
+    if (exact !== null) return exact;
+    const el = document.getElementById('weight-input');
+    return storedW(parseFloat(el && el.value) || 0);
   }
   // Meters and yards read as whole numbers; miles and km to 0.01.
   function distNum(v, unit) { return unit === 'm' || unit === 'yd' ? Math.round(v) : cardioNum(v); }
@@ -2514,6 +2541,7 @@ Store.saveActiveWorkout({
     const draft = takeDraft();
     const lastShown = draft && draft.w !== null ? Math.round(shownW(draft.w) * 10) / 10
       : typeof lastWeight === 'number' ? shownW(lastWeight) : lastWeight;
+    state.carried = draft && draft.w !== null ? { 'weight-input': { shown: lastShown, v: draft.w } } : {};
     const paired = isPaired(ex);
     const loadLabel = isBWPlus ? `Added · ${unit}` : isBWMinus ? `Assist · ${unit}` : paired ? `Per hand · ${unit}` : `Load · ${unit}`;
 
@@ -2741,7 +2769,7 @@ Store.saveActiveWorkout({
       reps = document.getElementById('reps-input').value;
       display = `BW × ${reps}`;
     } else {
-      entered = storedW(parseFloat(document.getElementById('weight-input').value) || 0);
+      entered = typedW();
       reps = document.getElementById('reps-input').value;
       weight = entered;
 
@@ -2822,7 +2850,7 @@ Store.saveActiveWorkout({
       reps = document.getElementById('reps-input').value;
       display = `BW × ${reps}`;
     } else {
-      entered = storedW(parseFloat(document.getElementById('weight-input').value) || 0);
+      entered = typedW();
       reps = document.getElementById('reps-input').value;
       weight = entered;
       if (ex.weightMode === 'bw-plus') {
