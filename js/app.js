@@ -1210,6 +1210,10 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.50', items: [
+      ['New look for the demo figures', 'Every exercise demo has a new figure: shading that shows the shape of each muscle, closed fists, proper trainers, and a plain head. The moves are the same.'],
+      ['Carries count time', 'The farmer and suitcase carry demos now say Walk for time and count seconds, to match how carries are logged.'],
+    ] },
     { id: 'v0.49', items: [
       ['Bodyweight moves: one number', 'Pull-ups, dips, push-ups and the other bodyweight moves no longer have the BW, BW+, BW\u2212 and Free buttons. The weight box starts at 0, which means body weight. Tap + to add weight or \u2212 for assistance (a band or the assist machine). If you type a number instead, tap + Added or \u2212 Assist to say which before you save. Sets you already logged stay as they were.'],
     ] },
@@ -4852,21 +4856,10 @@ Store.saveActiveWorkout({
     const slot = document.getElementById('info-figure');
     const Figs = window.ForgeFigures;
     if (Figs) Figs.stopAll();
-    const fig = Figs && Figs.has(ex.id) ? mountFigure(Figs, slot, ex.id, ex.name) : null;
+    const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, { name: ex.name }) : null;
     if (!fig && slot) slot.remove();   // no figure: the tip stands alone
 
     showPanel('info-panel');
-  }
-
-  // The figure's top label shows just the move (v0.48.2). The built figures
-  // print a day code ("L1 · ...") from moves.js when none is passed, and
-  // those files are generated, so the label is set here after mounting.
-  // Once the figure source is rebuilt without codes this can go.
-  function mountFigure(Figs, slot, id, name) {
-    const fig = Figs.mount(slot, id, { name });
-    const label = fig && slot && slot.querySelector('text.chrome');
-    if (label) label.textContent = id.toUpperCase();
-    return fig;
   }
 
   // Warm-up tips (v0.26): the same sheet as an exercise's Tips, for a warm-up line.
@@ -4892,7 +4885,7 @@ Store.saveActiveWorkout({
     if (Figs) Figs.stopAll();
     figs.forEach((f, k) => {
       const slot = document.getElementById('info-figure-' + k);
-      const fig = Figs && Figs.has(f) ? mountFigure(Figs, slot, f, m.name) : null;
+      const fig = Figs && Figs.has(f) ? Figs.mount(slot, f, { name: m.name }) : null;
       if (!fig && slot) slot.remove();
     });
 

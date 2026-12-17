@@ -1,8 +1,8 @@
-# FORGE: current state (v0.49.1)
+# FORGE: current state (v0.50)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 17, 2026 (v0.49.1, cache v51)
+Last updated: December 17, 2026 (v0.50, cache v52)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -19,21 +19,15 @@ This file lives in the Forge repo at `claude/FORGE_STATE.md` since December 16. 
 | `claude/FIGURE_GUIDE.md` | How to build or change a figure | Rarely |
 | `claude/FIGURE_SPEC.md` | Pose research, figures up to v0.31 | Frozen |
 | `claude/FIGURE_SPEC_2.md` | Pose research, figures from v0.33 on | Append per new figure |
-| `claude/FIGURES_SRC_BACKUP.txt` | Figure source and build script, as of v0.36 (443 KB with the add-ons folded in, too big to rewrite through a session) | Not rewritten; changes go in add-ons |
-| `claude/FIGURES_SRC_V037.txt`, `claude/FIGURES_SRC_V037_B.txt` | v0.37 add-on: the kettlebell figures (part 1); gallery and test tools (part 2) | One add-on per figure release |
-| `claude/FIGURES_SRC_V038.txt` | v0.38 add-on: `_engine_3d.js` (the shins muscle), the cable lateral raise and tibialis raise figures, the gallery list | One add-on per figure release |
-| `claude/FIGURES_SRC_V039.txt` | v0.38.1 add-on (named V039, the code comments say v0.39): `moves_93_size_shift.js` with the old wrist curl removed, and `moves_99_v039.js` with the new one | One add-on per figure release |
-| `claude/FIGURES_SRC_V041.txt` | v0.41 add-on: `moves_99_v041.js` (19 figures) and `moves_99_v041_views.js` (8 second angles) | One add-on per figure release |
+| `claude/figures-src/` | Figure source and generator (`build.py`, `src/`, `tools/`, `README.md`), in the repo since v0.50. `round3/` keeps the approved round 3 patch and pilot notes | Change `src/`, rebuild, copy `dist/` over `js/` and `css/`, in the release's pull request |
 
-Restoring the figure source: split `FIGURES_SRC_BACKUP.txt` into a folder, then split each add-on into the same folder in release order (V037, V037_B, V038, V039, V041; later files overwrite earlier ones). The result rebuilds `figures.js` and `moves.js` byte for byte (checked at v0.38.1). When the add-ons pile up, fold them into a new base in a session that can afford one full read of it.
-
-Shortcut when the add-ons come back inline (v0.38.1): `project_read` returns small docs as text in the reply, not as a file, so there is nothing on disk to split. The add-on sources can be cut straight out of the deployed built files instead: `_engine_3d.js` is the part of `figures.js` between the `_engine_core.js` text and `const LIB = {`; the `moves_9x` files are the tail of `moves.js` after the backup's own `moves_*.js` files. Rebuild and cmp against the repo to prove it.
+Figure source (v0.50): `claude/figures-src/` is the source of truth. It was unpacked from the old project docs (`FIGURES_SRC_BACKUP.txt` plus the V037 to V041 add-ons) and proven to rebuild main's `figures.js`, `moves.js` and `figures.css` byte for byte at v0.49. Those project docs are an old backup now; no more add-ons. Build: `cd claude/figures-src && python3 build.py ../../js/data.js`, then copy `dist/js/figures.js`, `dist/js/moves.js`, `dist/css/figures.css` over the app's. Prove a no-op build with `cmp` before changing anything (README).
 
 Why the split (November 13): project docs can only be replaced whole and can't be downloaded, so a 110 KB log could not be edited without retyping it. Keep every project doc small enough to rewrite safely. Uploading a file from disk needs it read in full in one go first (around 40 KB is the comfortable limit per doc). Docs in the repo don't have this limit: they are edited line by line like code.
 
 ## Copies
 
-Main is on v0.49.1 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34, v0.48.2 #35, v0.49 #36); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.50 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34, v0.48.2 #35, v0.49 #36, v0.49.1 #37); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,13 +68,13 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug the uncle hit, but it changes a screen, so it counts unless Jonny says otherwise. December 17: Jonny's phone check of v0.48.2 and v0.49 passed 7 of 8, which clears the cap for two more. The one miss (step 5, the + / − buttons hard to tap with the keyboard up) is v0.49.1. Forge-Uncle waits for v0.49.1 (Jonny: his first look shouldn't be the awkward version).
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug the uncle hit, but it changes a screen, so it counts unless Jonny says otherwise. December 17: Jonny's phone check of v0.48.2 and v0.49 passed 7 of 8, which clears the cap for two more. The one miss (step 5, the + / − buttons hard to tap with the keyboard up) is v0.49.1. Forge-Uncle waits for v0.49.1 (Jonny: his first look shouldn't be the awkward version). v0.49.1 and v0.50 (round 3 figures) are the two releases that check cleared; a third waits for Jonny's next phone check, which should include smooth figure animation.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
 Bump `CACHE_VERSION` in `sw.js` on every release. Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
 
-Never hand-edit `js/figures.js` or `js/moves.js`. Change the source, rebuild, ship (see `FIGURE_GUIDE.md`).
+Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. Change `claude/figures-src/src/`, rebuild, ship (see `claude/figures-src/README.md` and `FIGURE_GUIDE.md`).
 
 What's new card: add a new entry at the top of `RELEASES` in `app.js` for each release with notes. List only what a user would notice or act on. A small fix can ship without one (v0.35.1, v0.38.1, v0.38.2).
 
@@ -131,7 +125,7 @@ Cardio (v0.32): Treadmill (time, distance, incline %), Stair Stepper (time, floo
 
 The library (More moves) since v0.41: the four neck moves plus 20 common gym moves on no day: Conventional Deadlift, Single-Arm DB Row, Neutral-Grip Lat Pulldown, T-Bar / Machine Row, Straight-Arm Pulldown, DB Bench Press, Machine Chest Press, Pec Deck, Seated DB Shoulder Press, Machine Shoulder Press, Reverse Pec Deck, DB Curls, Cable Curl, Front Squat, Hack Squat, DB Reverse Lunge, Cable Glute Kickback, Leg Press Calf Raise, Plank, Side Plank. All have figures. Two names were close: the bodyweight `bw-lunge` is "Bodyweight Walking Lunges" since v0.41 (the dumbbell `walking-lunges` keeps "Walking Lunges").
 
-Calendar (v0.48): no codes in the cells. One marker: a check in the day's colour for a day worked out; nothing for any other day, rest marks included (the projected schedule is gone from the cells; Home says what's next). Same on the Home week strip. Day codes (P1, F1…) still exist in the data but no longer show anywhere a user reads them (v0.48, Jonny: Home card, day picker and history sheet too). The demo figure's top label shows just the move, e.g. "BB-BACK-SQUAT" (v0.48.2, Jonny: "drop it"; v0.48.1 had shown the day name there). The built `figures.js` prints `opts.code || base.code` in front, and `moves.js` carries codes like "L1", so `mountFigure()` in `app.js` sets the label after mounting. The figure source (build.py) is a Claude Project doc, out of reach of a repo session, so the template wasn't rebuilt. Next figure rebuild: drop the code from the `text.chrome` label in `mount()` (and the `code` fields in the moves sources), then `mountFigure()` can go back to a plain `Figs.mount`. `codeFor()` and `CODE_FALLBACK` are gone; `code` stays in the data, unused on screen. Old What's new cards (v0.40 and earlier) still say Push A and so on: they are past the five a phone can be shown.
+Calendar (v0.48): no codes in the cells. One marker: a check in the day's colour for a day worked out; nothing for any other day, rest marks included (the projected schedule is gone from the cells; Home says what's next). Same on the Home week strip. Day codes (P1, F1…) still exist in the data but no longer show anywhere a user reads them (v0.48, Jonny: Home card, day picker and history sheet too). The demo figure's top label shows just the move, e.g. "BB-BACK-SQUAT" (Jonny: "drop it"). v0.48.2 set it from `app.js` after mounting (`mountFigure()`); since v0.50 the rebuilt `mount()` prints only the move id, and `mountFigure()` is gone. `codeFor()` and `CODE_FALLBACK` are gone; `code` stays in the data, unused on screen. Old What's new cards (v0.40 and earlier) still say Push A and so on: they are past the five a phone can be shown.
 
 Day-by-day detail: `claude/PROGRAM.md`.
 
@@ -279,7 +273,7 @@ Farmer Carry and Suitcase Carry (`timed: true` in `MOVES`) log a timed walk: wei
 - Records: heavier wins; at the same load a longer walk wins, but only against another timed record, so an old rep-logged record ("2×50 × 40") holds until a heavier walk. Timed records carry `secs`, `reps: 0`, `e1rm: null`; `prSetDisplay()` reads them "2×50 · 45s".
 - Old history logged as reps is untouched and still reads "2×50 × 40". Editing an old rep set turns it into a timed set (it opens on 45 s).
 - Also fixed: `recordOfSet()` read sets through `readSet()`, which on kg (v0.45) converted the load, so a record rebuilt after an edit on kg stored kg numbers. It now reads `readSetLb()`.
-- Not changed: the demo figures in `js/moves.js` still animate "Walk 40 yd" with a "/ 40 YD" counter (both carries). That file is generated, not hand-edited, so the animation text waits for a regeneration.
+- Since v0.50 the carry demos say "Walk for time" with a seconds counter (`0:12 / 0:40`), from the round 3 source.
 - No other move uses distance as reps. Other non-rep targets are already time ("30s", "20-40s ea", "max time") or reps per side ("ea", "each leg"); the warm-up line "Lateral band walks, 10 steps each direction" is untracked text.
 - Tests: `tests/carry.spec.js` (a timed set with the stopwatch, stored shape, record, kg; old rep-logged carries read, rank and store exactly as before, including after a unit switch).
 
@@ -295,6 +289,14 @@ The bug (Jonny's uncle): tapping Free on Pull-Ups set the mode to `free`, `hasBW
 - Prefill: the set being edited, else the last set today, else last time's heaviest signed set (`prevData.add`), else 0. An old Free set comes back with its number and pending, so an edit can't silently save it as BW+.
 - Old data: a `bwModes` pick of `free` on a bodyweight move is dropped on load and that move's record is rebuilt from the log (a Free 100 × 6 had ranked as 100 lb added). Sets logged as Free stay as typed in the log and history.
 - The draft (tab switch, units switch) keeps the sign and the pending state.
+
+## Figures, round 3 look (v0.50)
+
+Jonny approved the round 3 look on December 17 ("Perfect! Lock it in."), built in phases. Phase 1 (v0.50): every figure gets shading (highlight, core shadow, reflected light), muscle-shaped limbs with no seam at the joints, closed fists, a trainer shoe with a rounder toe and a thicker front half, no hair and no face on the male figure, the head outline drawn over the neck, three thin torso lines. Carries say "Walk for time" with a seconds counter. The label is the move id alone. Applied from `claude/figures-src/round3/round3-source.patch`.
+
+Phase 2, only on Jonny's go: the female figure. It is in the engine (`setSex("f")`, narrower shoulders, wider hips, crop top, flat ponytail) but nothing calls it. It uses male limb lengths and has no front view. The quiz's "Who's training?" answer and the Settings switch are already stored in `settings.figure`; wiring means calling `setSex` from that.
+
+Frame cost (headless Chromium, 360×800, 4× CPU throttle, 4 s per move): main-thread time per frame went from 7.2 to 8.7 ms to 7.8 to 11.0 ms (about +30%), all 60 fps. At 6× the new figures take 12 to 16 ms per frame against 16.7 ms, and farmer carry and dips dip to 57 fps. The phone check is the real test.
 
 ## Units (v0.45)
 
@@ -586,6 +588,10 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.50
+
+Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures: `figures.js`, `moves.js`, `figures.css` rebuilt from `claude/figures-src/` with the round 3 patch (engine helpers in `LIB` grew from 83 to 119 names).
 
 ### v0.49
 
