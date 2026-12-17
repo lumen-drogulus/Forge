@@ -1,8 +1,8 @@
-# FORGE: current state (v0.48.2)
+# FORGE: current state (v0.49)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 17, 2026 (v0.48.2, cache v49)
+Last updated: December 17, 2026 (v0.49, cache v50)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -33,7 +33,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.48.2 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.49 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -74,7 +74,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug the uncle hit, but it changes a screen, so it counts unless Jonny says otherwise.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -283,6 +283,18 @@ Farmer Carry and Suitcase Carry (`timed: true` in `MOVES`) log a timed walk: wei
 - No other move uses distance as reps. Other non-rep targets are already time ("30s", "20-40s ea", "max time") or reps per side ("ea", "each leg"); the warm-up line "Lateral band walks, 10 steps each direction" is untracked text.
 - Tests: `tests/carry.spec.js` (a timed set with the stopwatch, stored shape, record, kg; old rep-logged carries read, rank and store exactly as before, including after a unit switch).
 
+## Bodyweight moves: one signed number (v0.49)
+
+The bug (Jonny's uncle): tapping Free on Pull-Ups set the mode to `free`, `hasBWModes` went false, and the BW / BW+ / BW− / Free toggle never drew again (saved in `settings.bwModes`). Jonny's fix: no toggle at all on bodyweight moves.
+
+- Which moves: any with a `bw`, `bw-plus` or `bw-minus` weightMode in data.js (32), except timed holds (`trackMode: 'time'`), which have no load box. `ex.baseMode` keeps the data's mode (set in `applyBwModes()`), since `ex.weightMode` follows the saved pick.
+- The box holds the size, `state.bw = { sign, pending }` holds the side. 0 reads "Body Weight"; + / − step through zero ("BW + 25 lb", "BW − 40 lb"); the label reads Load, Added or Assist.
+- Typing a number sets `pending`: "Added or assist?" with + Added and − Assist buttons, and Save does nothing (the prompt shakes red) until one is tapped. While pending, the steppers change the size only.
+- At save, `bwCommit(ex)` turns the sign into the mode (BW+ above 0, BW− below, at 0 `bwZeroMode()`: plain BW on moves that start there, BW+0 on the rest) and saves it in `bwModes` as the toggle did. After that the old save path runs, so sets, records and history keep their shape.
+- Prefill: the set being edited, else the last set today, else last time's heaviest signed set (`prevData.add`), else 0. An old Free set comes back with its number and pending, so an edit can't silently save it as BW+.
+- Old data: a `bwModes` pick of `free` on a bodyweight move is dropped on load and that move's record is rebuilt from the log (a Free 100 × 6 had ranked as 100 lb added). Sets logged as Free stay as typed in the log and history.
+- The draft (tab switch, units switch) keeps the sign and the pending state.
+
 ## Units (v0.45)
 
 Settings has a Units card: Weight lb / kg, Distance mi / km, two separate switches (plenty of people lift in kg and run in miles). Each saves at once.
@@ -437,7 +449,7 @@ A workout in progress when a phone takes v0.38 keeps its neck move (the log hold
 
 Records rebuild only the moves touched. Other records keep whatever they were.
 
-Switching a BW± move to plain BW turns its record into a reps record. Log unassisted sets as BW+0.
+On a move that starts on plain BW (push-ups, bench dips), saving at 0 logs plain BW and saving with a sign logs BW+ or BW−; the move's mode follows, so its record switches between a reps record and a weight record, as the old toggle did. Moves that start on BW+ (dips, pull-ups) log BW+0 at 0, so they stay weight records.
 
 e1RM on records is still stored and still moves with bodyweight on BW− moves. Hidden.
 
@@ -470,7 +482,7 @@ Splash is silent (no sound before the first tap) and was tuned on Jonny's phone;
 
 Changing the app icon needs a new filename in `manifest.json` and a remove-and-reinstall.
 
-Plates shows on BW± moves; on paired moves its total is one dumbbell. Since v0.36 it auto-loads those numbers too (an added 25 on a 45 lb bar reads "lighter than the bar"). With no 2.5s, a +5 on a 45 lb bar often lands on a weight it can't make; the no-match line says so. It also shows on the cable lateral raise (a stack, not plates).
+Plates is hidden on bodyweight moves since v0.49 (it showed on BW± moves before). On paired moves its total is one dumbbell. Since v0.36 it auto-loads those numbers too (an added 25 on a 45 lb bar reads "lighter than the bar"). With no 2.5s, a +5 on a 45 lb bar often lands on a weight it can't make; the no-match line says so. It also shows on the cable lateral raise (a stack, not plates).
 
 Reps reset only to the bottom of a range (8 on "8-10"), never to what was done last session.
 
@@ -573,6 +585,10 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.49
+
+Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
 ### v0.48
 
