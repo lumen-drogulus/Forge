@@ -1210,6 +1210,10 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.51', items: [
+      ['Back up moved', 'Back up data and Restore from backup are now under Advanced, at the bottom of Settings. Tap Advanced to open it. A backup still holds everything: workouts, records, calendar and settings, including your body weight and units.'],
+      ['Version number', 'The bottom of Settings shows which version of FORGE you have, e.g. FORGE v0.51.'],
+    ] },
     { id: 'v0.50', items: [
       ['New look for the demo figures', 'Every exercise demo has a new figure: shading that shows the shape of each muscle, closed fists, proper trainers, and a plain head. The moves are the same.'],
       ['Carries count time', 'The farmer and suitcase carry demos now say Walk for time and count seconds, to match how carries are logged.'],
@@ -1311,6 +1315,8 @@ Store.saveActiveWorkout({
     ] },
   ];
   const RELEASE = RELEASES[0];
+  // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
+  const APP_VERSION = 'v0.51';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -5118,20 +5124,27 @@ Store.saveActiveWorkout({
         </div>
         <button class="start-btn" onclick="FORGE.saveSettings()">Save settings</button>
         <div class="section-header" style="margin-top:10px;">Data</div>
-        <button class="action-btn" onclick="FORGE.exportData()">
-          <i class="ti ti-share"></i> Back up data
-        </button>
-        ${renderBackupStatus()}
-        <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)">
-        <button class="action-btn" onclick="document.getElementById('import-file').click()">
-          <i class="ti ti-upload"></i> Restore from backup
-        </button>
         <button class="action-btn warn" onclick="FORGE.clearToday()">
           <i class="ti ti-rotate-2"></i> Clear today's workout
         </button>
         <button class="action-btn danger" onclick="FORGE.clearData()">
           <i class="ti ti-trash"></i> Clear all data
         </button>
+        <!-- v0.51: Back up and Restore live under Advanced, closed by default
+             (Jonny: export "should be hidden behind advance settings"). -->
+        <details class="settings-advanced" id="settings-advanced">
+          <summary class="section-header">Advanced <i class="ti ti-chevron-down"></i></summary>
+          <div class="settings-help">For moving your data to another phone, or keeping a copy off this one.</div>
+          <button class="action-btn" onclick="FORGE.exportData()">
+            <i class="ti ti-share"></i> Back up data
+          </button>
+          ${renderBackupStatus()}
+          <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)">
+          <button class="action-btn" onclick="document.getElementById('import-file').click()">
+            <i class="ti ti-upload"></i> Restore from backup
+          </button>
+        </details>
+        <div class="app-version" id="app-version">FORGE ${APP_VERSION}</div>
       </div>
     `;
   }
@@ -5270,7 +5283,8 @@ Store.saveActiveWorkout({
     const text = b.last ? 'Last backup: ' + agoText(b.days) : 'Never backed up';
     return `<div class="settings-help backup-status${b.overdue ? ' overdue' : ''}">
       ${text}. Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.
-    </div>`;
+    </div>
+    <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, and settings, including body weight and units.</div>`;
   }
 
   // Home nudge: only for copies with no Google Sheet behind them (the sheet
@@ -5322,6 +5336,11 @@ Store.saveActiveWorkout({
           const mine = Store.getSettings();
           if (!data.settings.program && mine.program) data.settings.program = mine.program;
           if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
+          // v0.51: one without body weight or units keeps this phone's, rather
+          // than falling back to 180 lb.
+          ['bodyWeight', 'weightUnit', 'distUnit'].forEach(k => {
+            if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
+          });
           Store.saveSettings(data.settings);
           state.bodyWeight = data.settings.bodyWeight || 180;
           state.weightUnit = data.settings.weightUnit || 'lbs';

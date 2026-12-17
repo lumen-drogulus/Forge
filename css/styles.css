@@ -1841,3 +1841,13 @@ body.sandbox .header-date { display: none; }
 .pick-tone.cal { background: var(--green); }
 .pick-tone.core { background: var(--violet); }
 .pick-tone.kb { background: var(--rose); }
+
+/* ===== Settings: Advanced and version (v0.51) ===== */
+.settings-advanced { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.settings-advanced > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-bottom: 1px solid var(--border); }
+.settings-advanced > summary::-webkit-details-marker { display: none; }
+.settings-advanced > summary .ti { font-size: 14px; transition: transform .2s; }
+.settings-advanced[open] > summary .ti { transform: rotate(180deg); }
+.settings-advanced[open] { gap: 10px; }
+.settings-advanced[open] > *:not(summary) { margin-top: 0; }
+.app-version { margin-top: 18px; text-align: center; font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; color: var(--text-muted); text-transform: uppercase; }

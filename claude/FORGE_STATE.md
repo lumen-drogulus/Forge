@@ -1,8 +1,8 @@
-# FORGE: current state (v0.50)
+# FORGE: current state (v0.51)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 17, 2026 (v0.50, cache v52)
+Last updated: December 17, 2026 (v0.51, cache v53)
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -27,7 +27,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.50 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34, v0.48.2 #35, v0.49 #36, v0.49.1 #37); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.51 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34, v0.48.2 #35, v0.49 #36, v0.49.1 #37, v0.50 #38); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -72,7 +72,7 @@ Two-release cap: no more than two releases may be out without Jonny confirming t
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
-Bump `CACHE_VERSION` in `sw.js` on every release. Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
+Bump `CACHE_VERSION` in `sw.js` and `APP_VERSION` in `app.js` (the version line at the bottom of Settings, v0.51) on every release. Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
 
 Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. Change `claude/figures-src/src/`, rebuild, ship (see `claude/figures-src/README.md` and `FIGURE_GUIDE.md`).
 
@@ -297,6 +297,15 @@ Jonny approved the round 3 look on December 17 ("Perfect! Lock it in."), built i
 Phase 2, only on Jonny's go: the female figure. It is in the engine (`setSex("f")`, narrower shoulders, wider hips, crop top, flat ponytail) but nothing calls it. It uses male limb lengths and has no front view. The quiz's "Who's training?" answer and the Settings switch are already stored in `settings.figure`; wiring means calling `setSex` from that.
 
 Frame cost (headless Chromium, 360×800, 4× CPU throttle, 4 s per move): main-thread time per frame went from 7.2 to 8.7 ms to 7.8 to 11.0 ms (about +30%), all 60 fps. At 6× the new figures take 12 to 16 ms per frame against 16.7 ms, and farmer carry and dips dip to 57 fps. The phone check is the real test.
+
+## Backup and the Advanced section (v0.51)
+
+Jonny, December 17: export "should be hidden behind advance settings or something like that". Phase 3 is Capacitor for both stores, so the phone's own backup will restore data; export stays for moving between Android and iPhone.
+
+- Settings, bottom to top: the version line (`FORGE v0.51`, from `APP_VERSION`), Advanced (a `<details>`, closed by default: Back up data, the backup status, what a backup holds, Restore from backup), Data (Clear today's workout, Clear all data).
+- What a backup holds, unchanged since v0.22: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest) and `completedDays`. There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
+- Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did.
+- The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
 
 ## Units (v0.45)
 
@@ -588,6 +597,10 @@ Added (in `app.js`, in place of the old `openAddSheet()` / `filterAdd()` block):
 Changed: `openAddSheet()` builds the header (search, two dropdowns), an empty list and the empty note, then calls `renderAddList()`; `filterAdd(q)` stores the text and redraws. `RELEASES` gains v0.40.
 
 CSS: `.add-head` (the sticky header, replacing the sticky `.add-search`), `.add-filters`, `.add-select`.
+
+### v0.51
+
+Added: `APP_VERSION`. Changed: `renderSettings()` (Advanced section, version line), `renderBackupStatus()` (what a backup holds), `importData()` (keeps this phone's body weight and units when a backup has none). CSS: `.settings-advanced`, `.app-version`.
 
 ### v0.50
 
