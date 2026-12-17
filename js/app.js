@@ -1210,6 +1210,9 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.49', items: [
+      ['Bodyweight moves: one number', 'Pull-ups, dips, push-ups and the other bodyweight moves no longer have the BW, BW+, BW\u2212 and Free buttons. The weight box starts at 0, which means body weight. Tap + to add weight or \u2212 for assistance (a band or the assist machine). If you type a number instead, tap + Added or \u2212 Assist to say which before you save. Sets you already logged stay as they were.'],
+    ] },
     { id: 'v0.48', items: [
       ['A simpler calendar', 'A day you worked out now shows a check in that day\u2019s colour, and nothing else goes on the calendar. Tap a checked day to see what you did. The list under the calendar still has every detail.'],
       ['Clearer day names', 'Days have names instead of letters and codes. Push A (P1) is now Heavy Push and Push B (P2) is Volume Push, and the same for Pull and Legs. Your history is untouched.'],
@@ -2203,6 +2206,7 @@ Store.saveActiveWorkout({
       d.w = w === null ? null : typedW();
       d.reps = num('reps-input');
       d.secs = num('seconds-input');
+      if (isBwMove(ex) && state.bw) d.bw = Object.assign({}, state.bw);
       if (d.w === null && d.reps === null && d.secs === null) return;
     }
     state.inputDraft = d;
@@ -2391,7 +2395,6 @@ Store.saveActiveWorkout({
     const isBW = ex.weightMode === 'bw';
     const isBWPlus = ex.weightMode === 'bw-plus';
     const isBWMinus = ex.weightMode === 'bw-minus';
-    const hasBWModes = isBW || isBWPlus || isBWMinus;
     // First set's prefill from last session: the number typed then (assist or
     // added), not total load minus today's bodyweight, so a lighter you still
     // opens on BW-60. Falls back to the old math when the toggle has changed.
@@ -2405,10 +2408,29 @@ Store.saveActiveWorkout({
           : (prevData ? prevEnteredOf(prevData) : ''));
     const unit = wUnit();
     const draft = takeDraft();
-    const lastShown = draft && draft.w !== null ? Math.round(shownW(draft.w) * 10) / 10
+    let lastShown = draft && draft.w !== null ? Math.round(shownW(draft.w) * 10) / 10
       : typeof lastWeight === 'number' ? shownW(lastWeight) : lastWeight;
     state.carried = draft && draft.w !== null ? { 'weight-input': { shown: lastShown, v: draft.w } } : {};
     const paired = isPaired(ex);
+    // Bodyweight moves (v0.49): one signed number, not the BW/BW+/BW-/Free toggle.
+    const bwMove = isBwMove(ex);
+    let bwT = null;
+    if (bwMove) {
+      if (draft && draft.bw) {
+        state.bw = Object.assign({}, draft.bw);
+      } else {
+        const start = editingSet ? bwStartOf(editingSet)
+          : log.sets.length > 0 ? bwStartOf(log.sets[log.sets.length - 1])
+          : prevData && prevData.add !== null ? { mag: Math.abs(prevData.add), sign: Math.sign(prevData.add), pending: false }
+          : { mag: 0, sign: 0, pending: false };
+        state.bw = { sign: start.sign, pending: start.pending };
+        lastShown = start.mag > 0 ? Math.round(shownW(start.mag) * 10) / 10 : 0;
+        // The exact stored number behind a rounded kg box (as v0.47 does for drafts).
+        state.carried = start.mag > 0 ? { 'weight-input': { shown: lastShown, v: start.mag } } : {};
+      }
+      if (!(parseFloat(lastShown) > 0)) { state.bw.sign = 0; state.bw.pending = false; }
+      bwT = bwTexts(state.bw, lastShown);
+    }
     const loadLabel = isBWPlus ? `Added · ${unit}` : isBWMinus ? `Assist · ${unit}` : paired ? `Per hand · ${unit}` : `Load · ${unit}`;
 
     // Build rep options (or seconds for time-tracked exercises)
@@ -2485,7 +2507,7 @@ Store.saveActiveWorkout({
         <button class="action-btn" onclick="window.open('${ex.video}', '_blank')">
           <i class="ti ti-player-play"></i> Demo
         </button>
-        ${!isBW && !isTimeMode && !ex.kb ? `
+        ${!isBW && !bwMove && !isTimeMode && !ex.kb ? `
         <button class="action-btn" onclick="FORGE.openPlateCalc()">
           <i class="ti ti-barbell"></i> Plates
         </button>` : ''}
@@ -2526,19 +2548,22 @@ Store.saveActiveWorkout({
         </button>
         <button class="skip-btn add-set-btn" onclick="FORGE.addSet()"><i class="ti ti-plus"></i> Add a set</button>
       ` : `
-        ${hasBWModes ? `
-          <div class="bw-toggle ${typeClass}" id="bw-toggle">
-            <button class="bw-btn ${isBW ? 'active' : ''}" onclick="FORGE.setBWMode('bw')">BW</button>
-            <button class="bw-btn ${isBWPlus ? 'active' : ''}" onclick="FORGE.setBWMode('bw-plus')">BW+</button>
-            <button class="bw-btn ${isBWMinus ? 'active' : ''}" onclick="FORGE.setBWMode('bw-minus')">BW−</button>
-            <button class="bw-btn ${!hasBWModes ? 'active' : ''}" onclick="FORGE.setBWMode('free')">Free</button>
-          </div>
-        ` : ''}
-
         <div class="load-block ${typeClass}">
           ${isTimeMode ? timeRows : `
             <div class="load-row">
-              ${isBW ? `
+              ${bwMove ? `
+                <button class="load-adj" onclick="FORGE.adjWeight(-1)" aria-label="Minus ${wStep()}: less added weight or more assistance">−${wStep()}</button>
+                <div class="load-center">
+                  <label class="load-label" for="weight-input" id="bw-label">${bwT.label}</label>
+                  <input type="number" class="load-input" id="weight-input" value="${lastShown}" inputmode="decimal" enterkeyhint="done" placeholder="0" min="0" oninput="FORGE.bwTyped()">
+                  <div class="bw-readout${bwT.need ? ' need' : ''}" id="bw-readout" aria-live="polite">${bwT.readout}</div>
+                  <div class="bw-sign" id="bw-sign"${bwT.need ? '' : ' hidden'}>
+                    <button type="button" class="bw-sign-btn" onclick="FORGE.bwPickSign(1)" aria-label="Added weight">+ Added</button>
+                    <button type="button" class="bw-sign-btn" onclick="FORGE.bwPickSign(-1)" aria-label="Assistance">\u2212 Assist</button>
+                  </div>
+                </div>
+                <button class="load-adj" onclick="FORGE.adjWeight(1)" aria-label="Plus ${wStep()}: more added weight or less assistance">+${wStep()}</button>
+              ` : isBW ? `
                 <span style="width:56px"></span>
                 <div class="load-center"><span class="load-label">Bodyweight</span><span class="load-bw">BW</span></div>
                 <span style="width:56px"></span>
@@ -2628,6 +2653,7 @@ Store.saveActiveWorkout({
     const ex = activeExercises()[state.currentExerciseIndex];
     const log = state.activeWorkoutLog.exercises[state.currentExerciseIndex];
     if (isCardio(ex)) { saveCardio(ex, log, null); return; }
+    if (isBwMove(ex) && !bwCommit(ex)) return;   // a typed number needs + or − first
     const isBW = ex.weightMode === 'bw';
 
    let weight, reps, display, entered = null, secs = null;
@@ -2722,6 +2748,7 @@ Store.saveActiveWorkout({
     const log = state.activeWorkoutLog.exercises[state.currentExerciseIndex];
     const idx = state.editingSetIndex;
     if (isCardio(ex)) { saveCardio(ex, log, idx); return; }
+    if (isBwMove(ex) && !bwCommit(ex)) return;
     const isBW = ex.weightMode === 'bw';
 
     let weight, reps, display, entered = null, secs = null;
@@ -3236,11 +3263,100 @@ Store.saveActiveWorkout({
 
   // The BW+ / BW- toggle used to reset to the data.js default every session.
   // The pick is now saved per exercise and applied everywhere that id appears.
+  // v0.49: bodyweight moves log one signed number (0 = body weight, above
+  // is added weight, below is assistance), and the sign picks BW / BW+ /
+  // BW- when the set is saved. The Free option is gone from those moves: a
+  // saved Free pick (the toggle never came back after tapping it) goes back
+  // to the signed number. Sets already logged as Free stay as typed.
   function applyBwModes() {
-    const modes = Store.getSettings().bwModes || {};
+    const settings = Store.getSettings();
+    const modes = settings.bwModes || {};
+    const freed = [];
     allMoveDefs().forEach(ex => {
-      if (modes[ex.id]) ex.weightMode = modes[ex.id];
+      if (ex.baseMode === undefined) ex.baseMode = ex.weightMode;
+      const pick = modes[ex.id];
+      if (!pick) return;
+      if (isBwBase(ex) && !/^bw/.test(pick)) { freed.push(ex.id); return; }
+      ex.weightMode = pick;
     });
+    if (freed.length) {
+      freed.forEach(id => { delete modes[id]; });
+      settings.bwModes = modes;
+      Store.saveSettings(settings);
+      // A record set in Free mode ranked as added weight ("100 lb" beat
+      // BW+25 for good). Rebuilt from the logged sets on the BW scale.
+      rebuildRecords(freed);
+    }
+  }
+  function isBwBase(ex) { return !!ex && /^bw/.test(ex.baseMode || ex.weightMode); }
+  // A bodyweight move that logs reps against a load (not a timed hold).
+  function isBwMove(ex) { return isBwBase(ex) && ex.trackMode !== 'time' && !ex.timed; }
+  // What 0 saves as: plain BW on moves that start there, BW+0 on the ones
+  // the program starts on BW+ (dips, pull-ups), as before.
+  function bwZeroMode(ex) { return (ex.baseMode || ex.weightMode) === 'bw' ? 'bw' : 'bw-plus'; }
+  // A logged set as the signed number. A Free set (old data) has no sign:
+  // its number comes back and a sign must be picked before it saves again.
+  function bwStartOf(set) {
+    const x = readSetLb(set);
+    if (x.form === 'signed') return { mag: Math.abs(x.add), sign: Math.sign(x.add), pending: false };
+    if (x.form === 'free' || x.form === 'pair') return { mag: x.load || 0, sign: 0, pending: (x.load || 0) > 0 };
+    return { mag: 0, sign: 0, pending: false };
+  }
+  function bwTexts(b, shown) {
+    const unit = wUnit();
+    const n = parseFloat(shown) || 0;
+    if (n <= 0) return { label: 'Load · ' + unit, readout: 'Body Weight', need: false };
+    if (b.pending || !b.sign) return { label: 'Load · ' + unit, readout: 'Added or assist?', need: true };
+    return b.sign > 0
+      ? { label: 'Added · ' + unit, readout: `BW + ${fmtLoad(n)} ${unit}`, need: false }
+      : { label: 'Assist · ' + unit, readout: `BW \u2212 ${fmtLoad(n)} ${unit}`, need: false };
+  }
+  // Repaint the label, readout and sign buttons in place (no re-render, so
+  // the reps box keeps what was typed).
+  function bwRefresh(flash) {
+    const input = document.getElementById('weight-input');
+    const b = state.bw;
+    if (!input || !b) return;
+    const t = bwTexts(b, input.value);
+    const lab = document.getElementById('bw-label');
+    const out = document.getElementById('bw-readout');
+    const signs = document.getElementById('bw-sign');
+    if (lab) lab.textContent = t.label;
+    if (out) { out.textContent = t.readout; out.classList.toggle('need', t.need); out.classList.toggle('flash', !!flash && t.need); }
+    if (signs) signs.hidden = !t.need;
+  }
+  function bwTyped() {
+    const input = document.getElementById('weight-input');
+    if (!input || !state.bw) return;
+    const n = parseFloat(input.value) || 0;
+    state.bw.sign = 0;
+    state.bw.pending = n > 0;
+    bwRefresh();
+  }
+  function bwPickSign(sign) {
+    const input = document.getElementById('weight-input');
+    if (!input || !state.bw || !((parseFloat(input.value) || 0) > 0)) return;
+    state.bw.sign = sign > 0 ? 1 : -1;
+    state.bw.pending = false;
+    bwRefresh();
+  }
+  // At save: refuse a typed number with no sign, else set the move's mode
+  // from the sign (kept per move, as the old toggle was). false = not saved.
+  function bwCommit(ex) {
+    const input = document.getElementById('weight-input');
+    const b = state.bw;
+    if (!input || !b) return true;
+    const n = parseFloat(input.value) || 0;
+    if (n > 0 && (b.pending || !b.sign)) { bwRefresh(true); return false; }
+    const mode = n > 0 ? (b.sign > 0 ? 'bw-plus' : 'bw-minus') : bwZeroMode(ex);
+    if (ex.weightMode !== mode) {
+      ex.weightMode = mode;
+      const s = Store.getSettings();
+      s.bwModes = Object.assign({}, s.bwModes, { [ex.id]: mode });
+      Store.saveSettings(s);
+      applyBwModes();
+    }
+    return true;
   }
 
   // Records migrated from v1 never knew a set was assisted, so every assisted
@@ -4145,6 +4261,24 @@ Store.saveActiveWorkout({
     const input = document.getElementById('weight-input');
     if (!input) return;
     const current = parseFloat(input.value) || 0;
+    const ex = activeExercises()[state.currentExerciseIndex];
+    if (isBwMove(ex) && state.bw) {
+      // One scale through zero: + steps toward added weight, − toward
+      // assistance. A typed number with no sign yet only changes size.
+      const b = state.bw;
+      const step = Math.sign(amount) * wStep();
+      if (b.pending) {
+        const n = Math.max(0, Math.round((current + step) * 100) / 100);
+        input.value = n;
+        if (n === 0) b.pending = false;
+      } else {
+        const v = Math.round(((b.sign || 0) * current + step) * 100) / 100;
+        b.sign = Math.sign(v);
+        input.value = Math.abs(v);
+      }
+      bwRefresh();
+      return;
+    }
     // amount carries the direction; the step is 5 lb or 2.5 kg (v0.45).
     input.value = Math.max(0, Math.round((current + Math.sign(amount) * wStep()) * 100) / 100);
     updatePairTotal();
@@ -4208,17 +4342,6 @@ Store.saveActiveWorkout({
       state.stopwatchElapsed = Math.round((Date.now() - state.stopwatchStart) / 1000);
     }
     state.stopwatchRunning = false;
-  }
-
-  function setBWMode(mode) {
-    const day = activeDay();
-    const ex = activeExercises()[state.currentExerciseIndex];
-    ex.weightMode = mode;
-    const s = Store.getSettings();
-    s.bwModes = Object.assign({}, s.bwModes, { [ex.id]: mode });
-    Store.saveSettings(s);
-    applyBwModes();
-    renderExercise(document.getElementById('main-content'));
   }
 
   function getDefaultReps(repsStr) {
@@ -5327,7 +5450,8 @@ Store.saveActiveWorkout({
     adjReps,
     adjSeconds,
     toggleStopwatch,
-    setBWMode,
+    bwTyped,
+    bwPickSign,
     saveSettings,
     setRestVolume,
     testRestAlert,
