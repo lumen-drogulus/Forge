@@ -145,11 +145,6 @@
   // you actually logged, so it self-heals after a cache clear, a Sheets
   // restore, or a manual calendar edit. Nothing to count, nothing to drift.
 
-  const CODE_FALLBACK = {
-    'push-a': 'P1', 'pull-a': 'B1', 'legs-a': 'L1',
-    'push-b': 'P2', 'pull-b': 'B2', 'legs-b': 'L2',
-    'back-core': 'C', 'rest': '\u2715'
-  };
 
   function cycleLen() { return FORGE_DATA.cycleDays.length; }
 
@@ -599,12 +594,6 @@
     if (t === 'kettlebell') return 'kb';
     if (t === 'hypertrophy') return 'hyp';
     return 'pwr';
-  }
-
-  function codeFor(dayId) {
-    const d = dayById(dayId);
-    if (d && d.code) return d.code;
-    return CODE_FALLBACK[dayId] || (dayId || '?').slice(0, 2).toUpperCase();
   }
 
   // The calendar's one marker (v0.48): a check in the day's colour for a day
@@ -4722,7 +4711,8 @@ Store.saveActiveWorkout({
     const slot = document.getElementById('info-figure');
     const Figs = window.ForgeFigures;
     if (Figs) Figs.stopAll();
-    const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, { code: codeFor(day.id), name: ex.name }) : null;
+    // The figure's top label reads the day name, not its code (v0.48).
+    const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, { code: day.name.toUpperCase(), name: ex.name }) : null;
     if (!fig && slot) slot.remove();   // no figure: the tip stands alone
 
     showPanel('info-panel');
@@ -4751,7 +4741,7 @@ Store.saveActiveWorkout({
     if (Figs) Figs.stopAll();
     figs.forEach((f, k) => {
       const slot = document.getElementById('info-figure-' + k);
-      const fig = Figs && Figs.has(f) ? Figs.mount(slot, f, { code: codeFor(day.id), name: m.name }) : null;
+      const fig = Figs && Figs.has(f) ? Figs.mount(slot, f, { code: day.name.toUpperCase(), name: m.name }) : null;
       if (!fig && slot) slot.remove();
     });
 

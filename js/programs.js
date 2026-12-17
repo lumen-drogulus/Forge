@@ -516,7 +516,7 @@ const PROGRAMS = {
         ]
       },
       "fbr-b": {
-        name: "Hack Squat Restart", code: "R2", goal: "$goal", warmup: "full",
+        name: "Squat Restart", code: "R2", goal: "$goal", warmup: "full",
         exercises: [
           { move: "hack-squat", tier: 1, role: "main", sets: 3 },
           { move: "neutral-lat-pulldown", tier: 1, role: "main", sets: 3 },
