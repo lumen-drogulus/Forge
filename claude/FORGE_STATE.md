@@ -12,6 +12,9 @@ This file lives in the Forge repo at `claude/FORGE_STATE.md` since December 16. 
 
 | Doc | What it holds | Changes |
 |---|---|---|
+| `claude/FORGE_BRIEF.md` | Short read-first page for Neon consults and fresh sessions: phase, decisions, open questions, file map | Every release and every decision Jonny makes |
+| `claude/REVIEW_LEDGER.md` | Every outside review point, Claude's take and Jonny's ruling | After each review, and when Jonny rules |
+| `claude/FORGE_CHARTER.md` | Copy of Jonny's charter. Only Jonny changes it; his master wins | When Jonny changes the master |
 | `claude/FORGE_STATE.md` | This page: current state, rules, quirks, what was closed. Open work is in GitHub Issues | Every release, in the release's pull request |
 | `claude/FORGE_HISTORY.md` | Release history from v0.33 on, newest first | One new entry at the top per release |
 | `claude/FORGE_LOG.md` | Frozen archive, v0.1 to v0.32. Its Part 2 is the full early history. Its Part 1 is superseded by this page, but still the deep reference for the figure engine, the function list and platform learnings | Never edited again |
