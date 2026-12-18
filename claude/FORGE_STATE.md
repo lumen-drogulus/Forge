@@ -310,6 +310,20 @@ Jonny, December 17: export "should be hidden behind advance settings or somethin
 - Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did.
 - The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
 
+## Progression and small lifts (v0.52, v0.53)
+
+`progressionPlan(ex, dayId)` in `app.js` picks the first set's weight and reps. Every number is in `PROGRESSION`. In order:
+
+1. Last time ran another rep range (`target` on the log, or reps far outside it on old logs): Epley from last time's top set, rounded down to a step, reps at the bottom.
+2. Every set at the top weight reached the top of the range, with at least the program's set count: the next step mark (5 lb or 2.5 kg) above the typed weight, reps at the bottom. 17.5 goes to 20, 2.5 to 5; the note names the new weight ("Up to 20 lb"), since a kg phone shows lb weights off its own grid.
+3. Stall (v0.53, `stallDeload()`): the move's last 3 sessions on any day (`moveSessions()`) ran this same range (logged `target`, or reps within `inferSlack` on pre-v0.52 logs) at the same top weight, and no session beat the one before it on reps per set at that weight (warm-ups and drop sets left out; a 3-set day compares with a 4-set day). 18, 17, 18 is not a stall; 18, 17, 17 is. 10% off to the nearest step; if that rounds back up, the step mark just below (20 lb to 15, 14 to 10, 4.5 kg to 2.5). Not for bodyweight moves. Fixed-rep lifts ("5") deload here instead of holding forever.
+4. Otherwise: the same weight, exactly as typed, reps from last time's first set at it.
+5. 14 days away takes 10% off, 28 takes 20% (overrides 1 to 4).
+
+Small lifts (v0.53): `MOVES[id].small` is `isolation` (curls, raises, flyes, tricep work, face pulls, straight-arm pulldown, cable kickback) or `dumbbell` (dumbbell presses and rows, chest-supported row). `smallLiftReps()` in `programs.js` sets their range from `SMALL_LIFT_REPS` (12-15 and 8-12) on every program and goal, over goal and slot reps alike, and on library copies in `applyProgram()`. Kept as written: ranges starting at 15 or more (wrist curls 15-20) and anything that isn't reps. Left out on purpose: leg curls and leg extensions (heavy machine stacks, where 5 lb is a small jump), calves, hip abduction and adduction, shrugs, neck work, kettlebell moves, lunges and split squats.
+
+A workout in progress across an update that changed its day (v0.53): the active log is positional, so `activeExercises()` checks the log's ids against the plan and, if they differ, runs the log's own moves in the log's order.
+
 ## Units (v0.45)
 
 Settings has a Units card: Weight lb / kg, Distance mi / km, two separate switches (plenty of people lift in kg and run in miles). Each saves at once.
@@ -612,6 +626,14 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.53
+
+- `moveSessions(id)`: every logged session of a move on any day, oldest first.
+- `stallDeload(ex, range, load, top, shown, step)`: rule 3 above; `{ to }` in the shown unit, or null.
+- `progressionPlan()`: calls `stallDeload()` between the step-up rule and the hold.
+- `activeExercises()`: realigns to the log when an update moved the day's moves.
+- `programs.js`: `SMALL_LIFT_REPS`, `smallLiftReps(moveId, reps)`, called from `buildProgram()`'s slot.
 
 ### v0.48
 

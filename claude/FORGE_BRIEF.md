@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 18, 2026 · main is v0.51, cache v53, 41 tests
+Last updated: December 18, 2026 · this PR is v0.53, cache v56 (main was v0.52.1)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -22,7 +22,7 @@ Today it is a vanilla JS web app (no framework, no build step except the figures
 | Phase | Status |
 |---|---|
 | 0. Stabilize | Done: branch protection, smoke tests in CI, trademark search |
-| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51), fix release from the Gemini review with safe saving, restore undo and double progression (v0.52, ledger 27, 29, 38, 42, 49, 50, 59, 63, 68, 69, 73, 74). Left: swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz. Own domain dropped Dec 18 (ledger 37) |
+| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51), fix release from the Gemini review with safe saving, restore undo and double progression (v0.52, ledger 27, 29, 38, 42, 49, 50, 59, 63, 68, 69, 73, 74), smarter weight steps (v0.53: wider rep ranges on small lifts, a deload after a 3-session stall, typed weights like 17.5 kept) and PH-PPL arm moves on matching days (v0.53, the uncle's catch). Left: coaching beyond the deload (stall detection is in; why-this-weight and planned deloads are not), swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz. Own domain dropped Dec 18 (ledger 37) |
 | 2. Store app | Next. Capacitor wrap, native storage in place of web storage, backup that restores itself on a new phone, an hour with a trademark attorney. Android first through Play's internal test, iPhone through TestFlight soon after |
 | 3. Closed beta | Play closed test (12 testers, 14 days), then TestFlight. Testers only ever get the store app, never the web version (Jonny, Dec 17) |
 | 4. Public launch | Play production first, then the App Store |
@@ -43,6 +43,8 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Figures: no paid license. Female figure is the next figure phase, only on Jonny's go. Until then the quiz offers female; only Settings says both show the same figure (the quiz itself doesn't, ledger 26).
 - Weight tracking is a later phase; when it lands it joins the backup.
 - "Each side" reps become a property of the move before any custom program builder.
+- Progression (Dec 18, ledger 87 to 89): steps stay 5 lb / 2.5 kg, never a percentage. Small lifts earn the jump with reps: isolations 12-15, dumbbell presses and rows 8-12. Weight goes up only when every set hits the top of the range. A stall is 3 sessions at the same weight with no gain in total reps; it takes 10% off, rounded to a loadable weight. No "smaller jumps" setting: "As long as they can type it in, it should be fine."
+- PH-PPL keeps curls on pull days and tricep work on push days (Dec 18; the uncle approved). Other presets had no crossover.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 
 ## Working rules
@@ -62,7 +64,6 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 ## Open questions waiting on Jonny
 
 - Rulings on the plan points (1 to 24), the whole-app points (25 to 48), the data-layer points (49 to 67) and the program engine points (68 to 86) in `claude/REVIEW_LEDGER.md`. Ruled so far: 37, plus the fix release points (27, 29, 38, 42, 50, 59, 63, 68, 69, 73, 74).
-- The fix release (points 27, 29, 38, 42, 50, 59, 63, 68, 69, 73, 74) is built in its own task.
 - Money line in the charter: Apple's $99 a year and the attorney hour are not in it yet.
 - Whether beta testers get Pro free.
 
@@ -80,7 +81,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 | `css/styles.css`, `css/icons.css` | Look and icons |
 | `sw.js` | Service worker: network first for app code, cache first for the rest |
 | `manifest.json`, icons, `fonts/` | Install details and bundled fonts |
-| `tests/*.spec.js` | Playwright tests: smoke, backup, program, quiz, calendar, units, bodyweight, carry |
+| `tests/*.spec.js` | Playwright tests: smoke, backup, program, quiz, calendar, units, bodyweight, carry, v052 fixes, v053 progression and arm moves |
 | `.github/workflows/smoke.yml` | Runs the tests on every pull request |
 
 Storage keys (`forge_` prefix): `logs` (source of truth), `prs`, `settings`, `completedDays` (rebuilt from logs each boot), `activeWorkout`, `lastBackup`, `seenRelease`. Weights are stored in lb and converted for display. Full shapes are in `FORGE_STATE.md`, State shape.

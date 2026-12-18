@@ -207,7 +207,7 @@ test('68: every set at the top of the range adds 5 lb', async ({ page }) => {
   await openBench(page);
   await expect(page.locator('#weight-input')).toHaveValue('190');
   await expect(page.locator('#reps-input')).toHaveValue('5');
-  await expect(page.locator('#prog-note')).toContainText('Up 5 lb');
+  await expect(page.locator('#prog-note')).toContainText('Up to 190 lb');   // v0.53: names the weight
 });
 
 test('68: a missed rep keeps the weight and asks you to beat it', async ({ page }) => {
@@ -221,7 +221,7 @@ test('68: the bump is 2.5 kg on kg', async ({ page }) => {
   await seeded(page, { logs: bench([benchSet(185, 5), benchSet(185, 5), benchSet(185, 5), benchSet(185, 5)]), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
   await openBench(page);
   await expect(page.locator('#weight-input')).toHaveValue('85');   // 83.9 kg down to 82.5, plus 2.5
-  await expect(page.locator('#prog-note')).toContainText('Up 2.5 kg');
+  await expect(page.locator('#prog-note')).toContainText('Up to 85 kg');   // v0.53: names the weight, not a 1.1 kg jump
 });
 
 test('68: three weeks away takes 10% off', async ({ page }) => {
