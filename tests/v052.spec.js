@@ -353,12 +353,18 @@ test('50: a workout saved, then reopened after a crash, still saves only once', 
   await start(page);
   await logBench(page);
   const inFlight = await page.evaluate(() => localStorage.getItem('forge_activeWorkout'));
+  expect(inFlight).toBeTruthy();
   await finish(page);
   await expect(page.locator('.recap')).toBeVisible();
   await page.locator('.complete-btn').click();
   expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
   // The phone died after the save but before the workout was cleared: it comes back in progress.
-  await page.evaluate(w => localStorage.setItem('forge_activeWorkout', w), inFlight);
+  // Put it back before the app's own scripts run (leaving the page saves its state over it).
+  await page.addInitScript(w => {
+    if (sessionStorage.getItem('crashed')) return;
+    sessionStorage.setItem('crashed', '1');
+    localStorage.setItem('forge_activeWorkout', w);
+  }, inFlight);
   await page.reload();
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
   await page.locator('.resume-card').click();
