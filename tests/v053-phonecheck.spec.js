@@ -42,7 +42,7 @@ test('phone check, step 1: Settings reads FORGE v0.53 and What\'s new lists 4 it
   await phone(page);
   const card = page.locator('.release-card');
   await expect(card).toBeVisible();
-  await expect(card.locator('.release-ver').first()).toHaveText(/v0\.53/i);
+  await expect(card.locator('.release-tag')).toHaveText(/v0\.53/i);   // one release unseen: no per-version heading
   await expect(card.locator('.release-list').first().locator('li')).toHaveCount(4);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
