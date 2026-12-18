@@ -26,7 +26,8 @@ test('a fresh phone gets the quiz, and five taps pick the program', async ({ pag
   await expect(page.locator('#quiz-overlay')).toHaveCount(0);
   await expect(page.locator('.ro-name')).toHaveText('Bench Upper');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
-  expect(s.program).toEqual({ id: 'ul4', goal: 'hypertrophy', days: 4, experience: 'new' });
+  // v0.52: a picked program also carries when it was picked.
+  expect(s.program).toEqual({ id: 'ul4', goal: 'hypertrophy', days: 4, experience: 'new', startedAt: expect.any(String) });
   expect(s.figure).toBe('female');
   // Hypertrophy rep ranges on the main lift.
   await page.locator('.start-btn').click();
@@ -42,8 +43,9 @@ test('a fresh phone gets the quiz, and five taps pick the program', async ({ pag
 test('the mapping: days and experience pick the split', async ({ page }) => {
   const cases = [
     [['Male', '2', 'Experienced', 'Get stronger'], /full body restart/i],
-    [['Male', '3', 'New to it', 'Get stronger'], /full body 3/i],
-    [['Male', '3', 'Coming back', 'Get stronger'], /full body restart/i],
+    // v0.52: new lifters get the machine restart at 3 days, returners Full Body 3.
+    [['Male', '3', 'New to it', 'Get stronger'], /full body restart/i],
+    [['Male', '3', 'Coming back', 'Get stronger'], /full body 3/i],
     [['Male', '3', 'Experienced', 'Get stronger'], /upper\/lower\/full/i],
     [['Male', '5', 'New to it', 'Get stronger'], /^upper\/lower$/i],
     [['Male', '6', 'Experienced', 'Get stronger'], /rolling ppl/i]
@@ -63,7 +65,8 @@ test('Skip gives Full Body 3, general fitness', async ({ page }) => {
   await page.locator('.quiz-skip').click();
   await expect(page.locator('.ro-name')).toHaveText('Squat Day');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
-  expect(s.program).toEqual({ id: 'fb3', goal: 'general' });
+  // v0.52: a picked program also carries when it was picked.
+  expect(s.program).toEqual({ id: 'fb3', goal: 'general', startedAt: expect.any(String) });
   expect(s.figure).toBe('male');
 });
 
@@ -123,11 +126,11 @@ test('switching program in Settings keeps history readable', async ({ page }) =>
 
 test('the result explains fewer days, only when it gives fewer', async ({ page }) => {
   const cases = [
-    [['Male', '3', 'Coming back', 'Get stronger'], 'Starting at 2 days to rebuild.'],
+    [['Male', '3', 'New to it', 'Get stronger'], 'Starting at 2 days on machines while you learn.'],
     [['Male', '5', 'New to it', 'Get stronger'], 'Starting at 4 days while you learn the lifts.'],
     [['Male', '6', 'New to it', 'Build muscle'], 'Starting at 4 days while you learn the lifts.'],
     [['Male', '2', 'Coming back', 'Get stronger'], null],
-    [['Male', '3', 'New to it', 'Get stronger'], null],
+    [['Male', '3', 'Coming back', 'Get stronger'], null],
     [['Male', '4', 'New to it', 'Get stronger'], null],
     [['Male', '6', 'Experienced', 'Get stronger'], null]
   ];
@@ -144,7 +147,7 @@ test('the result explains fewer days, only when it gives fewer', async ({ page }
 test('the result offers the suggestion or a pick from the list', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
-  await answer(page, ['Female', '3', 'New to it', 'Build muscle']);
+  await answer(page, ['Female', '3', 'Coming back', 'Build muscle']);
   await expect(page.locator('#quiz-go')).toContainText(/full body 3/i);
   await page.locator('#quiz-own').click();
   await expect(page.locator('.quiz-opt')).toHaveCount(6);
@@ -157,6 +160,7 @@ test('the result offers the suggestion or a pick from the list', async ({ page }
   await expect(page.locator('#quiz-overlay')).toHaveCount(0);
   await expect(page.locator('.ro-name')).toHaveText('Push');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
-  expect(s.program).toEqual({ id: 'rppl', goal: 'hypertrophy', days: 3, experience: 'new' });
+  // v0.52: a picked program also carries when it was picked.
+  expect(s.program).toEqual({ id: 'rppl', goal: 'hypertrophy', days: 3, experience: 'returning', startedAt: expect.any(String) });
   expect(s.figure).toBe('female');
 });

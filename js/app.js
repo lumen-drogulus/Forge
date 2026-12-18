@@ -82,18 +82,43 @@
   Sandbox.load();
 
   // ===== STORAGE =====
+  // v0.52: a key that can't be read is never mistaken for an empty one. Its
+  // raw text is copied aside (forge_<key>_unreadable_<time>) before anything
+  // can write over it; if even that copy fails, the key is locked and every
+  // write to it is refused, so the next save can't replace a whole history
+  // with one workout. set() says whether the write landed (a full phone
+  // throws), so callers can keep what they were saving.
   const Store = {
+    locked: {},
+    moved: [],   // keys copied aside this launch: the app says so once
     get(key) {
+      let raw;
+      try { raw = Sandbox.on ? Sandbox.data[key] : localStorage.getItem('forge_' + key); }
+      catch (e) { this.locked[key] = true; return null; }
+      if (raw == null) return null;
+      try { return JSON.parse(raw); }
+      catch (e) { this.quarantine(key, raw); return null; }
+    },
+    quarantine(key, raw) {
+      if (this.locked[key] === 'moved') return;
+      const aside = key + '_unreadable_' + Date.now();
       try {
-        const raw = Sandbox.on ? Sandbox.data[key] : localStorage.getItem('forge_' + key);
-        return raw == null ? null : JSON.parse(raw);
-      }
-      catch { return null; }
+        if (Sandbox.on) { Sandbox.data[aside] = raw; Sandbox.save(); }
+        else localStorage.setItem('forge_' + aside, raw);
+        this.locked[key] = 'moved';   // the original text is safe; writes may go ahead
+        this.moved.push(aside);
+      } catch (e) { this.locked[key] = true; }
     },
     set(key, val) {
-      if (Sandbox.frozen) return;
-      if (Sandbox.on) { Sandbox.data[key] = JSON.stringify(val); Sandbox.save(); return; }
-      localStorage.setItem('forge_' + key, JSON.stringify(val));
+      if (Sandbox.frozen) return false;
+      if (this.locked[key] === true) return false;
+      try {
+        const json = JSON.stringify(val);
+        if (Sandbox.on) { Sandbox.data[key] = json; Sandbox.save(); return true; }
+        localStorage.setItem('forge_' + key, json);
+        if (this.locked[key] === 'moved') delete this.locked[key];   // readable again
+        return true;
+      } catch (e) { return false; }
     },
     remove(key) {
       if (Sandbox.frozen) return;
@@ -108,9 +133,9 @@
       Object.keys(localStorage).filter(k => k.indexOf('forge_') === 0).forEach(k => localStorage.removeItem(k));
     },
     getLogs() { return this.get('logs') || {}; },
-    saveLogs(logs) { this.set('logs', logs); },
+    saveLogs(logs) { return this.set('logs', logs); },
     getPRs() { return this.get('prs') || {}; },
-    savePRs(prs) { this.set('prs', prs); },
+    savePRs(prs) { return this.set('prs', prs); },
     getSettings() {
       return this.get('settings') || {
         bodyWeight: 180,
@@ -119,7 +144,7 @@
         sizeShift: 33   // a phone with no saved settings never had the old sizes
       };
     },
-    saveSettings(s) { this.set('settings', s); },
+    saveSettings(s) { return this.set('settings', s); },
     getCompletedDays() { return this.get('completedDays') || []; },
     getActiveWorkout() { return this.get('activeWorkout'); },
     saveActiveWorkout(data) {
@@ -374,7 +399,7 @@
     if (!log || !ex || activeExercises().some(e => e.id === id)) return;
     if (!log.extras) log.extras = [];
     log.extras.push(id);
-    log.exercises.push({ id: ex.id, name: ex.name, sets: [], completed: false, added: true });
+    log.exercises.push({ id: ex.id, name: ex.name, target: ex.reps, sets: [], completed: false, added: true });
     persistWorkoutState();
     dismissPanel();
     state.workoutPhase = 'overview';
@@ -622,25 +647,46 @@
     return (c.dayId || 'x') + '|' + sortKey(c);
   }
 
-  // Walks backwards through everything you have done and finds the most recent
-  // entry that counts as a cycle slot. Rest days and bonus workouts carry
-  // slotId === null and are stepped over.
+  // Walks forward through the cycle slots you have done (v0.52; it used to
+  // read only the newest one). Rest days and bonus workouts carry
+  // slotId === null and are stepped over, and so is anything from before the
+  // current program was picked: a program you switch to, even one you ran
+  // before, starts at its first day.
+  //
+  // A swap: doing day B in day A's slot leaves A due next, and once A is done
+  // B is stepped over, since it's already done. So swapping Day 1 for Day 2
+  // runs Day 2, Day 1, Day 3. A pulled-forward day that isn't reached within
+  // one cycle is forgotten.
   function deriveCycleIndex() {
     const len = cycleLen();
     if (!len) return 0;
+    const prog = Store.getSettings().program;
+    const since = prog && prog.startedAt ? Date.parse(prog.startedAt) : -Infinity;
+    const idxOf = id => FORGE_DATA.cycleDays.findIndex(d => d.id === id);
     const entries = Store.getCompletedDays()
-      .slice()
+      .filter(c => c.type !== 'rest' && c.slotId !== null)
+      .filter(c => !(Date.parse(sortKey(c)) < since))
       .sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
 
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const c = entries[i];
-      if (c.type === 'rest') continue;
-      if (c.slotId === null) continue;          // explicit bonus workout
-      const id = c.slotId || c.dayId;           // legacy entries have no slotId
-      const idx = FORGE_DATA.cycleDays.findIndex(d => d.id === id);
-      if (idx !== -1) return (idx + 1) % len;
-    }
-    return 0;
+    let pos = 0;
+    const pulled = {};   // cycle index -> slot entries left before it's forgotten
+    entries.forEach(c => {
+      const slot = idxOf(c.slotId || c.dayId);   // legacy entries have no slotId
+      if (slot === -1) return;
+      Object.keys(pulled).forEach(k => { if (--pulled[k] < 0) delete pulled[k]; });
+      const did = idxOf(c.dayId);
+      if (did !== -1 && did !== slot) {   // a swap: the slot's own day is still due
+        pulled[did] = len;
+        delete pulled[slot];
+        pos = slot;
+        return;
+      }
+      delete pulled[slot];
+      pos = (slot + 1) % len;
+      let guard = len;
+      while (pulled[pos] !== undefined && guard-- > 0) { delete pulled[pos]; pos = (pos + 1) % len; }
+    });
+    return pos;
   }
 
   function refreshCycle() {
@@ -653,6 +699,8 @@
   // because no log backs it.
   function migrateCompletedDays() {
     const logs = Store.getLogs();
+    // v0.52: unreadable workouts are not "no workouts". Leave the calendar be.
+    if (Store.locked.logs) return;
     const existing = Store.getCompletedDays();
     const todayStr = todayLocal();
     const byUid = {};
@@ -865,6 +913,8 @@ Store.saveActiveWorkout({
     setTimeout(() => {
       const splash = document.getElementById('splash');
       if (splash) { splash.classList.add('hidden'); setTimeout(() => splash.remove(), 600); }
+      // v0.52: never let unreadable history look like no history.
+      if (Store.moved.length) alert('FORGE couldn\u2019t read some of your saved data, so it kept a copy and set it aside. Back up data under Settings > Advanced now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.');
       if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
       else maybeShowRelease();
     }, 2000);
@@ -898,7 +948,9 @@ Store.saveActiveWorkout({
   // Days a week and experience pick the split; the goal picks the rep ranges.
   function quizProgram(days, exp) {
     if (days <= 2) return 'fb-restart';
-    if (days === 3) return exp === 'experienced' ? 'ulf' : exp === 'returning' ? 'fb-restart' : 'fb3';
+    // v0.52: at 3 days a new lifter starts on the machine restart and a
+    // returning one on Full Body 3 (it was the other way round).
+    if (days === 3) return exp === 'experienced' ? 'ulf' : exp === 'new' ? 'fb-restart' : 'fb3';
     if (days === 4) return 'ul4';
     return exp === 'new' ? 'ul4' : 'rppl';
   }
@@ -1007,7 +1059,7 @@ Store.saveActiveWorkout({
 
   // The two answers that get fewer days than were offered (v0.44).
   function quizReason(days, exp) {
-    if (days === 3 && exp === 'returning') return 'Starting at 2 days to rebuild.';
+    if (days === 3 && exp === 'new') return 'Starting at 2 days on machines while you learn.';
     if (days >= 5 && exp === 'new') return 'Starting at 4 days while you learn the lifts.';
     return '';
   }
@@ -1049,6 +1101,11 @@ Store.saveActiveWorkout({
   // logs are keyed by day and move, and every program's days stay known.
   function setProgram(choice, figure) {
     const settings = Store.getSettings();
+    // v0.52: a different program starts at its first day, also one run before.
+    // A new goal on the same program keeps its place.
+    const was = settings.program;
+    if (was && was.id === choice.id && was.startedAt) choice.startedAt = was.startedAt;
+    else if (!was || was.id !== choice.id) choice.startedAt = new Date().toISOString();
     settings.program = choice;
     if (figure) settings.figure = figure;
     Store.saveSettings(settings);
@@ -1124,11 +1181,13 @@ Store.saveActiveWorkout({
     const settings = Store.getSettings();
     if (kind === 'weight') {
       // Body weight typed but not saved yet would be read in the wrong unit.
+      // v0.52: only a number that differs from what the box showed counts as
+      // typed, so 180 lb shown as 81.6 kg stays 180, not 179.897.
       const box = document.getElementById('settings-bw');
-      const typed = box ? parseFloat(box.value) : NaN;
-      if (typed && Math.abs(storedW(typed) - (settings.bodyWeight || 180)) > 0.06) {
-        settings.bodyWeight = storedW(typed);
-        state.bodyWeight = settings.bodyWeight;
+      const typed = box ? bodyWeightTyped(box.value, settings.bodyWeight || 180) : null;
+      if (typed !== null && typed !== 'bad') {
+        settings.bodyWeight = typed;
+        state.bodyWeight = typed;
       }
       state.weightUnit = val === 'kg' ? 'kg' : 'lbs';
       settings.weightUnit = state.weightUnit;
@@ -1210,6 +1269,15 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.52', items: [
+      ['Weights picked for you', 'Each exercise now starts at a suggested weight. Hit the top of the rep range on every set and FORGE adds 5 lb (2.5 kg) next time. Otherwise it keeps the weight and asks you to beat your reps. After two weeks away it takes 10% off, after four weeks 20%.'],
+      ['Safer saving', 'If the phone is too full to save a workout, FORGE now says so and keeps the workout open instead of losing it. Tapping Complete twice no longer saves the workout twice.'],
+      ['Safer restore', 'A damaged backup file is turned away before anything changes. After a restore, Undo last restore under Advanced puts back what was on the phone.'],
+      ['Swapping days', 'Doing a different day than the one scheduled no longer skips the scheduled day. It comes next.'],
+      ['Switching programs', 'Switching to a program you used before starts it at Day 1.'],
+      ['Carries in history', 'Exercise history now shows carries by time instead of empty rows.'],
+      ['Smaller fixes', 'New lifters who pick 3 days start on the 2 day machine plan. Body weight only changes when you type a new number. Exercise history says kg moved when you use kg.'],
+    ] },
     { id: 'v0.51', items: [
       ['Back up moved', 'Back up data and Restore from backup are now under Advanced, at the bottom of Settings. Tap Advanced to open it. A backup still holds everything: workouts, records, calendar and settings, including your body weight and units.'],
       ['Version number', 'The bottom of Settings shows which version of FORGE you have, e.g. FORGE v0.51.'],
@@ -1269,7 +1337,7 @@ Store.saveActiveWorkout({
       ['Recaps on the calendar', 'Tap a day on the calendar, then Recap beside any workout you logged, to see that session again.'],
     ] },
     { id: 'v0.34', items: [
-      ['Records fix themselves', 'Edit a set or delete a workout and that move\u2019s record is worked out again from what you logged. A typo no longer leaves a record you can\u2019t beat.'],
+      ['Records fix themselves', 'Edit a set or clear today\u2019s workout and that move\u2019s record is worked out again from what you logged. A typo no longer leaves a record you can\u2019t beat.'],
       ['No more e1RM', 'Records, history and the PR screen show the set you actually did. The estimated one-rep max is gone.'],
       ['Works with no signal', 'Fonts and icons are saved with the app now, so it looks the same in a dead zone.'],
     ] },
@@ -1316,7 +1384,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.51';
+  const APP_VERSION = 'v0.52';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1709,7 +1777,7 @@ Store.saveActiveWorkout({
         ${isAlt ? `
         <button class="counts-toggle ${advances ? 'on' : ''}" onclick="FORGE.toggleCountsAs()">
           <i class="ti ti-${advances ? 'square-check' : 'square'}"></i>
-          ${advances ? `Counts as ${scheduled.name}` : `Bonus · cycle stays on ${scheduled.name}`}
+          ${advances ? (FORGE_DATA.cycleDays.some(d => d.id === state.pickedDayId) ? `Swap · ${scheduled.name} comes next` : `Counts as ${scheduled.name}`) : `Bonus · cycle stays on ${scheduled.name}`}
         </button>` : ''}
       </div>
     `;
@@ -1755,13 +1823,13 @@ Store.saveActiveWorkout({
       ${FORGE_DATA.cycleDays.filter(d => d.id !== scheduled.id).map(d => row(d, 'Out of order')).join('')}
 
       ${calis.length || other.length ? `<div class="sheet-note">
-        Picking a bodyweight or out-of-order day still counts as
-        <strong>${scheduled.name}</strong> by default, so tomorrow serves the next
-        workout in the cycle. Back &amp; Core and Kettlebell are bonuses and leave the cycle where it is.
+        Picking a bodyweight day still counts as <strong>${scheduled.name}</strong> by default,
+        so tomorrow serves the next workout in the cycle. Picking another cycle day is a swap:
+        <strong>${scheduled.name}</strong> comes next. Back &amp; Core and Kettlebell are bonuses and leave the cycle where it is.
         Either way the toggle beside the picker overrides it before you start.
       </div>` : `<div class="sheet-note">
-        An out-of-order day still counts as <strong>${scheduled.name}</strong> by default,
-        so tomorrow serves the next workout in the cycle. The toggle beside the picker overrides it before you start.
+        Picking another cycle day is a swap: <strong>${scheduled.name}</strong> comes next.
+        The toggle beside the picker overrides it before you start.
       </div>`}
     `;
     showPanel('info-panel');
@@ -2032,6 +2100,7 @@ Store.saveActiveWorkout({
       exercises: plan.map(ex => ({
         id: ex.id,
         name: ex.name,
+        target: ex.reps,   // the rep range this session ran (v0.52), for next time's prefill
         sets: [],
         completed: false
       }))
@@ -2411,16 +2480,26 @@ Store.saveActiveWorkout({
     const prevEnteredOf = (p) => (p.add !== null && ((isBWMinus && p.add < 0) || (isBWPlus && p.add >= 0)))
       ? Math.abs(p.add) : enteredOf({ weight: p.weight }, ex);
     const editingSet = state.editingSetIndex !== null ? log.sets[state.editingSetIndex] : null;
+    // v0.52: today's plan for this move (progressionPlan), shown on the first set.
+    const prog = progressionPlan(ex, day.id);
+    const firstSet = !editingSet && log.sets.length === 0;
     const lastWeight = editingSet
       ? enteredOf(editingSet, ex)
       : (log.sets.length > 0
           ? enteredOf(log.sets[log.sets.length - 1], ex)
-          : (prevData ? prevEnteredOf(prevData) : ''));
+          : (prog && prog.weight !== null ? prog.weight : prevData ? prevEnteredOf(prevData) : ''));
     const unit = wUnit();
     const draft = takeDraft();
     let lastShown = draft && draft.w !== null ? Math.round(shownW(draft.w) * 10) / 10
       : typeof lastWeight === 'number' ? shownW(lastWeight) : lastWeight;
     state.carried = draft && draft.w !== null ? { 'weight-input': { shown: lastShown, v: draft.w } } : {};
+    // Every prefilled weight (the plan, the set before, the set being edited)
+    // keeps its exact stored number behind a rounded kg box, as v0.47 does for
+    // drafts, so set 2 saves 185, not 184.97.
+    if (!(draft && draft.w !== null) && typeof lastWeight === 'number' && typeof lastShown === 'number') {
+      lastShown = Math.round(lastShown * 10) / 10;
+      state.carried = { 'weight-input': { shown: lastShown, v: lastWeight } };
+    }
     const paired = isPaired(ex);
     // Bodyweight moves (v0.49): one signed number, not the BW/BW+/BW-/Free toggle.
     const bwMove = isBwMove(ex);
@@ -2456,6 +2535,7 @@ Store.saveActiveWorkout({
       : draft && draft.reps !== null ? draft.reps
       : editingSet ? (parseInt(editingSet.reps) || 0)
       : (!hasRepTarget && lastReps) ? lastReps
+      : prog ? prog.reps
       : getDefaultReps(ex.reps);
     const holdSeconds = isTimeMode ? (draft && draft.secs !== null ? draft.secs : editingSet ? editingSet.reps : (log.sets.length > 0 ? log.sets[log.sets.length - 1].reps : 30)) : 0;
     const lastSeconds = isCarry ? carrySeconds(ex, log, editingSet, draft, prevSecs(ex.id, day.id)) : holdSeconds;
@@ -2559,6 +2639,7 @@ Store.saveActiveWorkout({
         <button class="skip-btn add-set-btn" onclick="FORGE.addSet()"><i class="ti ti-plus"></i> Add a set</button>
       ` : `
         <div class="load-block ${typeClass}">
+          ${prog && prog.note && firstSet ? `<div class="prog-note" id="prog-note">${prog.note}</div>` : ''}
           ${isTimeMode ? timeRows : `
             <div class="load-row">
               ${bwMove ? `
@@ -2909,12 +2990,26 @@ Store.saveActiveWorkout({
     persistWorkoutState();
   }
 
+  // v0.52: save first, and only a save that landed ends the session. Until
+  // then the workout stays in progress (and in forge_activeWorkout), so a
+  // failed save can't leave the recap holding the only copy. A second tap
+  // while the first is being handled, or after it, does nothing.
   function completeWorkout() {
+    if (state.saving || state.workoutPhase === 'complete' || !state.activeWorkoutLog) return;
+    state.saving = true;
     stopTimer();
     stopStopwatch();
     state.editingSetIndex = null;
+    let saved = false;
+    try { saved = saveWorkoutToStorage(); } catch (e) { saved = false; }
+    state.saving = false;
+    if (!saved) {
+      persistWorkoutState();
+      alert('FORGE couldn\u2019t save this workout. Everything you logged is still here. Free up some space on the phone, then finish the workout again.');
+      renderWorkoutView();
+      return;
+    }
     state.workoutPhase = 'complete';
-    saveWorkoutToStorage();
     persistWorkoutState();
     refreshCycle();
     renderWorkoutView();
@@ -3117,8 +3212,11 @@ Store.saveActiveWorkout({
   }
 
   // ===== STORAGE & SYNC =====
+  // Returns true only when the workout is in the log. The calendar mark and
+  // the Sheets copy follow; the log is the record that counts.
   function saveWorkoutToStorage() {
     const logs = Store.getLogs();
+    if (Store.locked.logs === true) return false;   // unreadable and couldn't be copied aside
     const dateKey = todayLocal();
     const durationMs = state.workoutStartTime ? Date.now() - state.workoutStartTime : 0;
     const durationMin = Math.round(durationMs / 60000);
@@ -3132,9 +3230,14 @@ Store.saveActiveWorkout({
       durationMin: durationMin
     };
 
-    if (!logs[state.activeWorkoutLog.dayId]) logs[state.activeWorkoutLog.dayId] = [];
-    logs[state.activeWorkoutLog.dayId].push(logEntry);
-    Store.saveLogs(logs);
+    // The session's start time is its identity (v0.52): a workout already in
+    // the log is never added twice, whatever tapped Complete.
+    if (state.workoutStartTime) logEntry.startedAt = state.workoutStartTime;
+    const list = logs[state.activeWorkoutLog.dayId] || [];
+    const dup = logEntry.startedAt ? list.find(l => l && l.startedAt === logEntry.startedAt) : null;
+    if (dup) { state.recapEntry = dup; return true; }
+    logs[state.activeWorkoutLog.dayId] = list.concat([logEntry]);
+    if (!Store.saveLogs(logs)) return false;
     state.recapEntry = logEntry;   // the recap reads this (v0.35)
 
     // Save completed day for calendar. Keyed by timestamp, not date, so a
@@ -3154,7 +3257,8 @@ Store.saveActiveWorkout({
 
     // Sync to Google Sheets
     syncToSheets(logEntry);
-    backupToSheets();
+    if (!Store.moved.some(k => k.indexOf('logs_') === 0)) backupToSheets();   // never overwrite the remote copy with a partial history
+    return true;
   }
 
   function syncToSheets(logEntry) {
@@ -3591,6 +3695,112 @@ Store.saveActiveWorkout({
     };
   }
 
+  // ===== PROGRESSION (v0.52) =====
+  // What a move's first set opens on. Double progression, the standard rule
+  // for rep ranges:
+  //   1. Same range as last time: last time's top weight, and the reps the
+  //      first set at that weight got (kept inside today's range). Beat it.
+  //   2. Every set at that weight reached the top of the range, with at least
+  //      the sets the program asks for: add one step (5 lb or 2.5 kg) and go
+  //      back to the bottom of the range.
+  //   3. A different rep range (a goal switch, or a move done on another day
+  //      with other reps): the weight is worked out from last time's top set
+  //      with the Epley estimate, rounded down to a step, reps at the bottom.
+  //   4. Time off: 14 days or more since the move was last done, anywhere,
+  //      takes 10% off; 28 days or more takes 20%. Reps at the bottom.
+  // Bodyweight moves get the reps part only; their load box works as before.
+  // Every number the rule uses is in PROGRESSION, so it can change in one place.
+  const PROGRESSION = {
+    stepLb: 5, stepKg: 2.5,    // the same steps as the - / + buttons
+    gapDays: [[28, 0.8], [14, 0.9]],
+    inferSlack: 2,             // old logs have no range: reps this far outside it mean it changed
+    epleyCap: 12
+  };
+
+  // "8-12" -> { lo: 8, hi: 12 }; "5" or "10 each side" -> { lo: 5, hi: 5 }.
+  // Seconds, "to failure" and "max" have no range: null.
+  function repRange(reps) {
+    const t = String(reps == null ? '' : reps);
+    if (/fail|max|\ds\b|sec/i.test(t)) return null;
+    let m = /(\d+)\s*[-\u2013]\s*(\d+)/.exec(t);
+    if (m) return { lo: +m[1], hi: Math.max(+m[1], +m[2]) };
+    m = /(\d+)/.exec(t);
+    return m ? { lo: +m[1], hi: +m[1] } : null;
+  }
+
+  // The move's most recent session anywhere, as a time.
+  function lastDoneAt(exerciseId) {
+    let best = -Infinity;
+    const logs = Store.getLogs();
+    Object.keys(logs).forEach(d => [].concat(logs[d] || []).forEach(entry => {
+      const e = ((entry && entry.exercises) || []).find(x => x && x.id === exerciseId);
+      if (!e || !Array.isArray(e.sets) || !e.sets.length) return;
+      const t = Date.parse((entry && (entry.completedAt || entry.date)) || '');
+      if (isFinite(t) && t > best) best = t;
+    }));
+    return best;
+  }
+
+  // null = no plan (no history, no range, cardio, holds, carries): the old
+  // prefill stands. Otherwise { weight (lb, or null to leave the box alone),
+  // reps, note }.
+  function progressionPlan(ex, dayId, now) {
+    if (!ex || isCardio(ex) || ex.trackMode === 'time' || ex.timed) return null;
+    const range = repRange(ex.reps);
+    if (!range) return null;
+    const exLog = lastExLog(ex.id, dayId);
+    if (!exLog) return null;
+    const sets = exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
+    if (!sets.length) return null;
+    const bwLoad = ex.weightMode === 'bw' || isBwMove(ex);
+    const load = x => bwLoad ? 0 : (Number(enteredOf(x, ex)) || 0);
+    const top = Math.max(...sets.map(load));
+    const atTop = sets.filter(x => Math.abs(load(x) - top) < 0.25);   // 184.97 is 185 (a kg round trip)
+    const firstReps = parseInt(atTop[0].reps) || 0;
+    const topReps = Math.max(...atTop.map(x => parseInt(x.reps) || 0));
+    const clamp = r => Math.min(range.hi, Math.max(range.lo, r));
+    const unit = wUnit();
+    const step = isKg() ? PROGRESSION.stepKg : PROGRESSION.stepLb;
+    const shown = lb => Math.round(shownW(lb) * 10) / 10;
+    const down = v => { const f = Math.floor(v / step + 1e-9) * step; return f > 0 ? f : Math.round(v * 2) / 2; };
+    const back = v => storedW(v);   // shown units in, lb out
+
+    // Did last time run another range?
+    const was = repRange(exLog.target);
+    const changed = was ? (was.lo !== range.lo || was.hi !== range.hi)
+      : (topReps < range.lo - PROGRESSION.inferSlack || topReps > range.hi + PROGRESSION.inferSlack);
+
+    const lastAt = lastDoneAt(ex.id);
+    const days = isFinite(lastAt) ? Math.floor(((now || Date.now()) - lastAt) / 864e5) : 0;
+    const cut = PROGRESSION.gapDays.find(([d]) => days >= d);
+
+    let w = shown(top), reps, note = '', same = false;
+    if (changed) {
+      // Epley, capped at 12 reps either side: past that it overstates badly (see E1RM_REP_LIMIT).
+      const e = r => 1 + Math.min(r, PROGRESSION.epleyCap) / 30;
+      if (!bwLoad && top > 0) w = down(w * e(topReps) / e(range.lo));
+      reps = range.lo;
+      note = bwLoad ? `New rep range: starting at ${range.lo}`
+        : `New rep range: worked out from ${fmtLoad(shown(top))} ${unit} \u00d7 ${topReps} last time`;
+    } else if (atTop.length >= ex.sets && atTop.every(x => (parseInt(x.reps) || 0) >= range.hi) && !bwLoad && top > 0 && !cut) {
+      w = down(shown(top)) + step;
+      reps = range.lo;
+      note = `Up ${fmtLoad(step)} ${unit}: you hit ${range.hi} on every set last time`;
+    } else {
+      reps = clamp(firstReps);
+      same = true;
+      note = bwLoad ? `Last time ${firstReps} reps. Beat it` : `Last time ${fmtLoad(shown(top))} ${unit} \u00d7 ${firstReps}. Beat it`;
+    }
+    if (cut) {
+      same = false;
+      if (!bwLoad && top > 0) w = down(w * cut[1]);
+      reps = range.lo;
+      note = `${days} days since you last did this, so ${Math.round((1 - cut[1]) * 100)}% off` + (changed ? ' and a new rep range' : '');
+    }
+    // The same weight keeps last time's exact stored number, so kg rounding can't drift it.
+    return { weight: bwLoad || top <= 0 ? null : same ? top : back(w), reps: reps, note: note };
+  }
+
   // The last time this move was logged: this workout day's latest session if
   // it's in there, otherwise the most recent session of it on any day (v0.32),
   // so a move added from the list still opens on what you did last.
@@ -3724,13 +3934,17 @@ Store.saveActiveWorkout({
     if ((m = /^BW · (\d+)s$/.exec(d))) return { form: 'time', secs: parseInt(m[1]) || reps, reps: reps, w: 0, label: label };
     if ((m = /^BW([+-])(\d+(?:\.\d+)?)\s/.exec(d))) return { form: 'signed', add: (m[1] === '-' ? -1 : 1) * parseFloat(m[2]), reps: reps, w: w, label: label };
     if (/^BW ×/.test(d)) return { form: 'bw', add: 0, reps: reps, w: w, label: label };
-    if ((m = /^2×(\d+(?:\.\d+)?)\s/.exec(d))) return { form: 'pair', load: parseFloat(m[1]), reps: reps, w: w, label: label };
-    return { form: 'free', load: typeof set.entered === 'number' ? set.entered : w, reps: reps, w: w, label: label };
+    // A timed carry (v0.48) stores 0 reps and its seconds in secs; v0.52
+    // tags it so history, trends and recaps can read it.
+    const secs = typeof set.secs === 'number' ? { timed: true, secs: set.secs } : {};
+    if ((m = /^2×(\d+(?:\.\d+)?)\s/.exec(d))) return Object.assign({ form: 'pair', load: parseFloat(m[1]), reps: reps, w: w, label: label }, secs);
+    return Object.assign({ form: 'free', load: typeof set.entered === 'number' ? set.entered : w, reps: reps, w: w, label: label }, secs);
   }
 
   function historyKind(ex, raw) {
     const any = form => raw.some(s => s.sets.some(x => x.form === form));
     if ((ex && ex.trackMode === 'time') || (!ex && any('time'))) return 'time';
+    if (raw.some(s => s.sets.some(x => x.timed))) return 'carry';   // v0.52: timed sets; old rep-logged carries read as before
     if (any('signed') || (ex && (ex.weightMode === 'bw-plus' || ex.weightMode === 'bw-minus'))) return 'added';
     if ((ex && ex.weightMode === 'bw') || (!ex && any('bw') && !any('free') && !any('pair'))) return 'reps';
     return 'load';
@@ -3742,6 +3956,7 @@ Store.saveActiveWorkout({
     if (kind === 'time') return x.form === 'time' ? x.secs : null;
     if (kind === 'reps') return x.reps;
     if (kind === 'added') return (x.form === 'signed' || x.form === 'bw') ? x.add : null;
+    if (kind === 'carry') return (x.form === 'free' || x.form === 'pair') ? x.load : null;
     if (x.form === 'free' || x.form === 'pair') return x.load;
     return x.form === 'bw' ? 0 : null;
   }
@@ -3752,6 +3967,7 @@ Store.saveActiveWorkout({
   function histVolume(kind, sets) {
     return sets.reduce((sum, x) => {
       if (kind === 'time') return sum + (x.secs || 0);
+      if (kind === 'carry') return sum + (x.timed ? x.secs : 0);   // total time under load
       if (kind === 'reps') return sum + x.reps;
       if (kind === 'added') return sum + x.w * x.reps;
       return sum + (x.form === 'pair' ? 2 * x.load : (x.load || 0)) * x.reps;
@@ -3771,7 +3987,7 @@ Store.saveActiveWorkout({
       [].concat(logs[dayId] || []).forEach(entry => {
         const exLog = (entry.exercises || []).find(e => e && e.id === id);
         if (!exLog || !Array.isArray(exLog.sets)) return;
-        const sets = exLog.sets.map(readSet).filter(x => x.reps > 0);
+        const sets = exLog.sets.map(readSet).filter(x => x.reps > 0 || (x.timed && x.secs > 0));
         if (!sets.length) return;
         const iso = entry.completedAt || entry.date;
         const t = Date.parse(iso);
@@ -3790,7 +4006,8 @@ Store.saveActiveWorkout({
       s.sets.forEach(x => {
         const score = histScore(kind, x);
         if (score === null) return;
-        const cand = { score: score, reps: x.reps, x: x };
+        // A carry at the same load ranks by time (v0.52).
+        const cand = { score: score, reps: x.timed ? x.secs : x.reps, x: x };
         if (!top || histBetter(cand, top)) top = cand;
       });
       if (!top) return;
@@ -3817,7 +4034,7 @@ Store.saveActiveWorkout({
   }
 
   function histVolLabel(kind, v) {
-    if (kind === 'time') return v + 's';
+    if (kind === 'time' || kind === 'carry') return v + 's';
     if (kind === 'reps') return String(v);
     return v.toLocaleString('en-US');
   }
@@ -3861,6 +4078,9 @@ Store.saveActiveWorkout({
     }
     if (!dr) return out('flat', 'Level' + since, '→ level');
     const ru = dr > 0 ? '↑' : '↓';
+    // An old carry logged as reps against a timed one: no honest number to give.
+    if (h.kind === 'carry' && !!a.top.x.timed !== !!b.top.x.timed) return out('flat', 'Same load' + since, '→ same load');
+    if (h.kind === 'carry') return out(dr > 0 ? 'up' : 'down', `${ru} ${dr > 0 ? '+' : '−'}${Math.abs(dr)}s at the same load${since}`, `${ru} ${Math.abs(dr)}s`);
     return out(dr > 0 ? 'up' : 'down', `${ru} ${dr > 0 ? '+' : '−'}${Math.abs(dr)} ${rp(Math.abs(dr))} at the same load${since}`, `${ru} ${Math.abs(dr)} ${rp(Math.abs(dr))}`);
   }
 
@@ -3989,7 +4209,7 @@ Store.saveActiveWorkout({
       `<button class="hist-seg-btn${id === cur ? ' active' : ''}" aria-pressed="${id === cur}" onclick="FORGE.${fn}('${id}')">${label}</button>`).join('');
 
     const loadUnit = h.kind === 'time' ? 'longest hold' : h.kind === 'reps' ? 'best set' : h.paired ? 'top set · per hand' : 'top set';
-    const volUnit = h.kind === 'time' ? 'total time' : h.kind === 'reps' ? 'total reps' : h.paired ? 'lb moved · both hands' : 'lb moved';
+    const volUnit = h.kind === 'time' || h.kind === 'carry' ? 'total time' : h.kind === 'reps' ? 'total reps' : h.paired ? `${wUnit()} moved · both hands` : `${wUnit()} moved`;
 
     let readout = '';
     if (sel) {
@@ -4047,7 +4267,7 @@ Store.saveActiveWorkout({
         ${note ? `<div class="hist-note">${note}</div>` : ''}
         ${sel ? `<div class="hist-sets"><div class="hist-label">Sets · ${histDate(sel.t)}</div><div class="hist-pills">${pills}</div></div>` : ''}
         ${rows ? `<div class="hist-list">
-          <div class="sheet-section-label hist-list-head"><span>Sessions</span><span>${h.kind === 'time' || h.kind === 'reps' ? 'Best · total' : 'Top set · vol'}</span></div>
+          <div class="sheet-section-label hist-list-head"><span>Sessions</span><span>${h.kind === 'time' || h.kind === 'reps' ? 'Best · total' : h.kind === 'carry' ? 'Top set · time' : 'Top set · vol'}</span></div>
           ${rows}
         </div>` : ''}
       </div>`;
@@ -5068,7 +5288,7 @@ Store.saveActiveWorkout({
 
       <div class="sheet-note">
         Each record is the best set you actually did: heaviest first, then most
-        reps. Edit a set or delete a workout and the record is worked out again
+        reps. Edit a set or clear today's workout and the record is worked out again
         from what's logged. Tap any record for its history.
       </div>
     `;
@@ -5143,6 +5363,10 @@ Store.saveActiveWorkout({
           <button class="action-btn" onclick="document.getElementById('import-file').click()">
             <i class="ti ti-upload"></i> Restore from backup
           </button>
+          ${Store.get('preRestore') ? `<button class="action-btn" id="undo-restore" onclick="FORGE.undoRestore()">
+            <i class="ti ti-arrow-back-up"></i> Undo last restore
+          </button>
+          <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(Store.get('preRestore').takenAt))}.</div>` : ''}
         </details>
         <div class="app-version" id="app-version">FORGE ${APP_VERSION}</div>
       </div>
@@ -5186,9 +5410,26 @@ Store.saveActiveWorkout({
     } catch (e) {}
   }
 
+  // The body weight box read back (v0.52). null: unchanged from what it
+  // showed, so the stored number stands (no kg rounding drift). 'bad': not a
+  // body weight. Otherwise the new weight in lb.
+  const BW_MIN_LB = 50, BW_MAX_LB = 800;
+  function bodyWeightTyped(text, current) {
+    const v = parseFloat(text);
+    if (!isFinite(v)) return 'bad';
+    if (Math.abs(v - shownW(current)) < 1e-9) return null;
+    const lb = storedW(v);
+    return lb >= BW_MIN_LB - 0.5 && lb <= BW_MAX_LB + 0.5 ? lb : 'bad';   // the kg ends of the range round
+  }
+
   function saveSettings() {
-    const typed = parseFloat(document.getElementById('settings-bw').value);
-    const bw = typed ? storedW(typed) : 180;
+    const cur = Store.getSettings().bodyWeight || 180;
+    const typed = bodyWeightTyped(document.getElementById('settings-bw').value, cur);
+    if (typed === 'bad') {
+      alert(`Enter your body weight in ${wUnit()}, between ${fmtLoad(shownW(BW_MIN_LB))} and ${fmtLoad(shownW(BW_MAX_LB))}.`);
+      return;
+    }
+    const bw = typed === null ? cur : typed;
     state.bodyWeight = bw;
 
     // Merge into the saved settings. The old version wrote only these two
@@ -5214,6 +5455,15 @@ Store.saveActiveWorkout({
       settings: Store.getSettings(),
       completedDays: Store.getCompletedDays()
     };
+    // v0.52: anything FORGE couldn't read and set aside goes along, untouched.
+    const aside = {};
+    try {
+      const keys = Sandbox.on ? Object.keys(Sandbox.data).map(k => 'forge_' + k) : Object.keys(localStorage);
+      keys.filter(k => /^forge_\w+_unreadable_\d+$/.test(k)).forEach(k => {
+        aside[k] = Sandbox.on ? Sandbox.data[k.slice(6)] : localStorage.getItem(k);
+      });
+    } catch (e) {}
+    if (Object.keys(aside).length) data.unreadable = aside;
     const json = JSON.stringify(data, null, 2);
     const stamp = todayLocal();
 
@@ -5308,11 +5558,11 @@ Store.saveActiveWorkout({
       try {
         const data = JSON.parse(e.target.result);
 
-        // Validate structure
-        const validKeys = ['logs', 'prs', 'settings', 'completedDays'];
-        const found = validKeys.filter(k => data[k] !== undefined);
-        if (found.length === 0) {
-          alert('Invalid backup file. No recognized data found.');
+        // Validate structure (v0.52: every part is checked before anything
+        // is written, so a bad file can't half-replace what's on the phone)
+        const bad = backupProblem(data);
+        if (bad) {
+          alert('That file isn\u2019t a FORGE backup FORGE can restore (' + bad + '). Nothing was changed.');
           input.value = '';
           return;
         }
@@ -5323,14 +5573,23 @@ Store.saveActiveWorkout({
         if (data.settings) parts.push('settings');
         if (data.completedDays) parts.push('calendar history');
 
-        if (!confirm(`This will replace your current: ${parts.join(', ')}.\n\nContinue?`)) {
+        if (!confirm(`This will replace your current: ${parts.join(', ')}.\n\nWhat's on the phone now is kept, and Undo last restore in Settings brings it back.\n\nContinue?`)) {
           input.value = '';
           return;
         }
 
-        if (data.logs) Store.saveLogs(data.logs);
-        if (data.prs) Store.savePRs(data.prs);
-        if (data.completedDays) Store.set('completedDays', data.completedDays);
+        // The phone's own data, kept whole before the first write.
+        const before = snapshotData();
+        if (!Store.set('preRestore', before)) {
+          alert('FORGE couldn\u2019t keep a copy of what\u2019s on the phone, so nothing was restored. Free up some space and try again.');
+          input.value = '';
+          return;
+        }
+        try {
+        const ok = [];
+        if (data.logs) ok.push(Store.saveLogs(data.logs));
+        if (data.prs) ok.push(Store.savePRs(data.prs));
+        if (data.completedDays) ok.push(Store.set('completedDays', data.completedDays));
         if (data.settings) {
           // A backup from before v0.43 has no program or figure: keep this phone's.
           const mine = Store.getSettings();
@@ -5341,12 +5600,13 @@ Store.saveActiveWorkout({
           ['bodyWeight', 'weightUnit', 'distUnit'].forEach(k => {
             if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
           });
-          Store.saveSettings(data.settings);
+          ok.push(Store.saveSettings(data.settings));
           state.bodyWeight = data.settings.bodyWeight || 180;
           state.weightUnit = data.settings.weightUnit || 'lbs';
           state.distUnit = data.settings.distUnit === 'km' ? 'km' : 'mi';
           state.sheetsUrl = Sandbox.on ? '' : (FORGE_DATA.sheetsWebhookUrl || '');
         }
+        if (ok.some(x => !x)) throw new Error('write failed');   // before anything reads the half-written mix
 
         migrateSizeShift();   // a backup from before v0.33 carries the old size names
         state.workoutSize = Store.getSettings().workoutSize || 'normal';
@@ -5359,6 +5619,16 @@ Store.saveActiveWorkout({
         rebuildBwPRs();
         migratePerHand();
         refreshCycle();
+        } catch (err) {
+          Store.remove('preRestore');   // frees the room the put-back needs; before is still in memory
+          const back = putBack(before);
+          if (!back) Store.set('preRestore', before);
+          alert(back ? 'The restore didn\u2019t finish, so FORGE put back what was on the phone.'
+            : 'The restore didn\u2019t finish and the phone is too full to put everything back. Free up some space, then tap Undo last restore under Advanced.');
+          input.value = '';
+          renderTab('settings');
+          return;
+        }
         alert('Data imported successfully.');
         renderTab('home');
       } catch (err) {
@@ -5367,6 +5637,69 @@ Store.saveActiveWorkout({
       input.value = '';
     };
     reader.readAsText(file);
+  }
+
+  // ===== RESTORE SAFETY (v0.52) =====
+  // What a restore would write, checked part by part. Returns a short reason,
+  // or '' when the file is fine.
+  function backupProblem(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return 'not a backup';
+    const keys = ['logs', 'prs', 'settings', 'completedDays'];
+    if (!keys.some(k => data[k] !== undefined && data[k] !== null)) return 'no workouts, records, settings or calendar in it';
+    const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+    if (data.logs != null) {
+      if (!isObj(data.logs)) return 'the workouts are damaged';
+      for (const day of Object.keys(data.logs)) {
+        const list = data.logs[day];
+        if (!Array.isArray(list)) return 'the workouts are damaged';
+        for (const e of list) {
+          if (!isObj(e) || !Array.isArray(e.exercises)) return 'the workouts are damaged';
+          if (e.exercises.some(x => !isObj(x) || !Array.isArray(x.sets))) return 'the workouts are damaged';
+        }
+      }
+    }
+    if (data.prs != null && !isObj(data.prs)) return 'the records are damaged';
+    if (data.settings != null && !isObj(data.settings)) return 'the settings are damaged';
+    if (data.completedDays != null) {
+      if (!Array.isArray(data.completedDays) || data.completedDays.some(c => !isObj(c) || typeof c.date !== 'string')) return 'the calendar is damaged';
+    }
+    return '';
+  }
+
+  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays'];
+  // The four parts exactly as stored (null where the phone has none).
+  function snapshotData() {
+    const out = { takenAt: new Date().toISOString() };
+    RESTORE_KEYS.forEach(k => { out[k] = Store.get(k); });
+    return out;
+  }
+  function putBack(snap) {
+    let all = true;
+    RESTORE_KEYS.forEach(k => {
+      if (snap[k] === null || snap[k] === undefined) Store.remove(k);
+      else if (!Store.set(k, snap[k])) all = false;
+    });
+    const s = Store.getSettings();
+    state.bodyWeight = s.bodyWeight || 180;
+    state.weightUnit = s.weightUnit || 'lbs';
+    state.distUnit = s.distUnit === 'km' ? 'km' : 'mi';
+    state.workoutSize = s.workoutSize || 'normal';
+    applyProgram(s.program);
+    state.pickedDayId = null;
+    applyBwModes();
+    refreshCycle();
+    return all;
+  }
+
+  // Settings > Advanced: put back what was on the phone before the last restore.
+  function undoRestore() {
+    const snap = Store.get('preRestore');
+    if (!snap) return;
+    if (!confirm('Put back what was on the phone before the last restore? What the restore brought in goes.')) return;
+    if (!putBack(snap)) { alert('The phone is too full to put everything back. Free up some space and try again.'); renderTab('settings'); return; }
+    Store.remove('preRestore');
+    alert('Done. FORGE is back to how it was before the restore.');
+    renderTab('home');
   }
   
   function clearToday() {
@@ -5496,6 +5829,7 @@ Store.saveActiveWorkout({
     clearToday,
     toggleWorkoutDetail,
     importData,
+    undoRestore,
     resumeWorkout,
     openPlateCalc,
     closePlateCalc,
