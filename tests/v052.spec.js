@@ -91,12 +91,21 @@ test('50: finishing twice saves one workout', async ({ page }) => {
 });
 
 // ---- 49: unreadable history is kept, not overwritten ----
-test('49: unreadable workouts are copied aside before anything is written', async ({ page }) => {
+test('49: unreadable workouts are copied aside, the app says so, and a backup carries the copy', async ({ page }, info) => {
+  const seen = dialogs(page);
   await seeded(page, { raw: { forge_logs: '{"push-a": [broken' } });
+  await expect.poll(() => seen.some(m => /couldn.t read some of your saved data/.test(m))).toBe(true);
   const keys = await page.evaluate(() => Object.keys(localStorage));
   const copy = keys.find(k => /^forge_logs_unreadable_\d+$/.test(k));
   expect(copy).toBeTruthy();
   expect(await page.evaluate(k => localStorage.getItem(k), copy)).toBe('{"push-a": [broken');
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.locator('#settings-advanced > summary').click();
+  const dl = page.waitForEvent('download');
+  await page.locator('.action-btn', { hasText: 'Back up data' }).click();
+  const file = info.outputPath('backup.json');
+  await (await dl).saveAs(file);
+  expect(JSON.parse(fs.readFileSync(file, 'utf8')).unreadable[copy]).toBe('{"push-a": [broken');
 });
 
 // ---- 59: restore checks the file and can be undone ----
@@ -111,6 +120,28 @@ test('59: a damaged backup is turned away and nothing changes', async ({ page },
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await expect.poll(() => seen.some(m => /Nothing was changed/.test(m))).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('forge_logs'))).toBe(before);
+  expect(await read(page, 'preRestore')).toBeNull();
+});
+
+test('59: a restore that runs out of room puts the phone back', async ({ page }, info) => {
+  const mine = { 'push-a': [entry('push-a', ago(2), [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', completed: true, sets: [benchSet(185, 5)] }])] };
+  await seeded(page, { logs: mine });
+  const before = await page.evaluate(() => localStorage.getItem('forge_logs'));
+  const file = info.outputPath('big.json');
+  fs.writeFileSync(file, JSON.stringify({ logs: {}, prs: { x: { name: 'X', weight: 1 } }, settings: PPL, completedDays: [] }));
+  await page.evaluate(() => {
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === 'forge_prs' && !window.__done) { window.__done = true; throw new DOMException('full', 'QuotaExceededError'); }
+      return orig.call(this, k, v);
+    };
+  });
+  const seen = dialogs(page);
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.locator('#settings-advanced > summary').click();
+  await page.setInputFiles('#import-file', file);
+  await expect.poll(() => seen.some(m => /put back what was on the phone/.test(m))).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('forge_logs'))).toBe(before);
   expect(await read(page, 'preRestore')).toBeNull();
 });
@@ -212,13 +243,36 @@ test('68: a new rep range works the weight out from last time', async ({ page })
   await expect(page.locator('#prog-note')).toContainText('New rep range');
 });
 
-test('68: the planned weight saves exactly, even on kg', async ({ page }) => {
+test('68: the planned weight saves exactly on every set, even on kg', async ({ page }) => {
   await seeded(page, { logs: bench([benchSet(185, 5), benchSet(185, 4)]), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
   await openBench(page);
   await expect(page.locator('#weight-input')).toHaveValue('83.9');
   await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  await expect(page.locator('.set-indicator.done')).toHaveCount(1);
+  await page.locator('#weight-input').waitFor();
+  await expect(page.locator('#weight-input')).toHaveValue('83.9');
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  await expect(page.locator('.set-indicator.done')).toHaveCount(2);
   const saved = await read(page, 'activeWorkout');
-  expect(saved.activeWorkoutLog.exercises.find(e => e.id === 'bb-flat-bench').sets[0].weight).toBe(185);
+  expect(saved.activeWorkoutLog.exercises.find(e => e.id === 'bb-flat-bench').sets.map(x => x.weight)).toEqual([185, 185]);
+});
+
+test('68: four weeks away takes 20% off', async ({ page }) => {
+  const logs = bench([benchSet(185, 5), benchSet(185, 5), benchSet(185, 5), benchSet(185, 5)]);
+  logs['push-a'][0].date = logs['push-a'][0].completedAt = ago(30);
+  await seeded(page, { logs });
+  await openBench(page);
+  await expect(page.locator('#weight-input')).toHaveValue('145');   // 185 × 0.8 = 148, down to 145
+  await expect(page.locator('#prog-note')).toContainText('20% off');
+});
+
+test('68: an old log at high reps converts, capped at 12 reps, instead of reading as a bump', async ({ page }) => {
+  const sets = [benchSet(100, 15), benchSet(100, 15), benchSet(100, 15), benchSet(100, 15)];
+  const logs = { 'push-a': [entry('push-a', ago(1), [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', completed: true, sets }])] };
+  await seeded(page, { logs });
+  await openBench(page);
+  await expect(page.locator('#weight-input')).toHaveValue('120');   // 100 × 1.4 / 1.167
+  await expect(page.locator('#prog-note')).toContainText('New rep range');
 });
 
 // ---- 73: a swapped day doesn't skip the scheduled one ----
