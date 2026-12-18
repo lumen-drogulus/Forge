@@ -104,3 +104,29 @@ Covers storage, backup, migrations and units. 18 points, $0.85. Raw answer: `for
 | 65 | Rebuilt records get today's date when a set has no time stamp; the list of per-hand moves is fixed at load | Partly | Phase 2 | awaiting ruling | |
 | 66 | The Phase 2 storage plan is missing: fail-closed load, one file with queued writes, an immediate save per set, real phone restore tests, snapshots before migrations | Mostly agree; it fairly calls "Rare on today's storage" in 49 wishful | Phase 2 | awaiting ruling | |
 | 67 | Eight testable rules for Phase 2 storage (versioned file, safe write order with a spare copy, save before the screen moves on, sets that describe themselves, migrations on a copy, all-or-nothing restore, a tested phone restore, a sandbox that never touches real data) | Mostly agree; a good checklist for the native storage work | Phase 2 | awaiting ruling | |
+
+## Review 5: program engine (Neon, Dec 18, 2026, high thinking, 65,536 tokens of room)
+
+Covers programs.js, data.js, the quiz, cycle order, prescriptions and prefill. 19 points, $0.90. Full record: `forge/gemini-review/neon_program_engine_review.md`.
+
+| # | Point (short) | Claude's take | When | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 68 | Fatal flaw: no progression. Reps open at the bottom of the range every session, weight prefill ignores rep range and time off, so a goal switch or a month away replays the old heavy weight. RPE and warm-up sets are never explained | Agree, checked: `getDefaultReps("8-12")` returns 8 and Last time takes the heaviest past weight with no date check. This is the biggest gap for strangers | Before testers | awaiting ruling | |
+| 69 | "The new program starts at its first day" is false when you switch back to a program used before; it resumes mid-cycle | Agree, checked `deriveCycleIndex()` | Before testers | awaiting ruling | |
+| 70 | The quiz's Pick my own screen says your goal sets the reps on every program, but PH-PPL ignores the goal | Agree; PH-PPL should drop out of the stranger quiz or carry its own note | Before testers | awaiting ruling | |
+| 71 | The brief and code comments call the program format ready for custom programs and equipment checks, and my takes on 34 and 36 went easy | Partly: "done" meant shipped, not future-proof; fair on 36 given 75 | Note | awaiting ruling | |
+| 72 | Program and quiz tests check the data shape and happy paths, and miss the bugs in 69, 73 to 81 | Agree | Before testers | awaiting ruling | |
+| 73 | Swapping today's day for the next one serves that same day again next time and skips the original | Agree, checked: the swap stores today's slot, so the cycle moves one past it, to the day just done | Before testers | awaiting ruling | |
+| 74 | The quiz gives "New to it" barbell lifts at 3 days while "Coming back" gets the 2-day machine restart; new lifters at 4 to 6 days go straight to barbell splits; Skip lands on barbell Full Body 3 | Agree it's backwards at 3 days, checked `quizProgram()`; the rest is a product call | Before testers | awaiting ruling | |
+| 75 | Goal templates stamped on every day: high-rep deadlifts and front squats at RPE 8-9 on 60 s rest, RPE 9 for beginners on Get stronger, Pull day uses the pressing warm-up, tips that contradict the goal | Agree; builds past 36 | Before testers | awaiting ruling | |
+| 76 | Add exercise can pull PH-PPL's to-failure and timed versions onto another program, and shows one rep scheme then adds another | Agree, checked `allMoveDefs()` searches other programs before the clean library | Before testers | awaiting ruling | |
+| 77 | Leaving the recap through the bottom tabs leaves the finished workout showing as In progress and blocks Change program until you tap Done | Likely, checked `completeWorkout()` never clears it; needs a phone check | Before testers | awaiting ruling | |
+| 78 | Picking the scheduled day again after trying another leaves it marked Swapped in | Agree, checked the picker | Small | awaiting ruling | |
+| 79 | Retake the quiz has no cancel, and Skip replaces your program with Full Body 3 | Agree | Small | awaiting ruling | |
+| 80 | Changing program or goal resets saved assist/added modes until restart, which can wipe a weighted record | Agree; new evidence for 33 | Before testers | awaiting ruling | |
+| 81 | Smaller bugs: Last time mixes the heaviest weight with the last set's reps; skipping one move blocks Complete; "max ea" opens at 0 reps; 0-lb core moves never show progress | Agree, checked the first two | Before testers | awaiting ruling | |
+| 82 | Swap-a-move will break: moves matched by position, no movement patterns on moves, days named after a move, timed moves given rep counts after a swap | Agree; this is the design list for swap-a-move | Before swap-a-move | awaiting ruling | |
+| 83 | Equipment question: every stranger preset needs a full commercial gym, 17 machines share one tag, some moves mis-tagged, no dumbbell-only or bodyweight plan | Agree; the equipment question needs new presets, not just a filter | Before the equipment question | awaiting ruling | |
+| 84 | Custom builder will break: programs hard-coded, sessions dropped when a day disappears, load errors crash the app, Light can serve more moves than Normal | Agree; Phase 5 or later | Before the builder | awaiting ruling | |
+| 85 | New evidence for 34 (recaps re-graded by today's goal) and 47 (fresh install shows PH-PPL behind the splash) | Agree | See 34, 47 | awaiting ruling | |
+| 86 | Premise: six fixed splits plus a quiz isn't guidance. Strangers quit over starting weight, when to add weight, swaps and coming back after time off | Mostly agree: progression and ramp-back matter more than more splits | Your call | awaiting ruling | |
