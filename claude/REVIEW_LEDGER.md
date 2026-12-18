@@ -130,3 +130,13 @@ Covers programs.js, data.js, the quiz, cycle order, prescriptions and prefill. 1
 | 84 | Custom builder will break: programs hard-coded, sessions dropped when a day disappears, load errors crash the app, Light can serve more moves than Normal | Agree; Phase 5 or later | Before the builder | awaiting ruling | |
 | 85 | New evidence for 34 (recaps re-graded by today's goal) and 47 (fresh install shows PH-PPL behind the splash) | Agree | See 34, 47 | awaiting ruling | |
 | 86 | Premise: six fixed splits plus a quiz isn't guidance. Strangers quit over starting weight, when to add weight, swaps and coming back after time off | Mostly agree: progression and ramp-back matter more than more splits | Your call | awaiting ruling | |
+
+## Review 6: progression weak spots (Neon, Dec 18, 2026, medium thinking)
+
+Source: a Collaborate consult from the Forge channel on three weak spots in v0.52's double progression. Cost $0.04.
+
+| # | Point (short) | Claude's take | Weight | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 87 | Small lifts: a 5 lb step is a big jump on a light curl, but percentage steps give weights nobody can load. Keep 5 lb and widen the ranges (12-15 raises and curls, 8-12 dumbbell presses and rows) | Agree, Neon's fix beat a scaled step | Before testers | done (v0.53, PR #43) | Dec 18: "All good. Some gyms may have 2.5's but it's not common. As long as they can type it in, it should be fine." |
+| 88 | No deload. A stall is 3 sessions in a row at the same weight with no gain in total reps; then 10% off, rounded to a loadable weight, and rebuild | Agree, better than "two bad sessions" | Before testers | done (v0.53, PR #43) | Dec 18: "All good" |
+| 89 | One short set (10, 10, 9) holds the weight: keep the strict gate | Agree | Same | done (unchanged, v0.52 already strict) | Dec 18: "All good" |
