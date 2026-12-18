@@ -49,9 +49,9 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 |---|---|---|---|---|---|
 | 25 | Fatal flaw: the app can't just be wrapped. Storage is read at load time, the service worker would fight the store build, browser pop-ups, no sound when the phone locks, backup download fails inside the app | Agree in substance, checked: Phase 2 is a storage and startup rewrite, not a wrap. The App Store rejection claim over the pop-ups is overstated, but they should go native anyway | Phase 2 | awaiting ruling | |
 | 26 | The quiz doesn't say the female figure isn't drawn; Claude said it did | Agree, checked. My mistake: the note is only in Settings | Before testers | awaiting ruling | |
-| 27 | Switching lb to kg and back changes body weight (180 becomes 179.897) | Agree, checked in `setUnits()` | Small | awaiting ruling | |
+| 27 | Switching lb to kg and back changes body weight (180 becomes 179.897) | Agree, checked in `setUnits()` | Small | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 28 | Rest timer tones stop when the phone locks; vibrate doesn't exist on iPhone | Agree: needs native notifications in the store app | Phase 2 | awaiting ruling | |
-| 29 | App text promises "delete a workout", which doesn't exist | Agree, checked: two places | Small | awaiting ruling | |
+| 29 | App text promises "delete a workout", which doesn't exist | Agree, checked: two places | Small | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 30 | Brief's file map was wrong | Half right: `app.js` is 5,515 lines, not 1,560; the storage wording was wrong and is fixed | Done in PR #40 | done | |
 | 31 | Backup test's version check proves nothing | Agree | Small | awaiting ruling | |
 | 32 | Home backup nudge returns while export is hidden; in the store app a failed download still counts as backed up | Partly: the nudge waits on the Capacitor call by your choice; the false "backed up" is real | Phase 2 | awaiting ruling | |
@@ -60,11 +60,11 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 | 35 | Quiz skips units and body weight, so a kg lifter starts in lb at 180 lb | Agree on units and body weight. The "figure never used" claim needs a check (only one figure exists today) | Before testers | awaiting ruling | |
 | 36 | 60 to 70 second rest on heavy main lifts is too short for lifters over 40 | Partly: short for heavy 5s, "unsafe" is overstated; your call on longer rest for main lifts | Before testers | awaiting ruling | |
 | 37 | Own domain in Phase 1 no longer makes sense with store-only testers | Agree; it's a charter line, so your call. Suggested: drop the move, add a domain and one-page site for the store listing at listing time | Your call | ruled Dec 18 | "Ok your choice works" (Dec 18): domain move dropped from Phase 1; listing domain is a small open item |
-| 38 | Timed carries vanish from history, trends and recaps; a longer carry shows "+0 reps" | Agree, checked: their sets store 0 reps and history drops 0-rep sets | Before testers | awaiting ruling | |
+| 38 | Timed carries vanish from history, trends and recaps; a longer carry shows "+0 reps" | Agree, checked: their sets store 0 reps and history drops 0-rep sets | Before testers | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 39 | A storage error or a bad backup file can freeze the app on the splash screen | Agree; the freeze is the worst part | Phase 2 | awaiting ruling | |
 | 40 | A workout left open across an app update can log sets to the wrong move | Agree; matters from the first store update | Phase 2 | awaiting ruling | |
 | 41 | Move names and links go into the page unescaped | Partly: low risk with built-in data, real once backups or custom moves carry text | Phase 2 | awaiting ruling | |
-| 42 | History says "lb moved" on kg phones | Agree, checked | Small | awaiting ruling | |
+| 42 | History says "lb moved" on kg phones | Agree, checked | Small | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 43 | Double tap on a panel can leave the app; no Android back button handling | Agree; the back button is a must for the Android build | Phase 2 | awaiting ruling | |
 | 44 | Clear all data leaves units and size showing the old values until restart | Agree | Small | awaiting ruling | |
 | 45 | Tests skip the fresh-install quiz, phones and iPhone, and missed 27, 33, 38, 42 | Agree | Phase 2 | awaiting ruling | |
@@ -86,7 +86,7 @@ Covers storage, backup, migrations and units. 18 points, $0.85. Raw answer: `for
 
 | # | Point (short) | Claude's take | When | Status | Jonny's ruling |
 |---|---|---|---|---|---|
-| 50 | Fatal flaw: Complete marks the workout done before it saves, so a failed save lets the next screen lock delete the only copy. Restoring a backup overwrites live data before checking it, with no way back | Agree, checked: `workoutPhase = 'complete'` is set one line before the save, and `importData()` writes before its migrations run | Before testers | awaiting ruling | |
+| 50 | Fatal flaw: Complete marks the workout done before it saves, so a failed save lets the next screen lock delete the only copy. Restoring a backup overwrites live data before checking it, with no way back | Agree, checked: `workoutPhase = 'complete'` is set one line before the save, and `importData()` writes before its migrations run | Before testers | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 51 | History, recaps and charts rank kg lifts on numbers rounded to 0.1 kg, so two different lifts can tie | Partly: real, but small in practice | Phase 2 | awaiting ruling | |
 | 52 | Workouts aren't truly the one source of truth: manual calendar entries have no workout behind them, and records are written during an unfinished workout, so a dropped workout leaves a record behind | Agree | Phase 2 | awaiting ruling | |
 | 53 | "A backup holds everything" overstates it: an open workout, the last-backup date and What's new aren't in it | Partly: the wording should change; the missing pieces are minor | Small | awaiting ruling | |
@@ -95,11 +95,11 @@ Covers storage, backup, migrations and units. 18 points, $0.85. Raw answer: `for
 | 56 | Reading the display text as the data format breaks the day that text changes | Agree; same fix as 55 | Phase 2 | awaiting ruling | |
 | 57 | Rebuilding records uses the move's current weight mode, so switching a move back to plain bodyweight can delete its weighted record | Agree; new evidence for 33, needs a test | Before testers | awaiting ruling | |
 | 58 | Workouts dated after today drop off the calendar, which can happen after flying west | Partly: checked the filter; rare, but the loss is permanent for manual entries | Phase 2 | awaiting ruling | |
-| 59 | A quick double tap on Complete can save the workout twice; sessions are matched by their finish time | Agree | Before testers | awaiting ruling | |
+| 59 | A quick double tap on Complete can save the workout twice; sessions are matched by their finish time | Agree | Before testers | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 60 | If the sandbox can't start, the app opens on real data with no warning | Agree, checked | Small | awaiting ruling | |
 | 61 | Restoring a backup keeps an open workout and doesn't rebuild records | Agree; new evidence for 39 | Phase 2 | awaiting ruling | |
 | 62 | An old migration lowers workout size whenever a setting is missing | Needs a check | Small | awaiting ruling | |
-| 63 | Negative body weight is accepted, and pressing Save in Settings on a kg phone drifts body weight | Agree, checked `saveSettings()`; new evidence for 27 | Before testers | awaiting ruling | |
+| 63 | Negative body weight is accepted, and pressing Save in Settings on a kg phone drifts body weight | Agree, checked `saveSettings()`; new evidence for 27 | Before testers | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 64 | The quiz flag is set before a restore finishes, so a restore can be followed by the quiz overwriting the program | Agree; matters once storage is async in Phase 2 | Phase 2 | awaiting ruling | |
 | 65 | Rebuilt records get today's date when a set has no time stamp; the list of per-hand moves is fixed at load | Partly | Phase 2 | awaiting ruling | |
 | 66 | The Phase 2 storage plan is missing: fail-closed load, one file with queued writes, an immediate save per set, real phone restore tests, snapshots before migrations | Mostly agree; it fairly calls "Rare on today's storage" in 49 wishful | Phase 2 | awaiting ruling | |
@@ -111,13 +111,13 @@ Covers programs.js, data.js, the quiz, cycle order, prescriptions and prefill. 1
 
 | # | Point (short) | Claude's take | When | Status | Jonny's ruling |
 |---|---|---|---|---|---|
-| 68 | Fatal flaw: no progression. Reps open at the bottom of the range every session, weight prefill ignores rep range and time off, so a goal switch or a month away replays the old heavy weight. RPE and warm-up sets are never explained | Agree, checked: `getDefaultReps("8-12")` returns 8 and Last time takes the heaviest past weight with no date check. This is the biggest gap for strangers | Before testers | awaiting ruling | |
-| 69 | "The new program starts at its first day" is false when you switch back to a program used before; it resumes mid-cycle | Agree, checked `deriveCycleIndex()` | Before testers | awaiting ruling | |
+| 68 | Fatal flaw: no progression. Reps open at the bottom of the range every session, weight prefill ignores rep range and time off, so a goal switch or a month away replays the old heavy weight. RPE and warm-up sets are never explained | Agree, checked: `getDefaultReps("8-12")` returns 8 and Last time takes the heaviest past weight with no date check. This is the biggest gap for strangers | Before testers | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
+| 69 | "The new program starts at its first day" is false when you switch back to a program used before; it resumes mid-cycle | Agree, checked `deriveCycleIndex()` | Before testers | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 70 | The quiz's Pick my own screen says your goal sets the reps on every program, but PH-PPL ignores the goal | Agree; PH-PPL should drop out of the stranger quiz or carry its own note | Before testers | awaiting ruling | |
 | 71 | The brief and code comments call the program format ready for custom programs and equipment checks, and my takes on 34 and 36 went easy | Partly: "done" meant shipped, not future-proof; fair on 36 given 75 | Note | awaiting ruling | |
 | 72 | Program and quiz tests check the data shape and happy paths, and miss the bugs in 69, 73 to 81 | Agree | Before testers | awaiting ruling | |
-| 73 | Swapping today's day for the next one serves that same day again next time and skips the original | Agree, checked: the swap stores today's slot, so the cycle moves one past it, to the day just done | Before testers | awaiting ruling | |
-| 74 | The quiz gives "New to it" barbell lifts at 3 days while "Coming back" gets the 2-day machine restart; new lifters at 4 to 6 days go straight to barbell splits; Skip lands on barbell Full Body 3 | Agree it's backwards at 3 days, checked `quizProgram()`; the rest is a product call | Before testers | awaiting ruling | |
+| 73 | Swapping today's day for the next one serves that same day again next time and skips the original | Agree, checked: the swap stores today's slot, so the cycle moves one past it, to the day just done | Before testers | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
+| 74 | The quiz gives "New to it" barbell lifts at 3 days while "Coming back" gets the 2-day machine restart; new lifters at 4 to 6 days go straight to barbell splits; Skip lands on barbell Full Body 3 | Agree it's backwards at 3 days, checked `quizProgram()`; the rest is a product call | Before testers | fix release | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 75 | Goal templates stamped on every day: high-rep deadlifts and front squats at RPE 8-9 on 60 s rest, RPE 9 for beginners on Get stronger, Pull day uses the pressing warm-up, tips that contradict the goal | Agree; builds past 36 | Before testers | awaiting ruling | |
 | 76 | Add exercise can pull PH-PPL's to-failure and timed versions onto another program, and shows one rep scheme then adds another | Agree, checked `allMoveDefs()` searches other programs before the clean library | Before testers | awaiting ruling | |
 | 77 | Leaving the recap through the bottom tabs leaves the finished workout showing as In progress and blocks Change program until you tap Done | Likely, checked `completeWorkout()` never clears it; needs a phone check | Before testers | awaiting ruling | |
