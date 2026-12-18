@@ -186,11 +186,11 @@ test('arm fix: a Volume Push started before the update keeps its sets on the rig
   await page.locator('.resume-card').click();
   await expect(page.locator('.workout-overview-list')).toBeVisible();
   const rows = page.locator('.wo-item');
-  await expect(rows).toHaveCount(11);
-  await expect(rows.nth(6)).toContainText('Behind-the-Body Cable Curl');
-  await expect(rows.nth(8)).toContainText('Back Extension');
+  await expect(rows).toHaveCount(12);   // the warm-up row, then the 11 moves
+  await expect(rows.nth(7)).toContainText('Behind-the-Body Cable Curl');
+  await expect(rows.nth(9)).toContainText('Back Extension');
   // Log a set on Back Extension: it lands on back-extension, not the reverse curl.
-  await rows.nth(8).click();
+  await rows.nth(9).click();
   await page.locator('#weight-input').fill('45');
   await page.locator('#reps-input').fill('12');
   await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
