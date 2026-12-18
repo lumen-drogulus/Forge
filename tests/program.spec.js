@@ -7,20 +7,25 @@
 // differences allowed are the two new fields: role on a day's exercises and
 // equip on every move. If PH-PPL is ever changed on purpose, this test is the
 // one to update: rebuild the snapshot and say so in the pull request.
+//
+// v0.53 changed PH-PPL on purpose. Rather than a new snapshot, the v0.41 one
+// is kept and V053 below lists every change, so the test still proves that
+// nothing else moved: small-lift rep ranges, the arm moves swapped onto their
+// matching days, and Volume Push / Volume Pull extended minutes.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const NEW_FIELDS = ['role', 'equip'];
+const NEW_FIELDS = ['role', 'equip', 'small'];
 
 function load() {
   const ctx = { window: {} };
   vm.createContext(ctx);
   const files = ['js/config.js', 'js/data.js', 'js/programs.js'];
   const src = files.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
-  vm.runInContext(src + '\n;this.out = { FORGE_DATA, MOVES, GOALS, ROLES, EQUIPMENT, PROGRAMS, WARMUPS, QUIZ_GOALS, applyProgram };', ctx);
+  vm.runInContext(src + '\n;this.out = { FORGE_DATA, MOVES, GOALS, ROLES, EQUIPMENT, PROGRAMS, WARMUPS, QUIZ_GOALS, SMALL_LIFT_REPS, applyProgram, buildProgram };', ctx);
   return ctx.out;
 }
 
@@ -29,13 +34,39 @@ function strip(v) {
   return JSON.parse(JSON.stringify(v, (k, val) => (NEW_FIELDS.includes(k) ? undefined : val)));
 }
 
-test('PH-PPL builds exactly what v0.41 had', () => {
+// Every intended change to PH-PPL since v0.41, applied to the v0.41 snapshot.
+function V053(g) {
+  const w = g.workouts;
+  const ex = (day, id) => w[day].exercises.find(e => e.id === id);
+  const at = (day, id) => w[day].exercises.findIndex(e => e.id === id);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  // Small lifts (SMALL_LIFT_REPS): isolations 12-15, dumbbell presses and rows 8-12.
+  [['pull-a', 'chest-supported-row', '8-12'], ['pull-a', 'bb-curls', '12-15'], ['pull-a', 'preacher-curl', '12-15'],
+   ['legs-a', 'seated-leg-curl', '12-15'], ['push-b', 'db-incline-press', '8-12'], ['pull-b', 'face-pulls', '12-15'],
+   ['pull-b', 'db-hammer-curls', '12-15'], ['legs-b', 'lying-leg-curl', '12-15'], ['legs-b', 'leg-extension', '12-15'],
+   ['back-core', 'chest-supported-row', '8-12'], ['back-core', 'face-pulls', '12-15']]
+    .forEach(([d, id, r]) => { ex(d, id).reps = r; });
+  // Heavy Push and Heavy Pull trade their tier 3 arm move (both power days).
+  const curl = Object.assign(clone(ex('push-a', 'incline-db-curl')), { reps: '12-15' });
+  const skull = Object.assign(clone(ex('pull-a', 'ez-skull-crusher')), { reps: '12-15' });
+  w['push-a'].exercises[at('push-a', 'incline-db-curl')] = skull;
+  w['pull-a'].exercises[at('pull-a', 'ez-skull-crusher')] = curl;
+  // Volume Push's two curls replace Volume Pull's tier 3 Tricep Pushdown (both hypertrophy days).
+  const moved = ['cable-curl-behind', 'ez-reverse-curl'].map(id => clone(ex('push-b', id)));
+  w['push-b'].exercises = w['push-b'].exercises.filter(e => !['cable-curl-behind', 'ez-reverse-curl'].includes(e.id));
+  w['pull-b'].exercises.splice(at('pull-b', 'tricep-pushdown'), 1, ...moved);
+  w['push-b'].minutesBySize.extended = 84;
+  w['pull-b'].minutesBySize.extended = 110;
+  return g;
+}
+
+test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53 changes', () => {
   const { FORGE_DATA } = load();
   // v0.43 added allDays and program (lookups for other programs' days), and
   // workouts carries the other programs' days after PH-PPL's own.
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
-  const golden = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'));
+  const golden = V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8')));
   const built = strip(data);
   const own = Object.keys(golden.workouts);
   expect(Object.keys(built.workouts).slice(0, own.length)).toEqual(own);
@@ -109,7 +140,7 @@ test('every preset builds under every quiz goal, and keeps reps from the goal', 
         expect(w.exercises.filter(e => e.tier === 1).length, pid + ' ' + d.id + ' light').toBeGreaterThanOrEqual(3);
         for (const e of w.exercises) {
           const slot = p.days[d.id].exercises.find(s => s.move === e.id);
-          if (slot.reps === undefined) expect(e.reps).toBe(GOALS[q.id].roles[slot.role].reps);
+          if (slot.reps === undefined && !MOVES[e.id].small) expect(e.reps).toBe(GOALS[q.id].roles[slot.role].reps);
           expect(MOVES[e.id].kb, pid + ' kettlebell move').toBeFalsy();
         }
         expect(w.minutesBySize.normal).toBeGreaterThan(w.minutesBySize.light);
@@ -129,4 +160,53 @@ test('every preset builds under every quiz goal, and keeps reps from the goal', 
   }
   applyProgram(null);
   expect(FORGE_DATA.program.id).toBe('ph-ppl');
+});
+
+// ---- v0.53: small lifts earn the jump with reps ----
+test('v0.53: every small lift on every program and goal runs its wider range', () => {
+  const { MOVES, PROGRAMS, GOALS, SMALL_LIFT_REPS, buildProgram } = load();
+  expect(SMALL_LIFT_REPS).toEqual({ isolation: [12, 15], dumbbell: [8, 12] });
+  let seen = { isolation: 0, dumbbell: 0 };
+  for (const p of Object.values(PROGRAMS)) {
+    for (const goal of Object.keys(GOALS)) {
+      const b = buildProgram(p, goal);
+      for (const w of Object.values(b.workouts)) {
+        for (const e of w.exercises) {
+          const kind = MOVES[e.id].small;
+          if (!kind) continue;
+          seen[kind]++;
+          const m = /^(\d+)-(\d+)( ea| each)?$/.exec(e.reps);
+          expect(m, `${p.id} ${w.id} ${e.id} reps ${e.reps}`).toBeTruthy();
+          if (+m[1] >= 15) continue;   // already a wide high-rep range (wrist curls 15-20)
+          expect([+m[1], +m[2]], `${p.id} ${w.id} ${e.id}`).toEqual(SMALL_LIFT_REPS[kind]);
+        }
+      }
+    }
+  }
+  expect(seen.isolation).toBeGreaterThan(0);
+  expect(seen.dumbbell).toBeGreaterThan(0);
+  // The ones the rule names, by kind.
+  for (const id of ['db-curl', 'db-lateral-raise', 'cable-flyes', 'tricep-pushdown', 'ez-skull-crusher']) expect(MOVES[id].small).toBe('isolation');
+  for (const id of ['db-bench-press', 'db-incline-press', 'db-shoulder-press', 'db-row', 'chest-supported-row']) expect(MOVES[id].small).toBe('dumbbell');
+  for (const id of ['bb-flat-bench', 'bb-back-squat', 'bulgarian-split-squat', 'kb-press', 'standing-calf-raise']) expect(MOVES[id].small).toBeUndefined();
+});
+
+test('v0.53: PH-PPL curls are on pull days and tricep work on push days', () => {
+  const { FORGE_DATA, applyProgram } = load();
+  applyProgram({ id: 'ph-ppl', goal: 'general' });
+  const curls = ['incline-db-curl', 'bb-curls', 'preacher-curl', 'cable-curl-behind', 'ez-reverse-curl', 'db-hammer-curls', 'db-curl', 'cable-curl'];
+  const triceps = ['ez-skull-crusher', 'tricep-pushdown', 'cable-oh-tricep-ext', 'cg-bench-press'];
+  const ids = d => FORGE_DATA.workouts[d].exercises.map(e => e.id);
+  for (const d of ['push-a', 'push-b']) expect(ids(d).filter(id => curls.includes(id)), d).toEqual([]);
+  for (const d of ['pull-a', 'pull-b']) expect(ids(d).filter(id => triceps.includes(id)), d).toEqual([]);
+  expect(ids('push-a')).toContain('ez-skull-crusher');
+  expect(ids('pull-a')).toContain('incline-db-curl');
+  expect(ids('pull-b')).toEqual(expect.arrayContaining(['cable-curl-behind', 'ez-reverse-curl', 'db-hammer-curls']));
+  // No other preset split has a curl on a push day or a tricep move on a pull day.
+  const { PROGRAMS } = load();
+  for (const p of Object.values(PROGRAMS)) for (const [id, d] of Object.entries(p.days)) {
+    const moves = d.exercises.map(s => s.move);
+    if (/push/i.test(d.name)) expect(moves.filter(m => curls.includes(m)), p.id + ' ' + id).toEqual([]);
+    if (/pull/i.test(d.name)) expect(moves.filter(m => triceps.includes(m)), p.id + ' ' + id).toEqual([]);
+  }
 });

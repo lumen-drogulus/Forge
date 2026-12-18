@@ -1,0 +1,209 @@
+// v0.53: smarter weight steps (wider ranges on small lifts, a deload after a
+// stall, typed-in weights like 17.5) and PH-PPL's arm moves on matching days.
+const { test, expect } = require('@playwright/test');
+
+const DAY = 86400000;
+const ago = n => new Date(Date.now() - n * DAY).toISOString();
+const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
+const set = (w, r) => ({ weight: w, entered: w, reps: r, repsDisplay: String(r), display: `${w} × ${r}`, timestamp: 1 });
+const entry = (dayId, at, exercises) => ({ dayId, slotId: dayId, size: 'normal', date: at, completedAt: at, durationMin: 60, exercises });
+const move = (id, name, target, sets) => ({ id, name, completed: true, target, sets });
+// Sessions of one move on one day, oldest first: [[daysAgo, target, [[w, r], ...]], ...]
+function history(dayId, id, name, sessions) {
+  return { [dayId]: sessions.map(([n, target, sets]) => entry(dayId, ago(n), [move(id, name, target, sets.map(([w, r]) => set(w, r)))])) };
+}
+
+async function seeded(page, { logs, settings, raw } = {}) {
+  await page.goto('/seed.html');
+  await page.evaluate(([l, s, r]) => {
+    localStorage.clear();
+    if (l) localStorage.setItem('forge_logs', JSON.stringify(l));
+    localStorage.setItem('forge_settings', JSON.stringify(s));
+    localStorage.setItem('forge_seenRelease', JSON.stringify('v9.99'));
+    if (r) Object.keys(r).forEach(k => localStorage.setItem(k, r[k]));
+  }, [logs || null, settings || PPL, raw || null]);
+  await page.goto('/index.html');
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+}
+const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), key);
+const dialogs = page => { page.on('dialog', d => d.accept()); };
+async function open(page, dayId, name) {
+  await page.evaluate(d => FORGE.pickDay(d), dayId);
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await expect(page.locator('.workout-overview-list')).toBeVisible();
+  await page.locator('.wo-item', { hasText: name }).click();
+}
+const BENCH = ['bb-flat-bench', 'Barbell Flat Bench Press'];
+const HAMMER = ['db-hammer-curls', 'Dumbbell Hammer Curls'];
+const RAISE = ['db-lateral-raise', 'Dumbbell Lateral Raises'];
+
+// ---- Rule 1: small lifts run wider ranges, the step stays 5 lb ----
+test('small lift: the curl range is now 12-15, and moving onto it keeps the weight', async ({ page }) => {
+  // Last time hammer curls ran the old "12": 30 lb × 12 on every set.
+  await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12', [[30, 12], [30, 12], [30, 12]]]]) });
+  await open(page, 'pull-b', HAMMER[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('30');   // no jump just for the new range
+  await expect(page.locator('#reps-input')).toHaveValue('12');
+  await expect(page.locator('#prog-note')).toContainText('New rep range');
+});
+
+test('small lift: 15 on every set adds 5 lb; one short set keeps the weight', async ({ page }) => {
+  await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', [[30, 15], [30, 15], [30, 15]]]]) });
+  await open(page, 'pull-b', HAMMER[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('35');
+  await expect(page.locator('#reps-input')).toHaveValue('12');
+  await expect(page.locator('#prog-note')).toContainText('Up 5 lb');
+
+  await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', [[30, 15], [30, 15], [30, 14]]]]) });
+  await open(page, 'pull-b', HAMMER[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('30');
+  await expect(page.locator('#prog-note')).toContainText('Beat it');
+});
+
+test('small lift: the screen shows the new ranges', async ({ page }) => {
+  await seeded(page);
+  await page.evaluate(() => FORGE.pickDay('push-b'));
+  const text = await page.locator('body').innerText();
+  expect(text).toMatch(/Dumbbell Incline Press[\s\S]{0,80}8-12/);
+});
+
+// ---- Rule 3: a typed-in weight like 17.5 ----
+test('17.5 lb: the same weight stays exactly 17.5, and a jump goes to the next 5 lb mark', async ({ page }) => {
+  await seeded(page, { logs: history('push-b', ...RAISE, [[2, '12-15', [[17.5, 15], [17.5, 14], [17.5, 13], [17.5, 12]]]]) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('17.5');
+  await expect(page.locator('#prog-note')).toContainText('17.5 lb');
+  await page.locator('#reps-input').fill('13');
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  await expect(page.locator('.set-indicator.done')).toHaveCount(1);
+  const saved = await read(page, 'activeWorkout');
+  expect(saved.activeWorkoutLog.exercises.find(e => e.id === RAISE[0]).sets[0].entered).toBe(17.5);
+
+  await seeded(page, { logs: history('push-b', ...RAISE, [[2, '12-15', [[17.5, 15], [17.5, 15], [17.5, 15], [17.5, 15]]]]) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('20');
+});
+
+test('17.5 lb: a typed weight over the suggestion is what gets saved', async ({ page }) => {
+  await seeded(page, { logs: history('push-b', ...RAISE, [[2, '12-15', [[20, 12], [20, 12], [20, 12], [20, 12]]]]) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('20');
+  await page.locator('#weight-input').fill('17.5');
+  await page.locator('#reps-input').fill('15');
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  await expect(page.locator('.set-indicator.done')).toHaveCount(1);
+  const saved = await read(page, 'activeWorkout');
+  expect(saved.activeWorkoutLog.exercises.find(e => e.id === RAISE[0]).sets[0].entered).toBe(17.5);
+});
+
+// ---- Rule 2: deload after a stall ----
+test('stall: three sessions at 185 with no gain in total reps drops to 165, fixed reps included', async ({ page }) => {
+  const s = [[5, 5], [5, 5], [5, 4], [5, 4]];
+  const at = w => s.map(([, r], i) => [w, i < 2 ? 5 : r]);
+  await seeded(page, { logs: history('push-a', ...BENCH, [
+    [7, '5', at(185)],                                    // 18
+    [5, '5', [[185, 5], [185, 5], [185, 4], [185, 3]]],   // 17
+    [2, '5', at(185)]                                     // 18: not more than 18
+  ]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('165');   // 185 × 0.9 = 166.5, nearest 5 is 165
+  await expect(page.locator('#reps-input')).toHaveValue('5');
+  await expect(page.locator('#prog-note')).toContainText('No gain in 3 sessions');
+});
+
+test('stall: one more rep in total counts as progress (5,5,5,4,3 then 5,5,5,4,4)', async ({ page }) => {
+  const a = [[185, 5], [185, 5], [185, 5], [185, 4], [185, 3]];
+  const b = [[185, 5], [185, 5], [185, 5], [185, 4], [185, 4]];
+  await seeded(page, { logs: history('push-a', ...BENCH, [[7, '5', a], [5, '5', a], [2, '5', b]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+  await expect(page.locator('#prog-note')).toContainText('Beat it');
+});
+
+test('stall: only two sessions, or a weight change inside the three, is not a stall', async ({ page }) => {
+  const flat = w => [[w, 5], [w, 5], [w, 4], [w, 4]];
+  await seeded(page, { logs: history('push-a', ...BENCH, [[5, '5', flat(185)], [2, '5', flat(185)]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+
+  await seeded(page, { logs: history('push-a', ...BENCH, [[7, '5', flat(180)], [5, '5', flat(185)], [2, '5', flat(185)]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+  await expect(page.locator('#prog-note')).toContainText('Beat it');
+});
+
+test('stall: a small lift always drops at least one 5 lb step (20 to 15)', async ({ page }) => {
+  const flat = [[20, 13], [20, 12], [20, 12], [20, 12]];
+  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', flat], [5, '12-15', flat], [2, '12-15', flat]]) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('15');   // 20 × 0.9 = 18 rounds back to 20, so one step down
+  await expect(page.locator('#reps-input')).toHaveValue('12');
+});
+
+test('stall: 17.5 lb drops to 15', async ({ page }) => {
+  const flat = [[17.5, 13], [17.5, 12], [17.5, 12], [17.5, 12]];
+  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', flat], [5, '12-15', flat], [2, '12-15', flat]]) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('15');
+});
+
+test('stall: on kg the drop rounds to 2.5 kg', async ({ page }) => {
+  const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
+  await seeded(page, { logs: history('push-a', ...BENCH, [[7, '5', flat], [5, '5', flat], [2, '5', flat]]), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('75');   // 83.9 kg × 0.9 = 75.5, nearest 2.5 is 75
+  await expect(page.locator('#prog-note')).toContainText('kg');
+});
+
+// ---- Rule 4: arm moves moved, and a workout in progress survives the update ----
+test('arm fix: a Volume Push started before the update keeps its sets on the right moves', async ({ page }) => {
+  dialogs(page);
+  // v0.52's Volume Push, Extended, in progress: the curls sat at rows 7 and 8.
+  const old = ['pike-pushup', 'db-incline-press', 'cable-flyes', 'db-lateral-raise', 'tricep-pushdown', 'cable-oh-tricep-ext',
+    'cable-curl-behind', 'ez-reverse-curl', 'back-extension', 'crunch-machine', 'cable-lateral-raise'];
+  const log = { dayId: 'push-b', slotId: 'push-b', size: 'extended', date: ago(0),
+    exercises: old.map(id => ({ id, name: id, target: '12-15', sets: [], completed: false })) };
+  log.exercises[6].sets = [set(25, 12)];
+  const active = { dayId: 'push-b', workoutPhase: 'overview', currentExerciseIndex: 0, currentSetIndex: 0, skippedExercises: [], activeWorkoutLog: log, workoutStartTime: Date.now() };
+  await seeded(page, { raw: { forge_activeWorkout: JSON.stringify(active) } });
+  await page.locator('.resume-card').click();
+  await expect(page.locator('.workout-overview-list')).toBeVisible();
+  const rows = page.locator('.wo-item');
+  await expect(rows).toHaveCount(11);
+  await expect(rows.nth(6)).toContainText('Behind-the-Body Cable Curl');
+  await expect(rows.nth(8)).toContainText('Back Extension');
+  // Log a set on Back Extension: it lands on back-extension, not the reverse curl.
+  await rows.nth(8).click();
+  await page.locator('#weight-input').fill('45');
+  await page.locator('#reps-input').fill('12');
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  await expect(page.locator('.set-indicator.done')).toHaveCount(1);
+  const saved = await read(page, 'activeWorkout');
+  const by = id => saved.activeWorkoutLog.exercises.find(e => e.id === id);
+  expect(by('back-extension').sets).toHaveLength(1);
+  expect(by('ez-reverse-curl').sets).toHaveLength(0);
+  expect(by('cable-curl-behind').sets).toHaveLength(1);
+});
+
+test('arm fix: Heavy Pull opens incline curls on what Heavy Push logged', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', 'incline-db-curl', 'Incline Dumbbell Curl', [[3, '10-12', [[25, 12], [25, 12], [25, 11]]]]) });
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('forge_settings')); s.workoutSize = 'extended'; localStorage.setItem('forge_settings', JSON.stringify(s)); });
+  await page.reload();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await open(page, 'pull-a', 'Incline Dumbbell Curl');
+  await expect(page.locator('#weight-input')).toHaveValue('25');
+  // History from Heavy Push is still there.
+  const logs = await read(page, 'logs');
+  expect(logs['push-a'][0].exercises[0].id).toBe('incline-db-curl');
+});
+
+test('version line and What\'s new say v0.53', async ({ page }) => {
+  const logs = history('push-a', ...BENCH, [[2, '5', [[185, 5]]]]);
+  await seeded(page, { logs, raw: { forge_seenRelease: JSON.stringify('v0.52.1') } });
+  await expect(page.locator('body')).toContainText('Deload after a stall');
+  await expect(page.locator('body')).toContainText('Arm work on the right days');
+  await page.locator('#release-ack').click();
+  await page.click('.nav-item[data-tab="settings"]');
+  await expect(page.locator('#app-version')).toHaveText('FORGE v0.53');
+});

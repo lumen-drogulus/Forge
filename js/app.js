@@ -200,7 +200,17 @@
     const size = (state.activeWorkoutLog && state.activeWorkoutLog.size) || state.workoutSize;
     // v0.32: moves added mid-session ride at the end of the plan, in the
     // order they were added, so every index still lines up with the log.
-    return exercisesFor(workout, size).concat(addedExercises());
+    const plan = exercisesFor(workout, size).concat(addedExercises());
+    // v0.53: the log is positional. If an update changed this day's list
+    // while a workout was in progress (moves moved between days), the log is
+    // the record: run its moves, in its order, so no set lands on another move.
+    const logged = state.activeWorkoutLog && state.activeWorkoutLog.exercises;
+    if (Array.isArray(logged) && (logged.length !== plan.length || logged.some((e, i) => !e || !plan[i] || e.id !== plan[i].id))) {
+      return logged.map(e => plan.find(p => p.id === e.id) || exDef(e.id) || {
+        id: e.id, name: e.name || e.id, sets: 1, reps: e.target || '-', rpe: '-', rest: 60, restLabel: '60 sec', weightMode: 'free', tip: '', video: ''
+      });
+    }
+    return plan;
   }
 
   // ===== ADDED EXERCISES AND CARDIO (v0.32) =====
@@ -1269,6 +1279,12 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.53', items: [
+      ['Wider rep ranges on small lifts', 'Curls, raises, flyes and tricep work now run 12 to 15 reps, and dumbbell presses and rows 8 to 12. The weight still goes up 5 lb (2.5 kg) at a time, but only once every set reaches the top of the range, so you earn each jump with reps first.'],
+      ['Deload after a stall', 'If you do the same weight three sessions in a row without adding a single rep in total, FORGE takes about 10% off, rounded to a weight you can load, and you build back up from there. Lifts with a set rep count, like 5, now do this too instead of holding forever.'],
+      ['Your own numbers', 'Type any weight you actually use, like 17.5 lb dumbbells. FORGE starts from what you typed: the same weight stays exact, and a jump goes to the next 5 lb (2.5 kg) mark.'],
+      ['Arm work on the right days', 'On Power/Hypertrophy PPL, curls are now on pull days and tricep work on push days: Skull Crushers moved to Heavy Push, Incline Dumbbell Curls to Heavy Pull, and the cable and reverse curls to Volume Pull, in place of a second set of Pushdowns. Your history for each move is kept.'],
+    ] },
     { id: 'v0.52.1', items: [
       ['Restoring an older backup', 'A backup from before programs existed now picks up the cycle where its workouts left off, instead of starting again at Day 1.'],
       ['Last time card', 'When last time\u2019s sets had different reps, the card lists them (5, 3) instead of reading like 2 sets of 3.'],
@@ -1388,7 +1404,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.52.1';
+  const APP_VERSION = 'v0.53';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3712,13 +3728,26 @@ Store.saveActiveWorkout({
   //      with the Epley estimate, rounded down to a step, reps at the bottom.
   //   4. Time off: 14 days or more since the move was last done, anywhere,
   //      takes 10% off; 28 days or more takes 20%. Reps at the bottom.
-  // Bodyweight moves get the reps part only; their load box works as before.
+  //   5. A stall (v0.53): the last 3 sessions of the move, anywhere, ran the
+  //      same range at the same weight and neither of the later two beat the
+  //      first one's total reps (all sets added up; 5,5,5,4,3 then 5,5,5,4,4
+  //      is a gain). Take 10% off, rounded to a weight you can load (5 lb or
+  //      2.5 kg steps, at least one step down), reps at the bottom, and build
+  //      back up. Fixed-rep lifts ("5") deload the same way instead of holding
+  //      forever.
+  // Every weight starts from the number typed last time, odd ones like 17.5 lb
+  // dumbbells included: the same weight stays exact, a step up goes to the next
+  // 5 lb (2.5 kg) mark above it, a cut rounds to a step. The rep ranges of the
+  // small lifts are set in js/programs.js (SMALL_LIFT_REPS).
+  // Bodyweight moves get the reps part only; their load box works as before,
+  // and they never deload (there is no weight to take off).
   // Every number the rule uses is in PROGRESSION, so it can change in one place.
   const PROGRESSION = {
     stepLb: 5, stepKg: 2.5,    // the same steps as the - / + buttons
     gapDays: [[28, 0.8], [14, 0.9]],
     inferSlack: 2,             // old logs have no range: reps this far outside it mean it changed
-    epleyCap: 12
+    epleyCap: 12,
+    stallSessions: 3, deload: 0.9   // v0.53
   };
 
   // "8-12" -> { lo: 8, hi: 12 }; "5" or "10 each side" -> { lo: 5, hi: 5 }.
@@ -3730,6 +3759,19 @@ Store.saveActiveWorkout({
     if (m) return { lo: +m[1], hi: Math.max(+m[1], +m[2]) };
     m = /(\d+)/.exec(t);
     return m ? { lo: +m[1], hi: +m[1] } : null;
+  }
+
+  // Every logged session of a move, on any day, oldest first: { at, exLog }.
+  function moveSessions(exerciseId) {
+    const out = [];
+    const logs = Store.getLogs();
+    Object.keys(logs).forEach(d => [].concat(logs[d] || []).forEach(entry => {
+      const e = ((entry && entry.exercises) || []).find(x => x && x.id === exerciseId);
+      if (!e || !Array.isArray(e.sets) || !e.sets.length) return;
+      const t = Date.parse((entry && (entry.completedAt || entry.date)) || '');
+      if (isFinite(t)) out.push({ at: t, exLog: e });
+    }));
+    return out.sort((a, b) => a.at - b.at);
   }
 
   // The move's most recent session anywhere, as a time.
@@ -3778,7 +3820,7 @@ Store.saveActiveWorkout({
     const days = isFinite(lastAt) ? Math.floor(((now || Date.now()) - lastAt) / 864e5) : 0;
     const cut = PROGRESSION.gapDays.find(([d]) => days >= d);
 
-    let w = shown(top), reps, note = '', same = false;
+    let w = shown(top), reps, note = '', same = false, stalled = null;
     if (changed) {
       // Epley, capped at 12 reps either side: past that it overstates badly (see E1RM_REP_LIMIT).
       const e = r => 1 + Math.min(r, PROGRESSION.epleyCap) / 30;
@@ -3790,6 +3832,10 @@ Store.saveActiveWorkout({
       w = down(shown(top)) + step;
       reps = range.lo;
       note = `Up ${fmtLoad(step)} ${unit}: you hit ${range.hi} on every set last time`;
+    } else if (!bwLoad && top > 0 && !cut && (stalled = stallDeload(ex, range, load, top, shown, step))) {
+      w = stalled.to;
+      reps = range.lo;
+      note = `No gain in ${PROGRESSION.stallSessions} sessions at ${fmtLoad(shown(top))} ${unit}: down to ${fmtLoad(stalled.to)} ${unit}, then build back up`;
     } else {
       reps = clamp(firstReps);
       same = true;
@@ -3803,6 +3849,30 @@ Store.saveActiveWorkout({
     }
     // The same weight keeps last time's exact stored number, so kg rounding can't drift it.
     return { weight: bwLoad || top <= 0 ? null : same ? top : back(w), reps: reps, note: note };
+  }
+
+  // v0.53, rule 5: a stall, and where it drops to. null = no stall (or no
+  // lighter weight to drop to). top is last time's top weight in lb; to is the
+  // new weight in the shown unit.
+  function stallDeload(ex, range, load, top, shown, step) {
+    const n = PROGRESSION.stallSessions;
+    const last = moveSessions(ex.id).slice(-n);
+    if (last.length < n) return null;
+    const totals = [];
+    for (const s of last) {
+      const was = repRange(s.exLog.target);
+      if (!was || was.lo !== range.lo || was.hi !== range.hi) return null;   // another range: not the same lift
+      const sets = s.exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
+      if (!sets.length) return null;
+      if (Math.abs(Math.max(...sets.map(load)) - top) >= 0.25) return null;   // the weight moved
+      totals.push(sets.reduce((a, x) => a + (parseInt(x.reps) || 0), 0));
+    }
+    if (Math.max(...totals.slice(1)) > totals[0]) return null;   // a gain somewhere: keep going
+    const now = shown(top);
+    let to = Math.round(now * PROGRESSION.deload / step) * step;
+    if (to >= now - 1e-9) to = Math.floor((now - step) / step + 1e-9) * step;   // always at least one step down
+    to = Math.round(to * 10) / 10;
+    return to > 0 ? { to: to } : null;
   }
 
   // The last time this move was logged: this workout day's latest session if
