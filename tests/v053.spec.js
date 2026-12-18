@@ -83,6 +83,13 @@ test('17.5 lb: the same weight stays exactly 17.5, and a jump goes to the next 5
   await seeded(page, { logs: history('push-b', ...RAISE, [[2, '12-15', [[17.5, 15], [17.5, 15], [17.5, 15], [17.5, 15]]]]) });
   await open(page, 'push-b', RAISE[1]);
   await expect(page.locator('#weight-input')).toHaveValue('20');
+  await expect(page.locator('#prog-note')).toContainText('Up 2.5 lb');
+});
+
+test('step up from a weight under one step goes to the first mark (2.5 to 5)', async ({ page }) => {
+  await seeded(page, { logs: history('push-b', ...RAISE, [[2, '12-15', [[2.5, 15], [2.5, 15], [2.5, 15], [2.5, 15]]]]) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('5');
 });
 
 test('17.5 lb: a typed weight over the suggestion is what gets saved', async ({ page }) => {
@@ -98,18 +105,27 @@ test('17.5 lb: a typed weight over the suggestion is what gets saved', async ({ 
 });
 
 // ---- Rule 2: deload after a stall ----
-test('stall: three sessions at 185 with no gain in total reps drops to 165, fixed reps included', async ({ page }) => {
-  const s = [[5, 5], [5, 5], [5, 4], [5, 4]];
-  const at = w => s.map(([, r], i) => [w, i < 2 ? 5 : r]);
+test('stall: three sessions at 185 with no gain from one to the next drops to 165, fixed reps included', async ({ page }) => {
   await seeded(page, { logs: history('push-a', ...BENCH, [
-    [7, '5', at(185)],                                    // 18
+    [7, '5', [[185, 5], [185, 5], [185, 4], [185, 4]]],   // 18
     [5, '5', [[185, 5], [185, 5], [185, 4], [185, 3]]],   // 17
-    [2, '5', at(185)]                                     // 18: not more than 18
+    [2, '5', [[185, 5], [185, 4], [185, 4], [185, 4]]]    // 17: no gain twice
   ]) });
   await open(page, 'push-a', BENCH[1]);
   await expect(page.locator('#weight-input')).toHaveValue('165');   // 185 × 0.9 = 166.5, nearest 5 is 165
   await expect(page.locator('#reps-input')).toHaveValue('5');
   await expect(page.locator('#prog-note')).toContainText('No gain in 3 sessions');
+});
+
+test('stall: one bad day you bounce back from is not a stall (18, 17, 18)', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...BENCH, [
+    [7, '5', [[185, 5], [185, 5], [185, 4], [185, 4]]],
+    [5, '5', [[185, 5], [185, 5], [185, 4], [185, 3]]],
+    [2, '5', [[185, 5], [185, 5], [185, 4], [185, 4]]]
+  ]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+  await expect(page.locator('#prog-note')).toContainText('Beat it');
 });
 
 test('stall: one more rep in total counts as progress (5,5,5,4,3 then 5,5,5,4,4)', async ({ page }) => {
@@ -184,6 +200,13 @@ test('arm fix: a Volume Push started before the update keeps its sets on the rig
   expect(by('back-extension').sets).toHaveLength(1);
   expect(by('ez-reverse-curl').sets).toHaveLength(0);
   expect(by('cable-curl-behind').sets).toHaveLength(1);
+  // Finish: the saved workout keeps every set on its own move.
+  await page.locator('.back-btn').first().click();
+  await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await page.locator('.complete-btn').click();
+  const done = (await read(page, 'logs'))['push-b'][0].exercises;
+  expect(done.find(e => e.id === 'cable-curl-behind').sets.map(x => x.weight)).toEqual([25]);
+  expect(done.find(e => e.id === 'back-extension').sets.map(x => x.reps)).toEqual([12]);
 });
 
 test('arm fix: Heavy Pull opens incline curls on what Heavy Push logged', async ({ page }) => {
@@ -206,4 +229,69 @@ test('version line and What\'s new say v0.53', async ({ page }) => {
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
   await expect(page.locator('#app-version')).toHaveText('FORGE v0.53');
+});
+
+// ---- Found by the Neon code review ----
+test('stall: a 3-set day and a 4-set day of the same move compare per set, not in total', async ({ page }) => {
+  const four = r => [[20, r], [20, r], [20, r], [20, r]];
+  const logs = {
+    'push-b': [entry('push-b', ago(9), [move(...RAISE, '12-15', four(13).map(([w, r]) => set(w, r)))]),
+               entry('push-b', ago(2), [move(...RAISE, '12-15', four(13).map(([w, r]) => set(w, r)))])],
+    'push-a': [entry('push-a', ago(5), [move(...RAISE, '12-15', [[20, 14], [20, 14], [20, 14]].map(([w, r]) => set(w, r)))])]
+  };
+  await seeded(page, { logs });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('20');   // 52, 42, 52 in total would have read as a stall
+  await expect(page.locator('#prog-note')).toContainText('Beat it');
+});
+
+test('stall: warm-up sets at a lighter weight don\'t count', async ({ page }) => {
+  const work = [[20, 12], [20, 12], [20, 12], [20, 12]];
+  await seeded(page, { logs: history('push-b', ...RAISE, [
+    [7, '12-15', [[10, 15], [10, 15], ...work]],   // two warm-ups: 30 extra reps
+    [5, '12-15', [[20, 12], [20, 12], [20, 13], [20, 12]]],
+    [2, '12-15', [[20, 12], [20, 13], [20, 13], [20, 12]]]
+  ]) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('20');
+});
+
+test('stall: time off wins over a stall (no double cut)', async ({ page }) => {
+  const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
+  await seeded(page, { logs: history('push-a', ...BENCH, [[30, '5', flat], [25, '5', flat], [20, '5', flat]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('165');
+  await expect(page.locator('#prog-note')).toContainText('days since you last did this');
+});
+
+test('stall: the top of the range on every set steps up, even after two flat sessions', async ({ page }) => {
+  const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
+  await seeded(page, { logs: history('push-a', ...BENCH, [[7, '5', flat], [5, '5', flat], [2, '5', [[185, 5], [185, 5], [185, 5], [185, 5]]]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('190');
+});
+
+test('stall: logs from before v0.52 (no range saved) still count', async ({ page }) => {
+  const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
+  await seeded(page, { logs: history('push-a', ...BENCH, [[7, undefined, flat], [5, undefined, flat], [2, undefined, flat]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('165');
+});
+
+test('stall: odd weights drop to the step mark just below (14 to 10, 10 lb on kg to 2.5)', async ({ page }) => {
+  const at = w => [[w, 12], [w, 12], [w, 12], [w, 12]];
+  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(14)], [5, '12-15', at(14)], [2, '12-15', at(14)]]) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('10');
+
+  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(10)], [5, '12-15', at(10)], [2, '12-15', at(10)]]), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
+  await open(page, 'push-b', RAISE[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('2.5');   // 4.5 kg: 5 rounds up, so the mark below
+});
+
+test('stall: bodyweight moves never deload', async ({ page }) => {
+  const flat = [[190, 8], [190, 8], [190, 7]];
+  await seeded(page, { logs: history('push-a', 'weighted-dips-a', 'Dips', [[7, '6-8', flat], [5, '6-8', flat], [2, '6-8', flat]]) });
+  await open(page, 'push-a', 'Dips');
+  await expect(page.locator('#prog-note')).not.toContainText('No gain');
 });

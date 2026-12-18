@@ -206,8 +206,11 @@
     // the record: run its moves, in its order, so no set lands on another move.
     const logged = state.activeWorkoutLog && state.activeWorkoutLog.exercises;
     if (Array.isArray(logged) && (logged.length !== plan.length || logged.some((e, i) => !e || !plan[i] || e.id !== plan[i].id))) {
-      return logged.map(e => plan.find(p => p.id === e.id) || exDef(e.id) || {
-        id: e.id, name: e.name || e.id, sets: 1, reps: e.target || '-', rpe: '-', rest: 60, restLabel: '60 sec', weightMode: 'free', tip: '', video: ''
+      return logged.map(x => {
+        const e = x || {};
+        return plan.find(p => p.id === e.id) || exDef(e.id) || {
+          id: e.id, name: e.name || e.id || 'Exercise', sets: 1, reps: e.target || '-', rpe: '-', rest: 60, restLabel: '60 sec', weightMode: 'free', tip: '', video: ''
+        };
       });
     }
     return plan;
@@ -1280,8 +1283,8 @@ Store.saveActiveWorkout({
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
     { id: 'v0.53', items: [
-      ['Wider rep ranges on small lifts', 'Curls, raises, flyes and tricep work now run 12 to 15 reps, and dumbbell presses and rows 8 to 12. The weight still goes up 5 lb (2.5 kg) at a time, but only once every set reaches the top of the range, so you earn each jump with reps first.'],
-      ['Deload after a stall', 'If you do the same weight three sessions in a row without adding a single rep in total, FORGE takes about 10% off, rounded to a weight you can load, and you build back up from there. Lifts with a set rep count, like 5, now do this too instead of holding forever.'],
+      ['Wider rep ranges on small lifts', 'Curls, raises, flyes, face pulls and tricep work now run 12 to 15 reps, and dumbbell presses and rows 8 to 12. The weight still goes up 5 lb (2.5 kg) at a time, but only once every set reaches the top of the range, so you earn each jump with reps first.'],
+      ['Deload after a stall', 'If you do the same weight three sessions in a row and none of them beats the one before it on reps, FORGE takes about 10% off, rounded to a weight you can load, and you build back up from there. Lifts with a set rep count, like 5, now do this too instead of holding forever.'],
       ['Your own numbers', 'Type any weight you actually use, like 17.5 lb dumbbells. FORGE starts from what you typed: the same weight stays exact, and a jump goes to the next 5 lb (2.5 kg) mark.'],
       ['Arm work on the right days', 'On Power/Hypertrophy PPL, curls are now on pull days and tricep work on push days: Skull Crushers moved to Heavy Push, Incline Dumbbell Curls to Heavy Pull, and the cable and reverse curls to Volume Pull, in place of a second set of Pushdowns. Your history for each move is kept.'],
     ] },
@@ -3728,10 +3731,11 @@ Store.saveActiveWorkout({
   //      with the Epley estimate, rounded down to a step, reps at the bottom.
   //   4. Time off: 14 days or more since the move was last done, anywhere,
   //      takes 10% off; 28 days or more takes 20%. Reps at the bottom.
-  //   5. A stall (v0.53): the last 3 sessions of the move, anywhere, ran the
-  //      same range at the same weight and neither of the later two beat the
-  //      first one's total reps (all sets added up; 5,5,5,4,3 then 5,5,5,4,4
-  //      is a gain). Take 10% off, rounded to a weight you can load (5 lb or
+  //   5. A stall (v0.53, checked after 2): the last 3 sessions of the move,
+  //      anywhere, ran the same range at the same weight and no session beat
+  //      the one before it on reps (counted per set at that weight, so
+  //      5,5,5,4,3 then 5,5,5,4,4 is a gain, and a 3-set day compares with a
+  //      4-set day). Take 10% off, rounded to a weight you can load (5 lb or
   //      2.5 kg steps, at least one step down), reps at the bottom, and build
   //      back up. Fixed-rep lifts ("5") deload the same way instead of holding
   //      forever.
@@ -3829,9 +3833,10 @@ Store.saveActiveWorkout({
       note = bwLoad ? `New rep range: starting at ${range.lo}`
         : `New rep range: worked out from ${fmtLoad(shown(top))} ${unit} \u00d7 ${topReps} last time`;
     } else if (atTop.length >= ex.sets && atTop.every(x => (parseInt(x.reps) || 0) >= range.hi) && !bwLoad && top > 0 && !cut) {
-      w = down(shown(top)) + step;
+      // The next step mark above what you typed: 185 to 190, 17.5 to 20, 2.5 to 5.
+      w = Math.round((Math.floor(shown(top) / step + 1e-9) + 1) * step * 10) / 10;
       reps = range.lo;
-      note = `Up ${fmtLoad(step)} ${unit}: you hit ${range.hi} on every set last time`;
+      note = `Up ${fmtLoad(Math.round((w - shown(top)) * 10) / 10)} ${unit}: you hit ${range.hi} on every set last time`;
     } else if (!bwLoad && top > 0 && !cut && (stalled = stallDeload(ex, range, load, top, shown, step))) {
       w = stalled.to;
       reps = range.lo;
@@ -3854,23 +3859,31 @@ Store.saveActiveWorkout({
   // v0.53, rule 5: a stall, and where it drops to. null = no stall (or no
   // lighter weight to drop to). top is last time's top weight in lb; to is the
   // new weight in the shown unit.
+  // Reps are counted on the sets at the top weight only (warm-ups and drop
+  // sets don't count) and per set, so a 3-set day and a 4-set day of the same
+  // move compare fairly. A stall is no gain from one session to the next, twice
+  // running: a bad day that you bounce back from is not a stall.
   function stallDeload(ex, range, load, top, shown, step) {
     const n = PROGRESSION.stallSessions;
     const last = moveSessions(ex.id).slice(-n);
     if (last.length < n) return null;
-    const totals = [];
+    const perSet = [];
     for (const s of last) {
-      const was = repRange(s.exLog.target);
-      if (!was || was.lo !== range.lo || was.hi !== range.hi) return null;   // another range: not the same lift
       const sets = s.exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
       if (!sets.length) return null;
-      if (Math.abs(Math.max(...sets.map(load)) - top) >= 0.25) return null;   // the weight moved
-      totals.push(sets.reduce((a, x) => a + (parseInt(x.reps) || 0), 0));
+      const w = Math.max(...sets.map(load));
+      if (Math.abs(w - top) >= 0.25) return null;   // the weight moved
+      const work = sets.filter(x => Math.abs(load(x) - w) < 0.25).map(x => parseInt(x.reps) || 0);
+      // Same range: the logged target, or on logs from before v0.52 reps that fit it.
+      const was = repRange(s.exLog.target);
+      if (was ? (was.lo !== range.lo || was.hi !== range.hi)
+          : work.some(r => r < range.lo - PROGRESSION.inferSlack || r > range.hi + PROGRESSION.inferSlack)) return null;
+      perSet.push(work.reduce((a, r) => a + r, 0) / work.length);
     }
-    if (Math.max(...totals.slice(1)) > totals[0]) return null;   // a gain somewhere: keep going
+    for (let i = 1; i < perSet.length; i++) if (perSet[i] > perSet[i - 1] + 1e-9) return null;   // a gain: keep going
     const now = shown(top);
     let to = Math.round(now * PROGRESSION.deload / step) * step;
-    if (to >= now - 1e-9) to = Math.floor((now - step) / step + 1e-9) * step;   // always at least one step down
+    if (to >= now - 1e-9) to = (Math.ceil(now / step - 1e-9) - 1) * step;   // the step mark just below
     to = Math.round(to * 10) / 10;
     return to > 0 ? { to: to } : null;
   }

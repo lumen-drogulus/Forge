@@ -140,3 +140,24 @@ Source: a Collaborate consult from the Forge channel on three weak spots in v0.5
 | 87 | Small lifts: a 5 lb step is a big jump on a light curl, but percentage steps give weights nobody can load. Keep 5 lb and widen the ranges (12-15 raises and curls, 8-12 dumbbell presses and rows) | Agree, Neon's fix beat a scaled step | Before testers | done (v0.53, PR #43) | Dec 18: "All good. Some gyms may have 2.5's but it's not common. As long as they can type it in, it should be fine." |
 | 88 | No deload. A stall is 3 sessions in a row at the same weight with no gain in total reps; then 10% off, rounded to a loadable weight, and rebuild | Agree, better than "two bad sessions" | Before testers | done (v0.53, PR #43) | Dec 18: "All good" |
 | 89 | One short set (10, 10, 9) holds the weight: keep the strict gate | Agree | Same | done (unchanged, v0.52 already strict) | Dec 18: "All good" |
+
+## Review 7: v0.53 code review (Neon, Dec 18, 2026, medium thinking, PR #43)
+
+Source: REVIEW mode on the PR's commit (brief, ledger, programs.js, app.js, both test files). Cost $0.73.
+
+| # | Point (short) | Claude's take | Weight | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 90 | Stall counted all sets in total: a 3-set day against a 4-set day (lateral raises on Heavy and Volume Push), warm-ups or an added set fake a stall | Agree, a real bug. Now per set, at the top weight only | Blocker | done (v0.53, PR #43) | |
+| 91 | Deload rounding skipped a step on odd weights (14 lb to 5, 7 kg to 2.5) or gave up (10 lb on kg) | Agree. Now the step mark just below | Blocker | done (v0.53, PR #43) | |
+| 92 | Step up from under one step (2.5 lb) went to 7.5, not 5 | Agree, from v0.52. Now the next step mark | Small | done (v0.53, PR #43) | |
+| 93 | Realign path dereferences an empty log row | Agree in principle (rows are never empty today); guarded | Small | done (v0.53, PR #43) | |
+| 94 | Logs from before v0.52 (no range saved) switch the stall rule off | Agree. Same reps-fit check as rule 1 | Before testers | done (v0.53, PR #43) | |
+| 95 | Library copies (Add exercise) skipped the small-lift ranges | Agree; library copies follow them now | Small | done (v0.53, PR #43) | |
+| 96 | Note said "Up 5 lb" on 17.5 to 20 | Agree; says the real jump | Small | done (v0.53, PR #43) | |
+| 97 | What's new left out some widened moves | Agree; face pulls added. Leg curls and extensions taken off the list instead (see 101) | Small | done (v0.53, PR #43) | |
+| 98 | Tests missed multi-day stalls, precedence, bodyweight, old logs, odd weights, finishing a realigned workout | Agree; all added | Same | done (v0.53, PR #43) | |
+| 99 | Program tests never checked "ea" kept on a rewrite, non-rep schemes, or the library | Agree; added | Small | done (v0.53, PR #43) | |
+| 100 | "No session beats the first" deloads after one bad day you bounce back from (18, 17, 18) | Agree. Now no gain from one session to the next, twice running, which is what "one rough week shouldn't reset him" meant | Before testers | done (v0.53, PR #43) | |
+| 101 | The rule also hits heavy lifts: leg curls and extensions on machine stacks, barbell curls 8 to 12-15 on Heavy Pull, dumbbell main presses 8-12 on Get stronger | Agree on leg machines (taken off). Barbell curls and dumbbell presses stay as Jonny's rule names them; his call | Your call | awaiting ruling | |
+| 102 | Volume Push has no tier 3 moves now: Extended is the same as Normal | Agree; needs a push move added or leave it | Your call | awaiting ruling | |
+| 103 | Weighted dips and pull-ups never step up, deload or take the time-off cut on their added load | Agree, from v0.52 (bodyweight moves get the reps part only) | Before testers | awaiting ruling | |

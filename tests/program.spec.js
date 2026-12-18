@@ -25,7 +25,7 @@ function load() {
   vm.createContext(ctx);
   const files = ['js/config.js', 'js/data.js', 'js/programs.js'];
   const src = files.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n;\n');
-  vm.runInContext(src + '\n;this.out = { FORGE_DATA, MOVES, GOALS, ROLES, EQUIPMENT, PROGRAMS, WARMUPS, QUIZ_GOALS, SMALL_LIFT_REPS, applyProgram, buildProgram };', ctx);
+  vm.runInContext(src + '\n;this.out = { FORGE_DATA, MOVES, GOALS, ROLES, EQUIPMENT, PROGRAMS, WARMUPS, QUIZ_GOALS, SMALL_LIFT_REPS, smallLiftReps, applyProgram, buildProgram };', ctx);
   return ctx.out;
 }
 
@@ -42,8 +42,7 @@ function V053(g) {
   const clone = o => JSON.parse(JSON.stringify(o));
   // Small lifts (SMALL_LIFT_REPS): isolations 12-15, dumbbell presses and rows 8-12.
   [['pull-a', 'chest-supported-row', '8-12'], ['pull-a', 'bb-curls', '12-15'], ['pull-a', 'preacher-curl', '12-15'],
-   ['legs-a', 'seated-leg-curl', '12-15'], ['push-b', 'db-incline-press', '8-12'], ['pull-b', 'face-pulls', '12-15'],
-   ['pull-b', 'db-hammer-curls', '12-15'], ['legs-b', 'lying-leg-curl', '12-15'], ['legs-b', 'leg-extension', '12-15'],
+   ['push-b', 'db-incline-press', '8-12'], ['pull-b', 'face-pulls', '12-15'], ['pull-b', 'db-hammer-curls', '12-15'],
    ['back-core', 'chest-supported-row', '8-12'], ['back-core', 'face-pulls', '12-15']]
     .forEach(([d, id, r]) => { ex(d, id).reps = r; });
   // Heavy Push and Heavy Pull trade their tier 3 arm move (both power days).
@@ -55,6 +54,9 @@ function V053(g) {
   const moved = ['cable-curl-behind', 'ez-reverse-curl'].map(id => clone(ex('push-b', id)));
   w['push-b'].exercises = w['push-b'].exercises.filter(e => !['cable-curl-behind', 'ez-reverse-curl'].includes(e.id));
   w['pull-b'].exercises.splice(at('pull-b', 'tricep-pushdown'), 1, ...moved);
+  // Library copies follow the same ranges (Add exercise).
+  g.library.find(e => e.id === 'db-curl').reps = '12-15';
+  g.library.find(e => e.id === 'cable-curl').reps = '12-15';
   w['push-b'].minutesBySize.extended = 84;
   w['pull-b'].minutesBySize.extended = 110;
   return g;
@@ -209,4 +211,18 @@ test('v0.53: PH-PPL curls are on pull days and tricep work on push days', () => 
     if (/push/i.test(d.name)) expect(moves.filter(m => curls.includes(m)), p.id + ' ' + id).toEqual([]);
     if (/pull/i.test(d.name)) expect(moves.filter(m => triceps.includes(m)), p.id + ' ' + id).toEqual([]);
   }
+});
+
+test('v0.53: smallLiftReps keeps each/ea, high-rep ranges and anything that isn\'t reps', () => {
+  const { smallLiftReps, FORGE_DATA } = load();
+  expect(smallLiftReps('db-curl', '10')).toBe('12-15');
+  expect(smallLiftReps('db-curl', '8-10 ea')).toBe('12-15 ea');
+  expect(smallLiftReps('db-row', '10 each')).toBe('8-12 each');
+  expect(smallLiftReps('db-bench-press', '5')).toBe('8-12');
+  expect(smallLiftReps('wrist-curl', '15-20')).toBe('15-20');
+  expect(smallLiftReps('db-curl', 'to failure')).toBe('to failure');
+  expect(smallLiftReps('db-lateral-raise', '30-60s')).toBe('30-60s');
+  expect(smallLiftReps('bb-flat-bench', '5')).toBe('5');
+  expect(smallLiftReps('leg-extension', '12')).toBe('12');   // heavy machine: not a small lift
+  for (const e of FORGE_DATA.library) if (e.small === 'isolation' && !/^1[5-9]/.test(e.reps)) expect(e.reps, e.id).toMatch(/^12-15/);
 });

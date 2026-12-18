@@ -875,7 +875,8 @@ function applyProgram(choice) {
   });
   const onDays = {};
   Object.values(active.workouts).forEach(w => w.exercises.forEach(e => { onDays[e.id] = true; }));
-  const library = BASE_LIBRARY.slice();
+  // v0.53: library moves follow the small-lift ranges too.
+  const library = BASE_LIBRARY.map(e => { const r = smallLiftReps(e.id, e.reps); return r === e.reps ? e : Object.assign({}, e, { reps: r }); });
   library.forEach(e => { onDays[e.id] = true; });
   Object.keys(workouts).forEach(w => workouts[w].exercises.forEach(e => {
     if (onDays[e.id]) return;

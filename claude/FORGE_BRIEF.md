@@ -64,7 +64,6 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 ## Open questions waiting on Jonny
 
 - Rulings on the plan points (1 to 24), the whole-app points (25 to 48), the data-layer points (49 to 67) and the program engine points (68 to 86) in `claude/REVIEW_LEDGER.md`. Ruled so far: 37, plus the fix release points (27, 29, 38, 42, 50, 59, 63, 68, 69, 73, 74).
-- The fix release (points 27, 29, 38, 42, 50, 59, 63, 68, 69, 73, 74) is built in its own task.
 - Money line in the charter: Apple's $99 a year and the attorney hour are not in it yet.
 - Whether beta testers get Pro free.
 
