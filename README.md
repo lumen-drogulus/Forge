@@ -22,7 +22,7 @@ On the phone, inside Chrome. Nothing is sent anywhere. Use **Settings → Back u
 | `fonts/` | Barlow Condensed, Barlow and JetBrains Mono, stored here so the app works with no signal |
 | `sw.js` | Lets the app work offline and pick up updates. Bump `CACHE_VERSION` on every change |
 | `manifest.json`, `*.png` | App name and icons |
-| `claude/` | Claude's working notes (`FORGE_STATE.md`). Never copied to the copies |
+| `claude/` | Claude's working notes: `FORGE_BRIEF.md` (read first), `FORGE_STATE.md`, `REVIEW_LEDGER.md`, a copy of the charter. Never copied to the copies |
 | `tests/`, `.github/`, `package.json`, `playwright.config.js` | Smoke tests that run on every pull request (`npm test` to run them by hand). Not part of the app; never copied to the copies |
 
 ## Copies
