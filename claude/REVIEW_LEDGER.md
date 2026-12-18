@@ -59,7 +59,7 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 | 34 | Switching goal recolors and re-reads past workouts of other programs | Partly: plausible, needs a test; the custom-program half is about code not built yet | Before testers | awaiting ruling | |
 | 35 | Quiz skips units and body weight, so a kg lifter starts in lb at 180 lb | Agree on units and body weight. The "figure never used" claim needs a check (only one figure exists today) | Before testers | awaiting ruling | |
 | 36 | 60 to 70 second rest on heavy main lifts is too short for lifters over 40 | Partly: short for heavy 5s, "unsafe" is overstated; your call on longer rest for main lifts | Before testers | awaiting ruling | |
-| 37 | Own domain in Phase 1 no longer makes sense with store-only testers | Agree; it's a charter line, so your call | Your call | awaiting ruling | |
+| 37 | Own domain in Phase 1 no longer makes sense with store-only testers | Agree; it's a charter line, so your call. Suggested: drop the move, add a domain and one-page site for the store listing at listing time | Your call | ruled Dec 18 | "Ok your choice works" (Dec 18): domain move dropped from Phase 1; listing domain is a small open item |
 | 38 | Timed carries vanish from history, trends and recaps; a longer carry shows "+0 reps" | Agree, checked: their sets store 0 reps and history drops 0-rep sets | Before testers | awaiting ruling | |
 | 39 | A storage error or a bad backup file can freeze the app on the splash screen | Agree; the freeze is the worst part | Phase 2 | awaiting ruling | |
 | 40 | A workout left open across an app update can log sets to the wrong move | Agree; matters from the first store update | Phase 2 | awaiting ruling | |

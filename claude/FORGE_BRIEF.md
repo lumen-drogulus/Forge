@@ -22,7 +22,7 @@ Today it is a vanilla JS web app (no framework, no build step except the figures
 | Phase | Status |
 |---|---|
 | 0. Stabilize | Done: branch protection, smoke tests in CI, trademark search |
-| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51). Left: swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz, own domain |
+| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51). Left: swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz. Own domain dropped Dec 18 (ledger 37) |
 | 2. Store app | Next. Capacitor wrap, native storage in place of web storage, backup that restores itself on a new phone, an hour with a trademark attorney. Android first through Play's internal test, iPhone through TestFlight soon after |
 | 3. Closed beta | Play closed test (12 testers, 14 days), then TestFlight. Testers only ever get the store app, never the web version (Jonny, Dec 17) |
 | 4. Public launch | Play production first, then the App Store |
@@ -52,12 +52,17 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Each release bumps `CACHE_VERSION` in `sw.js` and `APP_VERSION` in `js/app.js`, adds a What's new entry when a user would notice, and updates this page and `FORGE_STATE.md`.
 - Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. They are built from `claude/figures-src/`.
 - The uncle's copy (repo Forge-Uncle) gets a release only after Jonny's phone check and his go.
-- Neon spend cap: $8.50 a month. Every consult is reported to Jonny, even one that changed nothing.
+- Neon spend cap: $15 a month through Dec 31, 2026, then $8.50. Every consult is reported to Jonny, even one that changed nothing.
+
+## Small open items
+
+- A domain and a one-page site for the store listing's privacy policy and support link, added at listing time. Not a data move (ledger 37).
+- The web copy stays up as a fallback for Jonny and his uncle. In Phase 2 Jonny moves to the Android internal test build by backup and restore, the first real test of restore.
 
 ## Open questions waiting on Jonny
 
-- Rulings on the plan points (1 to 24), the whole-app points (25 to 48) and the data-layer points (49 to 67) and the program engine points (68 to 86) in `claude/REVIEW_LEDGER.md`.
-- Charter Phase 1 still lists the own domain, which matters less now that testers only get the store app (ledger 37).
+- Rulings on the plan points (1 to 24), the whole-app points (25 to 48), the data-layer points (49 to 67) and the program engine points (68 to 86) in `claude/REVIEW_LEDGER.md`. Ruled so far: 37.
+- Which points go into the next fix release (not decided; no app code until it is).
 - Money line in the charter: Apple's $99 a year and the attorney hour are not in it yet.
 - Whether beta testers get Pro free.
 
