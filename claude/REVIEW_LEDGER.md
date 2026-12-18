@@ -71,3 +71,11 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 | 46 | No schema version on stored data; your Sheets sync and the uncle's switch still sit in the shared code | Agree: a schema version should land with native storage | Phase 2 | awaiting ruling | |
 | 47 | Still your PH-PPL app with a quiz in front: Power/Hypertrophy splash, calendar key built for your split, tips that mention your days, the presets have no alternates | Mostly agree; whether the presets get alternates is a product call | Before testers | awaiting ruling | |
 | 48 | Pinch-to-zoom is switched off, which hurts an over-40 audience (answer cut off here) | Agree | Small | awaiting ruling | |
+
+## Review 3: data layer (Neon, Dec 18, 2026), failed
+
+High thinking used the whole 32,768-token budget and left room for one sentence. Only point 49 came back, cut off. Full record: `forge/gemini-review/neon_data_layer_review.md`. To be rerun.
+
+| # | Point (short) | Claude's take | When | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 49 | If saved workouts ever fail to read, the app treats them as empty, and the next finished workout saves over the whole history | Agree, checked: `Store.get()` returns nothing on a read error and `saveWorkoutToStorage()` then writes the new list. Rare on today's storage, must be impossible in Phase 2 | Phase 2 | awaiting ruling | |
