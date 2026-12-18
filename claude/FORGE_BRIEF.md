@@ -56,7 +56,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 
 ## Open questions waiting on Jonny
 
-- Rulings on the plan points (1 to 24) and the whole-app points (25 to 48) in `claude/REVIEW_LEDGER.md`.
+- Rulings on the plan points (1 to 24), the whole-app points (25 to 48) and the data-layer points (49 to 67) in `claude/REVIEW_LEDGER.md`.
 - Charter Phase 1 still lists the own domain, which matters less now that testers only get the store app (ledger 37).
 - Money line in the charter: Apple's $99 a year and the attorney hour are not in it yet.
 - Whether beta testers get Pro free.

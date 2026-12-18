@@ -74,8 +74,33 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 
 ## Review 3: data layer (Neon, Dec 18, 2026), failed
 
-High thinking used the whole 32,768-token budget and left room for one sentence. Only point 49 came back, cut off. A narrower retry on storage and backup alone also spent the whole budget thinking and returned nothing. Full record: `forge/gemini-review/neon_data_layer_review.md`. To be rerun once the connector allows a bigger budget.
+High thinking used the whole 32,768-token budget and left room for one sentence. Only point 49 came back, cut off. A narrower retry on storage and backup alone also spent the whole budget thinking and returned nothing. Full record: `forge/gemini-review/neon_data_layer_review.md`. Rerun with more room as Review 4 below.
 
 | # | Point (short) | Claude's take | When | Status | Jonny's ruling |
 |---|---|---|---|---|---|
 | 49 | If saved workouts ever fail to read, the app treats them as empty, and the next finished workout saves over the whole history | Agree, checked: `Store.get()` returns nothing on a read error and `saveWorkoutToStorage()` then writes the new list. Rare on today's storage, must be impossible in Phase 2 | Phase 2 | awaiting ruling | |
+
+## Review 4: data layer rerun (Neon, Dec 18, 2026, high thinking, 65,536 tokens of room)
+
+Covers storage, backup, migrations and units. 18 points, $0.85. Raw answer: `forge/gemini-review/neon_data_layer_review_raw.md`. Point 49 above is part of the same finding as 50.
+
+| # | Point (short) | Claude's take | When | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 50 | Fatal flaw: Complete marks the workout done before it saves, so a failed save lets the next screen lock delete the only copy. Restoring a backup overwrites live data before checking it, with no way back | Agree, checked: `workoutPhase = 'complete'` is set one line before the save, and `importData()` writes before its migrations run | Before testers | awaiting ruling | |
+| 51 | History, recaps and charts rank kg lifts on numbers rounded to 0.1 kg, so two different lifts can tie | Partly: real, but small in practice | Phase 2 | awaiting ruling | |
+| 52 | Workouts aren't truly the one source of truth: manual calendar entries have no workout behind them, and records are written during an unfinished workout, so a dropped workout leaves a record behind | Agree | Phase 2 | awaiting ruling | |
+| 53 | "A backup holds everything" overstates it: an open workout, the last-backup date and What's new aren't in it | Partly: the wording should change; the missing pieces are minor | Small | awaiting ruling | |
+| 54 | The bodyweight test passes only because one number is bigger; an assisted set beside a free set can take over Last time | Likely; needs a test that fails today | Before testers | awaiting ruling | |
+| 55 | Added or assisted weight and per-hand sets are read back from the rounded display text, so 1.25 kg comes back as 1.3 and records lose the exact number | Agree | Phase 2 | awaiting ruling | |
+| 56 | Reading the display text as the data format breaks the day that text changes | Agree; same fix as 55 | Phase 2 | awaiting ruling | |
+| 57 | Rebuilding records uses the move's current weight mode, so switching a move back to plain bodyweight can delete its weighted record | Agree; new evidence for 33, needs a test | Before testers | awaiting ruling | |
+| 58 | Workouts dated after today drop off the calendar, which can happen after flying west | Partly: checked the filter; rare, but the loss is permanent for manual entries | Phase 2 | awaiting ruling | |
+| 59 | A quick double tap on Complete can save the workout twice; sessions are matched by their finish time | Agree | Before testers | awaiting ruling | |
+| 60 | If the sandbox can't start, the app opens on real data with no warning | Agree, checked | Small | awaiting ruling | |
+| 61 | Restoring a backup keeps an open workout and doesn't rebuild records | Agree; new evidence for 39 | Phase 2 | awaiting ruling | |
+| 62 | An old migration lowers workout size whenever a setting is missing | Needs a check | Small | awaiting ruling | |
+| 63 | Negative body weight is accepted, and pressing Save in Settings on a kg phone drifts body weight | Agree, checked `saveSettings()`; new evidence for 27 | Before testers | awaiting ruling | |
+| 64 | The quiz flag is set before a restore finishes, so a restore can be followed by the quiz overwriting the program | Agree; matters once storage is async in Phase 2 | Phase 2 | awaiting ruling | |
+| 65 | Rebuilt records get today's date when a set has no time stamp; the list of per-hand moves is fixed at load | Partly | Phase 2 | awaiting ruling | |
+| 66 | The Phase 2 storage plan is missing: fail-closed load, one file with queued writes, an immediate save per set, real phone restore tests, snapshots before migrations | Mostly agree; it fairly calls "Rare on today's storage" in 49 wishful | Phase 2 | awaiting ruling | |
+| 67 | Eight testable rules for Phase 2 storage (versioned file, safe write order with a spare copy, save before the screen moves on, sets that describe themselves, migrations on a copy, all-or-nothing restore, a tested phone restore, a sandbox that never touches real data) | Mostly agree; a good checklist for the native storage work | Phase 2 | awaiting ruling | |
