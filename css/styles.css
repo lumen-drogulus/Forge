@@ -977,6 +977,8 @@ button { font: inherit; color: inherit; }
 
 .load-block { display: flex; flex-direction: column; gap: 8px; }
 .load-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* v0.52: why the first set opens where it does */
+.prog-note { font-size: 12px; line-height: 1.35; color: var(--text-secondary); text-align: center; }
 .load-center { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .load-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); }
 .load-adj, .reps-adj {
