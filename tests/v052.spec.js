@@ -345,3 +345,47 @@ test('29: no screen tells you to delete a workout', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
   expect(app).not.toMatch(/delete a workout/i);
 });
+
+// ---- v0.52.1: found testing v0.52 live ----
+test('50: a workout saved, then reopened after a crash, still saves only once', async ({ page }) => {
+  await seeded(page);
+  dialogs(page);
+  await start(page);
+  await logBench(page);
+  const inFlight = await page.evaluate(() => localStorage.getItem('forge_activeWorkout'));
+  await finish(page);
+  await expect(page.locator('.recap')).toBeVisible();
+  await page.locator('.complete-btn').click();
+  expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
+  // The phone died after the save but before the workout was cleared: it comes back in progress.
+  await page.evaluate(w => localStorage.setItem('forge_activeWorkout', w), inFlight);
+  await page.reload();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await page.locator('.resume-card').click();
+  await page.locator('.back-btn').first().click();
+  await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await expect(page.locator('.recap')).toBeVisible();
+  await page.locator('.complete-btn').click();
+  expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
+});
+
+test('69: an old backup with no program picks up the cycle where its workouts left off', async ({ page }, info) => {
+  await seeded(page, { settings: Object.assign({}, PPL, { program: { id: 'ph-ppl', startedAt: new Date().toISOString() } }) });
+  const logs = { 'pull-a': [entry('pull-a', ago(8), [{ id: 'bb-bent-row', name: 'Barbell Bent-Over Row', completed: true, sets: [benchSet(155, 5)] }])] };
+  const file = info.outputPath('old.json');
+  fs.writeFileSync(file, JSON.stringify({ logs, prs: {}, settings: { workoutSize: 'normal' }, completedDays: [] }));
+  dialogs(page);
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.locator('#settings-advanced > summary').click();
+  await page.setInputFiles('#import-file', file);
+  await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
+  await expect(page.locator('.ro-name')).toHaveText('Heavy Legs');
+  expect((await read(page, 'settings')).program.startedAt).toBeUndefined();
+});
+
+test('last time card lists the reps when the sets differ', async ({ page }) => {
+  await seeded(page, { logs: bench([benchSet(185, 5), benchSet(185, 3)]) });
+  await openBench(page);
+  await expect(page.locator('.stat-card').first()).toContainText('5, 3');
+  await expect(page.locator('#prog-note')).toContainText('Last time 185 lb × 5');
+});
