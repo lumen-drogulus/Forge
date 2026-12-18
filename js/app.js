@@ -1269,6 +1269,10 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.52.1', items: [
+      ['Restoring an older backup', 'A backup from before programs existed now picks up the cycle where its workouts left off, instead of starting again at Day 1.'],
+      ['Last time card', 'When last time\u2019s sets had different reps, the card lists them (5, 3) instead of reading like 2 sets of 3.'],
+    ] },
     { id: 'v0.52', items: [
       ['Weights picked for you', 'Each exercise now starts at a suggested weight. Hit the top of the rep range on every set and FORGE adds 5 lb (2.5 kg) next time. Otherwise it keeps the weight and asks you to beat your reps. After two weeks away it takes 10% off, after four weeks 20%.'],
       ['Safer saving', 'If the phone is too full to save a workout, FORGE now says so and keeps the workout open instead of losing it. Tapping Complete twice no longer saves the workout twice.'],
@@ -1384,7 +1388,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.52';
+  const APP_VERSION = 'v0.52.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1874,7 +1878,7 @@ Store.saveActiveWorkout({
           <div>
             <div class="resume-label">Workout in progress</div>
             <div class="resume-name">${wDay ? wDay.name : wLog.dayId}</div>
-            <div class="resume-detail">${doneEx}/${wLog.exercises.length} exercises · ${setsLogged} sets logged</div>
+            <div class="resume-detail">${doneEx}/${wLog.exercises.length} exercises · ${setsLogged} set${setsLogged === 1 ? '' : 's'} logged</div>
           </div>
           <div class="resume-btn">RESUME</div>
         </div>
@@ -3838,7 +3842,12 @@ Store.saveActiveWorkout({
       add: add,
       // Plain bodyweight sets store bodyweight as weight; they read "BW", not "185 lb".
       label: add !== null ? (add < 0 ? 'BW-' + fmtLoad(shownW(-add)) : 'BW+' + fmtLoad(shownW(add))) : (x && x.form === 'bw' ? 'BW' : null),
-      detail: `${exLog.sets.length}×${lastSet.repsDisplay || lastSet.reps}`
+      // v0.52.1: "4×5" only when every set hit the same reps; otherwise the reps
+      // themselves ("5, 3"), so the card can't disagree with the plan line.
+      detail: (() => {
+        const r = exLog.sets.map(x => String(x.repsDisplay || x.reps));
+        return r.every(v => v === r[0]) ? `${r.length}×${r[0]}` : r.join(', ');
+      })()
     };
   }
 
@@ -5200,7 +5209,7 @@ Store.saveActiveWorkout({
               <span class="hist-date">${date.toUpperCase()}</span>
               <i class="ti ti-chevron-down" id="workout-chevron-${idx}"></i>
             </span>
-            <span class="hist-meta">${totalSets} sets · ${totalReps} reps${durStr}</span>
+            <span class="hist-meta">${totalSets} set${totalSets === 1 ? '' : 's'} · ${totalReps} rep${totalReps === 1 ? '' : 's'}${durStr}</span>
           </button>
           <div class="workout-detail" id="workout-detail-${idx}">${detail}</div>
         </div>
@@ -5593,7 +5602,12 @@ Store.saveActiveWorkout({
         if (data.settings) {
           // A backup from before v0.43 has no program or figure: keep this phone's.
           const mine = Store.getSettings();
-          if (!data.settings.program && mine.program) data.settings.program = mine.program;
+          // v0.52.1: the borrowed choice drops its start date, or the backup's
+          // older workouts would sit before it and not count toward the cycle.
+          if (!data.settings.program && mine.program) {
+            data.settings.program = Object.assign({}, mine.program);
+            delete data.settings.program.startedAt;
+          }
           if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
           // v0.51: one without body weight or units keeps this phone's, rather
           // than falling back to 180 lb.
