@@ -40,7 +40,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Calendar shows a mark only on days worked out; tap shows that day's stats. No editing past days, no adding missed workouts (open in the ledger, point 10).
 - Day codes (A/B, P1) are gone from every screen; days are named by focus and main lift. Carries are timed sets.
 - Free core is never paywalled: split picker, schedule and swap-a-move stay free. Pro is one-time, about $19.99, price open. Nothing for sale during the beta.
-- Figures: no paid license. Female figure is the next figure phase, only on Jonny's go. Until then the quiz offers female and says both show the same figure.
+- Figures: no paid license. Female figure is the next figure phase, only on Jonny's go. Until then the quiz offers female; only Settings says both show the same figure (the quiz itself doesn't, ledger 26).
 - Weight tracking is a later phase; when it lands it joins the backup.
 - "Each side" reps become a property of the move before any custom program builder.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
@@ -56,7 +56,8 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 
 ## Open questions waiting on Jonny
 
-- Rulings on the 24 plan points in `claude/REVIEW_LEDGER.md`.
+- Rulings on the plan points (1 to 24) and the whole-app points (25 to 48) in `claude/REVIEW_LEDGER.md`.
+- Charter Phase 1 still lists the own domain, which matters less now that testers only get the store app (ledger 37).
 - Money line in the charter: Apple's $99 a year and the attorney hour are not in it yet.
 - Whether beta testers get Pro free.
 
@@ -68,7 +69,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 | `js/config.js` | Whose copy this is. The only app file that differs between copies |
 | `js/data.js` | `MOVES` (each exercise once: name, tip, video, muscles, equipment), the library, cardio machines |
 | `js/programs.js` | Program format, goals, quiz goals, warmups, the six presets, `buildProgram()` and `applyProgram()` |
-| `js/app.js` | Everything the app does: state, `Store` (all storage reads and writes), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |
+| `js/app.js` | Everything the app does: state, `Store` (most storage reads and writes; `programs.js` and the sandbox read localStorage directly), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |
 | `js/figures.js`, `js/moves.js`, `css/figures.css` | Animated form figures. Built output, never hand-edited |
 | `claude/figures-src/` | Figure source and generator (`build.py`) |
 | `css/styles.css`, `css/icons.css` | Look and icons |
