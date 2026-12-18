@@ -74,7 +74,7 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 
 ## Review 3: data layer (Neon, Dec 18, 2026), failed
 
-High thinking used the whole 32,768-token budget and left room for one sentence. Only point 49 came back, cut off. Full record: `forge/gemini-review/neon_data_layer_review.md`. To be rerun.
+High thinking used the whole 32,768-token budget and left room for one sentence. Only point 49 came back, cut off. A narrower retry on storage and backup alone also spent the whole budget thinking and returned nothing. Full record: `forge/gemini-review/neon_data_layer_review.md`. To be rerun once the connector allows a bigger budget.
 
 | # | Point (short) | Claude's take | When | Status | Jonny's ruling |
 |---|---|---|---|---|---|
