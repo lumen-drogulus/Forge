@@ -1,0 +1,90 @@
+# FORGE brief: read this first
+
+Last updated: December 18, 2026 · main is v0.51, cache v53, 41 tests
+
+This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
+
+Deeper detail lives elsewhere:
+
+- `claude/FORGE_CHARTER.md`: goals, phases, rules. A copy of Jonny's master; only Jonny changes it.
+- `claude/REVIEW_LEDGER.md`: every outside review point so far and Jonny's ruling on it. A consult must not re-raise a point that is already in it.
+- `claude/FORGE_STATE.md`: the engineering record (data shapes, quirks, release rules, function changes). Long; attach only the sections a question needs.
+- GitHub Issues: open bugs and small work.
+
+## What FORGE is
+
+A workout planner and logger for lifters. It tells you what to lift today, logs sets, tracks records and shows progress. No account, no subscription, all data on the phone. Marketing aims at lifters over 40 getting back into the gym; the app itself is for everyone. Name FORGE; store title "FORGE: Guided Strength Plans" for now.
+
+Today it is a vanilla JS web app (no framework, no build step except the figures) on GitHub Pages, used by Jonny and his uncle. Data lives in `localStorage` under `forge_` keys.
+
+## Where it stands
+
+| Phase | Status |
+|---|---|
+| 0. Stabilize | Done: branch protection, smoke tests in CI, trademark search |
+| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51). Left: swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz. Own domain dropped Dec 18 (ledger 37) |
+| 2. Store app | Next. Capacitor wrap, native storage in place of web storage, backup that restores itself on a new phone, an hour with a trademark attorney. Android first through Play's internal test, iPhone through TestFlight soon after |
+| 3. Closed beta | Play closed test (12 testers, 14 days), then TestFlight. Testers only ever get the store app, never the web version (Jonny, Dec 17) |
+| 4. Public launch | Play production first, then the App Store |
+| 5. FORGE Pro | Build-your-own only if testers ask for it |
+
+Exit test for Phase 1: a friend sets up and finishes a workout with no help. Beta success: 15 to 25 testers, 5 or more still logging in week 4.
+
+## Standing decisions (Jonny's own words or rulings)
+
+- Both Android and iPhone, with a phone-restores-itself backup: "I don't want limitations like that." No accounts, no server, no Drive sync.
+- Capacitor is a go (Dec 17). Android is tested first, Apple soon after (Dec 18). A friend's Mac does iPhone builds.
+- "It needs to be a fully fledged app before testers" (Dec 17): no testers on the web app.
+- "I don't care about the offline pitch." Offline still works; it just isn't sold.
+- Export and restore stay, hidden under Settings, Advanced. They are for moving between Android and iPhone.
+- Calendar shows a mark only on days worked out; tap shows that day's stats. No editing past days, no adding missed workouts (open in the ledger, point 10).
+- Day codes (A/B, P1) are gone from every screen; days are named by focus and main lift. Carries are timed sets.
+- Free core is never paywalled: split picker, schedule and swap-a-move stay free. Pro is one-time, about $19.99, price open. Nothing for sale during the beta.
+- Figures: no paid license. Female figure is the next figure phase, only on Jonny's go. Until then the quiz offers female; only Settings says both show the same figure (the quiz itself doesn't, ledger 26).
+- Weight tracking is a later phase; when it lands it joins the backup.
+- "Each side" reps become a property of the move before any custom program builder.
+- Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
+
+## Working rules
+
+- Main is protected. Every change is a pull request on a `claude/` branch; Jonny merges it himself. The `smoke` check must pass.
+- Two-release cap: no more than two feature releases out before Jonny checks one on his phone. Fixes are exempt.
+- Each release bumps `CACHE_VERSION` in `sw.js` and `APP_VERSION` in `js/app.js`, adds a What's new entry when a user would notice, and updates this page and `FORGE_STATE.md`.
+- Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. They are built from `claude/figures-src/`.
+- The uncle's copy (repo Forge-Uncle) gets a release only after Jonny's phone check and his go.
+- Neon spend cap: $15 a month through Dec 31, 2026, then $8.50. Every consult is reported to Jonny, even one that changed nothing.
+
+## Small open items
+
+- A domain and a one-page site for the store listing's privacy policy and support link, added at listing time. Not a data move (ledger 37).
+- The web copy stays up as a fallback for Jonny and his uncle. In Phase 2 Jonny moves to the Android internal test build by backup and restore, the first real test of restore.
+
+## Open questions waiting on Jonny
+
+- Rulings on the plan points (1 to 24), the whole-app points (25 to 48), the data-layer points (49 to 67) and the program engine points (68 to 86) in `claude/REVIEW_LEDGER.md`. Ruled so far: 37, plus the fix release points (27, 29, 38, 42, 50, 59, 63, 68, 69, 73, 74).
+- The fix release (points 27, 29, 38, 42, 50, 59, 63, 68, 69, 73, 74) is built in its own task.
+- Money line in the charter: Apple's $99 a year and the attorney hour are not in it yet.
+- Whether beta testers get Pro free.
+
+## File map
+
+| File | What it is |
+|---|---|
+| `index.html` | Page shell: splash, panels; loads the scripts below |
+| `js/config.js` | Whose copy this is. The only app file that differs between copies |
+| `js/data.js` | `MOVES` (each exercise once: name, tip, video, muscles, equipment), the library, cardio machines |
+| `js/programs.js` | Program format, goals, quiz goals, warmups, the six presets, `buildProgram()` and `applyProgram()` |
+| `js/app.js` | Everything the app does: state, `Store` (most storage reads and writes; `programs.js` and the sandbox read localStorage directly), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |
+| `js/figures.js`, `js/moves.js`, `css/figures.css` | Animated form figures. Built output, never hand-edited |
+| `claude/figures-src/` | Figure source and generator (`build.py`) |
+| `css/styles.css`, `css/icons.css` | Look and icons |
+| `sw.js` | Service worker: network first for app code, cache first for the rest |
+| `manifest.json`, icons, `fonts/` | Install details and bundled fonts |
+| `tests/*.spec.js` | Playwright tests: smoke, backup, program, quiz, calendar, units, bodyweight, carry |
+| `.github/workflows/smoke.yml` | Runs the tests on every pull request |
+
+Storage keys (`forge_` prefix): `logs` (source of truth), `prs`, `settings`, `completedDays` (rebuilt from logs each boot), `activeWorkout`, `lastBackup`, `seenRelease`. Weights are stored in lb and converted for display. Full shapes are in `FORGE_STATE.md`, State shape.
+
+## For a Neon consult
+
+Attach this page and the ledger every time, plus the charter for plan questions and only the code files the question touches. Ask for numbering that continues the ledger. Hostile is the point, but a claim about the code must quote the code.
