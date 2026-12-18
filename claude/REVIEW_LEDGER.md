@@ -153,7 +153,7 @@ Source: REVIEW mode on the PR's commit (brief, ledger, programs.js, app.js, both
 | 93 | Realign path dereferences an empty log row | Agree in principle (rows are never empty today); guarded | Small | done (v0.53, PR #43) | |
 | 94 | Logs from before v0.52 (no range saved) switch the stall rule off | Agree. Same reps-fit check as rule 1 | Before testers | done (v0.53, PR #43) | |
 | 95 | Library copies (Add exercise) skipped the small-lift ranges | Agree; library copies follow them now | Small | done (v0.53, PR #43) | |
-| 96 | Note said "Up 5 lb" on 17.5 to 20 | Agree; says the real jump | Small | done (v0.53, PR #43) | |
+| 96 | Note said "Up 5 lb" on 17.5 to 20 | Agree; the note names the new weight instead | Small | done (v0.53, PR #43) | |
 | 97 | What's new left out some widened moves | Agree; face pulls added. Leg curls and extensions taken off the list instead (see 101) | Small | done (v0.53, PR #43) | |
 | 98 | Tests missed multi-day stalls, precedence, bodyweight, old logs, odd weights, finishing a realigned workout | Agree; all added | Same | done (v0.53, PR #43) | |
 | 99 | Program tests never checked "ea" kept on a rewrite, non-rep schemes, or the library | Agree; added | Small | done (v0.53, PR #43) | |

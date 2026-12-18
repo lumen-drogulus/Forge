@@ -315,7 +315,7 @@ Jonny, December 17: export "should be hidden behind advance settings or somethin
 `progressionPlan(ex, dayId)` in `app.js` picks the first set's weight and reps. Every number is in `PROGRESSION`. In order:
 
 1. Last time ran another rep range (`target` on the log, or reps far outside it on old logs): Epley from last time's top set, rounded down to a step, reps at the bottom.
-2. Every set at the top weight reached the top of the range, with at least the program's set count: the next step mark (5 lb or 2.5 kg) above the typed weight, reps at the bottom. 17.5 goes to 20, 2.5 to 5; the note says the real jump.
+2. Every set at the top weight reached the top of the range, with at least the program's set count: the next step mark (5 lb or 2.5 kg) above the typed weight, reps at the bottom. 17.5 goes to 20, 2.5 to 5; the note names the new weight ("Up to 20 lb"), since a kg phone shows lb weights off its own grid.
 3. Stall (v0.53, `stallDeload()`): the move's last 3 sessions on any day (`moveSessions()`) ran this same range (logged `target`, or reps within `inferSlack` on pre-v0.52 logs) at the same top weight, and no session beat the one before it on reps per set at that weight (warm-ups and drop sets left out; a 3-set day compares with a 4-set day). 18, 17, 18 is not a stall; 18, 17, 17 is. 10% off to the nearest step; if that rounds back up, the step mark just below (20 lb to 15, 14 to 10, 4.5 kg to 2.5). Not for bodyweight moves. Fixed-rep lifts ("5") deload here instead of holding forever.
 4. Otherwise: the same weight, exactly as typed, reps from last time's first set at it.
 5. 14 days away takes 10% off, 28 takes 20% (overrides 1 to 4).

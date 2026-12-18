@@ -53,7 +53,7 @@ test('small lift: 15 on every set adds 5 lb; one short set keeps the weight', as
   await open(page, 'pull-b', HAMMER[1]);
   await expect(page.locator('#weight-input')).toHaveValue('35');
   await expect(page.locator('#reps-input')).toHaveValue('12');
-  await expect(page.locator('#prog-note')).toContainText('Up 5 lb');
+  await expect(page.locator('#prog-note')).toContainText('Up to 35 lb');
 
   await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', [[30, 15], [30, 15], [30, 14]]]]) });
   await open(page, 'pull-b', HAMMER[1]);
@@ -83,7 +83,7 @@ test('17.5 lb: the same weight stays exactly 17.5, and a jump goes to the next 5
   await seeded(page, { logs: history('push-b', ...RAISE, [[2, '12-15', [[17.5, 15], [17.5, 15], [17.5, 15], [17.5, 15]]]]) });
   await open(page, 'push-b', RAISE[1]);
   await expect(page.locator('#weight-input')).toHaveValue('20');
-  await expect(page.locator('#prog-note')).toContainText('Up 2.5 lb');
+  await expect(page.locator('#prog-note')).toContainText('Up to 20 lb');
 });
 
 test('step up from a weight under one step goes to the first mark (2.5 to 5)', async ({ page }) => {

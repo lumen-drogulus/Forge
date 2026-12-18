@@ -3836,7 +3836,7 @@ Store.saveActiveWorkout({
       // The next step mark above what you typed: 185 to 190, 17.5 to 20, 2.5 to 5.
       w = Math.round((Math.floor(shown(top) / step + 1e-9) + 1) * step * 10) / 10;
       reps = range.lo;
-      note = `Up ${fmtLoad(Math.round((w - shown(top)) * 10) / 10)} ${unit}: you hit ${range.hi} on every set last time`;
+      note = `Up to ${fmtLoad(w)} ${unit}: you hit ${range.hi} on every set last time`;
     } else if (!bwLoad && top > 0 && !cut && (stalled = stallDeload(ex, range, load, top, shown, step))) {
       w = stalled.to;
       reps = range.lo;
