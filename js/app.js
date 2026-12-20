@@ -1591,7 +1591,9 @@ Store.saveActiveWorkout({
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
   const APP_VERSION = 'v0.57';
-  const RELEASE_SHOW_MAX = 5;
+  // v0.57: 6, so a phone that last saw v0.52.1 still gets v0.53's stall and
+  // deload notes now that v0.57 sits on top (the v0.53 tests pin that).
+  const RELEASE_SHOW_MAX = 6;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
   const PAIR_FIX_NOTE = ['Your dumbbell history', 'Your earlier dumbbell entries were both hands combined, so they have been halved to one dumbbell. Records and last-time numbers now match what you enter.'];
