@@ -18,6 +18,7 @@
    ============================================================ */
 
 :root {
+  color-scheme: dark;   /* v0.56: native controls match the theme */
   /* surfaces */
   --bg-primary: #0E0F11;
   --bg-surface: #121417;
@@ -1041,7 +1042,7 @@ button { font: inherit; color: inherit; }
 /* Lit and pulsing while a pick is needed; after, the pick is filled and the other dims. */
 .bw-sign.need .bw-sign-btn { animation: bw-glow 1.2s ease-in-out infinite alternate; }
 .bw-sign:not(.need) .bw-sign-btn { background: none; border-color: var(--border); color: var(--text-muted); }
-.bw-sign .bw-sign-btn.on { background: var(--acc); border-color: var(--acc-line); color: var(--bg-primary); }
+.bw-sign .bw-sign-btn.on { background: var(--acc); border-color: var(--acc-line); color: #0E0F11; }
 @keyframes bw-glow { from { box-shadow: 0 0 0 0 var(--acc-tint); } to { box-shadow: 0 0 0 4px var(--acc-tint); } }
 @media (prefers-reduced-motion: reduce) { .bw-sign.need .bw-sign-btn { animation: none; } }
 .load-bw { font-family: var(--font-mono); font-weight: 800; font-size: 56px; line-height: 1.15; color: var(--text-secondary); }
@@ -1809,7 +1810,6 @@ body.sandbox .header-date { display: none; }
   border-radius: var(--radius);
   outline: none;
   color: var(--text-primary);
-  color-scheme: dark;
   font-family: var(--font-body);
   font-size: 14px;
   text-overflow: ellipsis;
@@ -1927,5 +1927,9 @@ body.sandbox .header-date { display: none; }
 :root[data-theme="light"] .splash,
 :root[data-theme="light"] .pr-overlay {
   color-scheme: dark;
-  --bg-primary: #0E0F11; --bg-surface: #121417; --bg-card: #16181B; --bg-elevated: #1D2025; --rule: #23262B; --border: #2B2F35; --border-light: #3A3F46; --text-primary: #E6E8EB; --text-secondary: #9BA1A9; --text-muted: #858B94; --text-faint: #4B5058; --amber: #F5A524; --amber-dark: #D48A12; --amber-light: #FFC266; --amber-glow: rgba(245, 165, 36, 0.13); --cyan: #22C3E6; --cyan-dark: #1596B3; --cyan-light: #5FD6EE; --cyan-glow: rgba(34, 195, 230, 0.13); --green: #4ADE80; --green-glow: rgba(74, 222, 128, 0.13); --violet: #A78BFA; --violet-glow: rgba(167, 139, 250, 0.16); --rose: #F472B6; --rose-glow: rgba(244, 114, 182, 0.14); --red: #F87171; --gray: #8A9099; --gray-glow: rgba(138, 144, 153, 0.16); --text-soft: #C9CDD2; --bg-sheet: #14161A; --scrim-sheet: rgba(4, 5, 6, 0.72); --scrim: rgba(8, 9, 10, 0.92); --danger-line: #4A2626; --amber-ink: #F5A524; --amber-line: #F5A524;
+  --bg-primary: #0E0F11; --bg-surface: #121417; --bg-card: #16181B; --bg-elevated: #1D2025; --rule: #23262B; --border: #2B2F35; --border-light: #3A3F46; --text-primary: #E6E8EB; --text-secondary: #9BA1A9; --text-muted: #858B94; --text-faint: #4B5058; --amber: #F5A524; --amber-dark: #D48A12; --amber-light: #FFC266; --amber-glow: rgba(245, 165, 36, 0.13); --cyan: #22C3E6; --cyan-dark: #1596B3; --cyan-light: #5FD6EE; --cyan-glow: rgba(34, 195, 230, 0.13); --green: #4ADE80; --green-glow: rgba(74, 222, 128, 0.13); --violet: #A78BFA; --violet-glow: rgba(167, 139, 250, 0.16); --rose: #F472B6; --rose-glow: rgba(244, 114, 182, 0.14); --red: #F87171; --gray: #8A9099; --gray-glow: rgba(138, 144, 153, 0.16); --text-soft: #C9CDD2; --bg-sheet: #14161A; --scrim-sheet: rgba(4, 5, 6, 0.72); --scrim: rgba(8, 9, 10, 0.92); --danger-line: #4A2626; --amber-ink: #F5A524; --cyan-ink: #22C3E6; --green-ink: #4ADE80; --violet-ink: #A78BFA; --rose-ink: #F472B6; --red-ink: #F87171; --gray-ink: #8A9099; --amber-line: #F5A524; --cyan-line: #22C3E6; --green-line: #4ADE80; --violet-line: #A78BFA; --rose-line: #F472B6; --red-line: #F87171; --gray-line: #8A9099;
+  --acc-ink: var(--amber-ink); --acc-line: var(--amber-line);
 }
+/* light: a visible rest bar track, and sets still to do read as empty slots */
+:root[data-theme="light"] .rest-bar { background: var(--rule); }
+:root[data-theme="light"] .set-indicator.upcoming { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); }

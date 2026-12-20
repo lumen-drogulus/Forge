@@ -52,13 +52,11 @@ test('Light switches at once, stays put on the page, saves, and is painted befor
   expect(await page.locator('#main-content').evaluate(m => m.scrollTop)).toBe(before);
   await expect(page.locator('#theme-pick button', { hasText: 'Light' })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).theme)).toBe('light');
-  // The tiny script in index.html sets the theme before app.js runs: no dark flash.
-  await page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => { window.__themeAtDom = document.documentElement.getAttribute('data-theme'); });
-  });
+  // The tiny script in index.html paints light by itself: with app.js blocked, it's still light.
+  await page.route('**/js/app.js', r => r.abort());
   await page.reload();
-  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
-  expect(await page.evaluate(() => window.__themeAtDom)).toBe('light');
+  expect(await theme(page)).toBe('light');
+  expect(await bodyBg(page)).toBe('rgb(242, 243, 245)');
 });
 
 test('Match phone follows the phone, both ways, and back to Dark turns light off', async ({ page }) => {
@@ -105,20 +103,46 @@ test('the figures get a light plate in light mode and keep the dark one in dark'
   await expect(box).toHaveCSS('background-color', 'rgb(17, 19, 22)');
 });
 
-test('the splash and the PR celebration stay dark in light mode', async ({ page }) => {
+test('the splash and the PR celebration stay dark in light mode, every colour included, and so does the status bar', async ({ page }) => {
   await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }) });
   const vars = await page.evaluate(() => {
-    const pr = document.getElementById('pr-overlay');
-    const cs = getComputedStyle(pr);
-    return [cs.getPropertyValue('--text-primary').trim(), cs.getPropertyValue('--bg-primary').trim()];
+    const read = el => { const cs = getComputedStyle(el); return ['--text-primary', '--bg-primary', '--green-ink', '--cyan-ink', '--red-ink', '--amber-ink'].map(v => cs.getPropertyValue(v).trim()); };
+    const splash = document.createElement('div'); splash.className = 'splash'; splash.style.display = 'none';
+    document.body.appendChild(splash);
+    const out = [read(document.getElementById('pr-overlay')), read(splash)];
+    splash.remove();
+    return out;
   });
-  expect(vars).toEqual(['#E6E8EB', '#0E0F11']);
+  const dark = ['#E6E8EB', '#0E0F11', '#4ADE80', '#22C3E6', '#F87171', '#F5A524'];
+  expect(vars).toEqual([dark, dark]);
+  expect(await metaColor(page)).toBe('#F2F3F5');                      // after the splash: light
+  await page.evaluate(() => { document.getElementById('pr-overlay').classList.add('active'); FORGE.setTheme('light'); });
+  expect(await metaColor(page)).toBe('#0E0F11');                      // over the celebration: dark
+});
+
+test('light: buttons filled with a day colour keep dark text, the add-exercise select is light, the rest bar track shows', async ({ page }) => {
+  await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }) });
+  const got = await page.evaluate(() => {
+    const wrap = document.createElement('div'); wrap.className = 'power';
+    wrap.innerHTML = '<div class="bw-sign"><button class="bw-sign-btn on">+</button></div><select class="add-select"><option>x</option></select><div class="rest-bar"></div>';
+    document.getElementById('main-content').appendChild(wrap);
+    const cs = s => getComputedStyle(wrap.querySelector(s));
+    const out = [cs('.bw-sign-btn').color, cs('.add-select').colorScheme, cs('.rest-bar').backgroundColor];
+    wrap.remove();
+    return out;
+  });
+  expect(got).toEqual(['rgb(14, 15, 17)', 'light', 'rgb(221, 224, 228)']);
 });
 
 test('dark mode: muted grey labels and set chip labels meet 4.5:1 now', async ({ page }) => {
   await seeded(page);
   const muted = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim());
-  expect(muted).toBe('#858B94');
+  expect(muted).toBe('#858B94');   // 4.76:1 on the lightest dark panel (#1D2025), 5.18:1 on cards
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
+  await expect(page.locator('.set-indicator.upcoming .si-label').first()).toHaveCSS('color', 'rgb(133, 139, 148)');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
 });
 
 test('sandbox: Start as a new user opens the first-run quiz, and real data is untouched, before and after exit', async ({ page }) => {
@@ -149,6 +173,13 @@ test('sandbox: Start as a new user opens the first-run quiz, and real data is un
   await expect(page.locator('#quiz-overlay')).toHaveCount(0);
   expect(await real()).toEqual(before);
   expect(await theme(page)).toBe('light');                            // the real phone's own choice is back
+});
+
+test('sandbox: a reload in the sandbox paints the sandbox copy\'s theme before app.js runs', async ({ page }) => {
+  await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }), url: '/index.html?sandbox' });
+  await page.route('**/js/app.js', r => r.abort());
+  await page.reload();
+  expect(await theme(page)).toBe('light');
 });
 
 test('sandbox: Cancel on the question clears nothing', async ({ page }) => {

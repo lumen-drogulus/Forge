@@ -928,7 +928,7 @@ Store.saveActiveWorkout({
   function hideSplash() {
     setTimeout(() => {
       const splash = document.getElementById('splash');
-      if (splash) { splash.classList.add('hidden'); setTimeout(() => splash.remove(), 600); }
+      if (splash) { splash.classList.add('hidden'); setTimeout(() => { splash.remove(); applyTheme(); }, 600); }
       // v0.52: never let unreadable history look like no history.
       if (Store.moved.length) alert('FORGE couldn\u2019t read some of your saved data, so it kept a copy and set it aside. Back up data under Settings > Advanced now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.');
       if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
@@ -1270,8 +1270,10 @@ Store.saveActiveWorkout({
     const light = t === 'light' || (t === 'system' && !!LIGHT_QUERY && LIGHT_QUERY.matches);
     const root = document.documentElement;
     if (light) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
+    // The splash and the PR celebration are dark in both themes: so is the bar.
+    const darkOver = document.getElementById('splash') || document.querySelector('#pr-overlay.active');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', light ? '#F2F3F5' : '#0E0F11');
+    if (meta) meta.setAttribute('content', light && !darkOver ? '#F2F3F5' : '#0E0F11');
   }
   if (LIGHT_QUERY) {
     const follow = () => { if (themeSetting() === 'system') applyTheme(); };
@@ -1685,7 +1687,8 @@ Store.saveActiveWorkout({
     if (!Sandbox.on) return;
     if (!confirm('Start as a new user?\n\nThis clears the sandbox copy and opens FORGE as a first-time user. Your real workouts are not touched.')) return;
     Sandbox.frozen = true;   // the reload below must not write anything
-    try { sessionStorage.setItem('forge_sandbox', '{}'); } catch (e) {}
+    try { sessionStorage.setItem('forge_sandbox', '{}'); }
+    catch (e) { Sandbox.frozen = false; alert('Could not reset the sandbox on this device.'); return; }
     location.reload();
   }
 
@@ -5510,6 +5513,7 @@ Store.saveActiveWorkout({
     fxTimers.forEach(clearTimeout); fxTimers = [];
     if (ov.getAnimations) ov.getAnimations({ subtree: true }).forEach(a => a.cancel());
     ov.classList.add('active');
+    applyTheme();   // v0.56: dark status bar over the dark celebration
     ov.onclick = dismissPR;
 
     const p = fxParts(mark);
@@ -5559,6 +5563,7 @@ Store.saveActiveWorkout({
     out.onfinish = () => {
       ov.classList.remove('active');
       if (ov.getAnimations) ov.getAnimations({ subtree: true }).forEach(a => a.cancel());
+      applyTheme();
     };
   }
 
