@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 20, 2026 · this PR is v0.55, cache v58 (main was v0.53; v0.54 is the disclaimer page)
+Last updated: December 20, 2026 · this PR is v0.55.1, cache v59 (main was v0.55)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -44,7 +44,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Weight tracking is a later phase; when it lands it joins the backup.
 - "Each side" reps become a property of the move before any custom program builder.
 - Progression (Dec 18, ledger 87 to 89): small lifts earn the jump with reps: isolations 12-15, dumbbell presses and rows 8-12. A stall is 3 sessions at the same weight with no gain in reps per set; the fix is about 10% off, loadable. Typed weights are kept as typed.
-- Suggest-only (Dec 19, backlog 13 and 16): the app never changes a number for the lifter. It opens on last time's working weight and reps and suggests on a pop-up: up after two sessions at the top (ACSM 2-for-2), a rebuild after a stall, an ease-in after a short first set. No time-off cut: "the best way for this app to react is giving praise for coming back." Welcome back on opening the app after time away, never a count of days. Pop-up wording approved Dec 19 (js/coach-text.js).
+- Suggest-only (Dec 19, backlog 13 and 16): the app never changes a number for the lifter. It opens on last time's working weight and reps and suggests on a pop-up: up after two sessions at the top (ACSM 2-for-2), a rebuild after a stall, an ease-in when a first set at the planned weight falls short (a lighter first set is a warm-up and asks nothing, Dec 20). No time-off cut: "the best way for this app to react is giving praise for coming back." Welcome back on opening the app after time away, never a count of days. Pop-up wording approved Dec 19 (js/coach-text.js).
 - Plate math (Dec 19, backlog 3): barbell suggestions are the bar plus real plate pairs; Settings has a smallest plate, default 5 lb (2.5 kg). Dumbbells keep 5 lb steps.
 - Dips and pull-ups at body weight (Dec 19): suggest one more rep, "unless it's on a split day where added weight makes more sense" (power day, low rep target). Session-length nudge (next release): no pop-up when already on Light.
 - PH-PPL keeps curls on pull days and tricep work on push days (Dec 18; the uncle approved). Other presets had no crossover.
