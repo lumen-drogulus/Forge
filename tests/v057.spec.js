@@ -232,12 +232,15 @@ test('light mode: the PR banner uses the light ink and line colours', async ({ p
   const bn = page.locator('#info-panel-content .rc-banner');
   const css = await bn.evaluate(el => ({
     bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopColor,
+    width: getComputedStyle(el).borderTopWidth,
     head: getComputedStyle(el.querySelector('.rc-prhead')).color,
     gain: getComputedStyle(el.querySelector('.rc-prrow-gain')).color }));
-  expect(css.bg).toBe('rgb(255, 255, 255)');      // light card
-  expect(css.border).toBe('rgb(189, 118, 0)');    // amber line #BD7600
-  expect(css.head).toBe('rgb(149, 85, 0)');       // amber ink #955500
-  expect(css.gain).toBe('rgb(19, 112, 58)');      // green ink #13703A
+  // v0.56.1's softer light theme values.
+  expect(css.bg).toBe('rgb(228, 231, 234)');      // light card #E4E7EA
+  expect(css.border).toBe('rgb(143, 87, 0)');     // amber line #8F5700
+  expect(css.width).toBe('2px');                  // box outlines are 2px in light
+  expect(css.head).toBe('rgb(116, 65, 0)');       // amber ink #744100
+  expect(css.gain).toBe('rgb(14, 87, 44)');       // green ink #0E572C
 });
 
 test('See FORGE as a new user: one tap from normal Settings opens the first-run screens in a sandbox; real data untouched', async ({ page }) => {
