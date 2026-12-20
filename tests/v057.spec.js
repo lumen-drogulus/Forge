@@ -207,7 +207,7 @@ test('calories: the 180 lb a skipped quiz leaves behind is not a body weight', a
   await page.click('.nav-item[data-tab="settings"]');
   page.once('dialog', d => d.accept());
   await page.locator('button', { hasText: 'Save settings' }).click();
-  expect((await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')))).bwSet).toBe(true);
+  await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')))).bwSet).toBe(true);
 });
 
 test('PR banner copy: added weight said in words; a first real load over 0 lb is no banner record', async ({ page }) => {

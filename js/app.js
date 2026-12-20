@@ -1445,6 +1445,7 @@ Store.saveActiveWorkout({
       ['Calories burned', 'The recap shows about how many calories the workout burned, from the research tables for lifting, your body weight and the time. It\u2019s an estimate, so it says about.'],
       ['PR sounds switch', 'Settings, under the vibration switch: turn the record sounds off. On iPhone the silent switch mutes them too.'],
       ['See FORGE as a new user', 'At the bottom of Settings: one tap opens a practice copy from the very first screen, the way someone new sees it. Your workouts are not touched. Exit from the header.'],
+      ['Save asks first', 'Tapping Save settings now asks before it saves. Cancel on that pop-up closes it and saves nothing, so a stray tap does no harm.'],
     ] },
     { id: 'v0.56.1', items: [
       ['Softer light mode', 'Light mode is now a soft grey instead of bright white, with darker, slightly thicker lines, so it\u2019s easier on the eyes and stays readable with your screen turned down. Dark mode hasn\u2019t changed.'],
@@ -6425,6 +6426,9 @@ Store.saveActiveWorkout({
       alert(`Enter your age, ${AGE_MIN} to ${AGE_MAX}, or leave it blank.`);
       return;
     }
+    // v0.57: ask first, so a stray tap on Save settings changes nothing.
+    // Cancel closes the pop-up and leaves you on Settings, nothing saved.
+    if (!confirm('Save your settings?')) return;
     state.bodyWeight = bw;
 
     // Merge into the saved settings. The old version wrote only these two
@@ -6435,8 +6439,6 @@ Store.saveActiveWorkout({
     settings.weightUnit = state.weightUnit;
     if (age === null) delete settings.age; else settings.age = age;
     Store.saveSettings(settings);
-
-    alert('Settings saved.');
     renderTab('home');
   }
 
