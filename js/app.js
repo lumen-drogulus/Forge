@@ -1146,6 +1146,7 @@ Store.saveActiveWorkout({
     const settings = Store.getSettings();
     settings.age = a.age;
     settings.bodyWeight = a.bodyWeight;
+    settings.bwSet = true;   // v0.57: given, not the default
     settings.weightUnit = a.unit === 'kg' ? 'kg' : 'lbs';
     Store.saveSettings(settings);
     state.bodyWeight = a.bodyWeight;
@@ -3465,11 +3466,20 @@ Store.saveActiveWorkout({
 
       const before = h.sessions.filter(x => x.t < curT);
       // v0.57: the banner names each PR against the record it beat.
+      // Only a clear step up makes the banner (Neon, v0.57): not a 0 lb or
+      // empty-carry record, not a timed carry against an old rep-logged one.
       if (row.pr) {
         const best = before.reduce((b, x) => (!b || histBetter(x.top, b.top) ? x : b), null);
         const g = best ? histDelta(h, 'top', best, cur) : null;
-        prRows.push({ name: exLog.name, now: row.now,
-          gain: g && g.dir === 'up' ? `${g.short.replace(/^\u2191 /, '+')} over ${histTopLabel(h.kind, best)}` : 'New record' });
+        const realBest = best && ((h.kind !== 'load' && h.kind !== 'carry') || best.top.score > 0);
+        if (g && g.dir === 'up' && realBest) {
+          const was = histTopLabel(h.kind, best);
+          // Assisted and added-weight moves say it in words: "10 lb less assist".
+          const gain = h.kind === 'added'
+            ? `${g.long.replace(/^\u2191 /, '').replace(/ since .*$/, '')}, was ${was}`
+            : `${g.short.replace(/^\u2191 /, '+')} over ${was}`;
+          prRows.push({ name: exLog.name, now: row.now, gain: gain });
+        }
       }
       const prev = before.filter(x => x.dayId === entry.dayId).pop() || before[before.length - 1];
       if (!prev) { row.last = 'first log'; return; }
@@ -3491,14 +3501,16 @@ Store.saveActiveWorkout({
   function recapStat(r, entry) {
     const vs = r.prevSame ? 'last ' + r.day.name : 'last time';
     const compared = r.up + r.level + r.down;
-    if (r.metric === 'volume' && r.loadNow > 0 && r.loadPct > 0) {
+    // First time on this day: say so before comparing moves done elsewhere.
+    if (!r.prevSame && !r.early) return { v: `First ${r.day.name} logged`, d: `${r.sets} ${r.sets === 1 ? 'set' : 'sets'} \u00b7 ${r.moves} ${r.moves === 1 ? 'move' : 'moves'}` };
+    // The load line needs a whole workout to set against the last one.
+    if (r.metric === 'volume' && r.prevSame && !r.early && r.loadNow > 0 && r.loadPct > 0) {
       return { v: `${r.loadNow.toLocaleString('en-US')} ${wUnit()} moved`, d: `\u2191 ${r.loadPct}% more than ${vs}` };
     }
     if (r.up > 0) {
       return { v: `${r.up} of ${compared} ${r.metric === 'top' ? 'lifts' : 'moves'} up`,
                d: `${r.metric === 'top' ? 'On best set' : 'By volume'} vs ${vs}` };
     }
-    if (!r.prevSame && !r.early) return { v: `First ${r.day.name} logged`, d: `${r.sets} sets \u00b7 ${r.moves} ${r.moves === 1 ? 'move' : 'moves'}` };
     return { v: `${r.sets} ${r.sets === 1 ? 'set' : 'sets'} done`,
              d: `${r.moves} ${r.moves === 1 ? 'move' : 'moves'}${entry.durationMin > 0 ? ` \u00b7 ${entry.durationMin} min` : ''}` };
   }
@@ -3512,13 +3524,21 @@ Store.saveActiveWorkout({
   // so a phone left open on the bench doesn't add any. The body weight saved
   // with the workout is used, so the number doesn't move when weight changes.
   const RECAP_MET = { power: 5.0, hypertrophy: 3.5, calisthenics: 3.8, kettlebell: 5.0, core: 2.8 };
+  // A body weight the person gave (quiz or Settings), never the 180 default a
+  // skipped quiz leaves behind. Before v0.57 there was no mark, so a saved age
+  // (the quiz saves both together) or a weight other than 180 counts too.
+  function givenBodyWeight() {
+    const st = Store.get('settings') || {};
+    const bw = st.bodyWeight;
+    if (!(bw > 0)) return 0;
+    return st.bwSet || st.age > 0 || bw !== 180 ? bw : 0;
+  }
   function recapCalories(entry, day) {
-    const saved = Store.getSettings().bodyWeight;
-    const lb = entry.bw > 0 ? entry.bw : saved > 0 ? saved : 0;
+    const lb = entry.bw > 0 ? entry.bw : givenBodyWeight();
     let min = entry.durationMin;
     if (!(lb > 0) || !(min > 0)) return 0;
     const planned = minutesFor(FORGE_DATA.workouts[entry.dayId], entry.size || 'normal');
-    if (planned > 0) min = Math.min(min, planned + 30);
+    min = Math.min(min, planned > 0 ? planned + 30 : 150);
     const met = RECAP_MET[toneClass(day)] || 3.5;
     return Math.round((met - 1) * (lb / LB_PER_KG) * (min / 60) / 10) * 10;
   }
@@ -3595,18 +3615,22 @@ Store.saveActiveWorkout({
     const pr = bn.classList.contains('pr');
     const snd = celebrationSoundOn();
     fxTimers.forEach(clearTimeout); fxTimers = [];
+    // Leaving the recap (Done or a tab) stops what hasn't happened yet.
+    const at = (ms, fn) => fxLater(ms, () => { if (bn.isConnected) fn(); });
     if (!pr) {
       if (REDUCE_MOTION) return;   // silent on normal days
-      fxAnim(q('.rc-fill'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 0, 650, 'cubic-bezier(.3,0,.2,1)');
-      fxFlash(fxParts(mark).seam, 650, 900);
-      fxAnim(q('.rc-title'), [{ opacity: 0, transform: 'scale(1.18)', filter: 'blur(3px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }], 620, 330, 'cubic-bezier(.2,.9,.3,1.15)');
-      fxAnim(q('.rc-stat'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 800, 300, 'ease-out');
+      const fill = q('.rc-fill');
+      const t = fill ? 620 : 0;    // no fill bar on an early end: no wait for it
+      if (fill) fxAnim(fill, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 0, 650, 'cubic-bezier(.3,0,.2,1)');
+      fxFlash(fxParts(mark).seam, t + 30, 900);
+      fxAnim(q('.rc-title'), [{ opacity: 0, transform: 'scale(1.18)', filter: 'blur(3px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }], t, 330, 'cubic-bezier(.2,.9,.3,1.15)');
+      fxAnim(q('.rc-stat'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], t + 180, 300, 'ease-out');
       return;
     }
     if (snd) {
-      fxLater(200, soundTap); fxLater(380, soundTap);
-      fxLater(700, () => { soundClang(1.35); soundBoom(); });
-      fxLater(1050, () => soundHiss(1.3, 1));
+      at(200, soundTap); at(380, soundTap);
+      at(700, () => { soundClang(1.35); soundBoom(); });
+      at(1050, () => soundHiss(1.3, 1));
     }
     if (REDUCE_MOTION) return;
     const p = fxParts(mark);
@@ -3631,9 +3655,9 @@ Store.saveActiveWorkout({
     bn.querySelectorAll('.rc-prrow, .rc-prmore').forEach((el, i) =>
       fxAnim(el, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 900 + 150 * i, 300, 'cubic-bezier(.2,.8,.2,1)'));
     const sparks = document.getElementById('rc-sparks');
-    fxLater(200, () => fxBurst(sparks, mark, 4, 0.45));
-    fxLater(380, () => fxBurst(sparks, mark, 5, 0.5));
-    fxLater(700, () => fxBurst(sparks, mark, 30, 1));
+    at(200, () => fxBurst(sparks, mark, 4, 0.45));
+    at(380, () => fxBurst(sparks, mark, 5, 0.5));
+    at(700, () => fxBurst(sparks, mark, 30, 1));
   }
 
   function renderComplete(el) {
@@ -3790,7 +3814,7 @@ Store.saveActiveWorkout({
       durationMin: durationMin
     };
     // v0.57: the body weight on the day, for the calories estimate.
-    const bwNow = Store.getSettings().bodyWeight;
+    const bwNow = givenBodyWeight();
     if (bwNow > 0) logEntry.bw = bwNow;
 
     // The session's start time is its identity (v0.52): a workout already in
@@ -5484,10 +5508,14 @@ Store.saveActiveWorkout({
     return { cold: q('.fx-cold'), seam: q('.fx-seam'), swing: q('.fx-swing'), shake: q('.fx-shake'), glow: q('.fx-glow') };
   }
   // The seam at the strike: white-hot, then cooling through amber to dark.
+  // v0.57: forwards only, so the seam isn't lit white during the delay
+  // (fxAnim's 'both' held the first, hottest frame from the start).
   function fxFlash(el, delay, dur) {
-    return fxAnim(el, [
+    if (!el || !el.animate) return null;
+    return el.animate([
       { opacity: 1, fill: '#FFF8E6' }, { opacity: 0.95, fill: '#FFC266', offset: 0.25 },
-      { opacity: 0.6, fill: '#FF7A1F', offset: 0.55 }, { opacity: 0, fill: '#FF5A1F' }], delay, dur);
+      { opacity: 0.6, fill: '#FF7A1F', offset: 0.55 }, { opacity: 0, fill: '#FF5A1F' }],
+      { delay: delay, duration: dur, easing: 'linear', fill: 'forwards' });
   }
   function fxJolt(el, delay, amp) {
     if (REDUCE_MOTION) return;
@@ -6309,6 +6337,7 @@ Store.saveActiveWorkout({
     // fields, which silently wiped the saved workout size.
     const settings = Store.getSettings();
     settings.bodyWeight = bw;
+    settings.bwSet = true;   // v0.57: saved from the box, so it's theirs
     settings.weightUnit = state.weightUnit;
     if (age === null) delete settings.age; else settings.age = age;
     Store.saveSettings(settings);

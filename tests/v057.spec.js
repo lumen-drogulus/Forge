@@ -125,7 +125,7 @@ test('calories: hidden with no body weight, and with no time logged', async ({ p
 });
 
 test('a finished workout saves the day\u2019s body weight with it', async ({ page }) => {
-  await seeded(page);
+  await seeded(page, { settings: { ...PPL, bwSet: true } });
   await startDay(page, 'push-a');
   await benchSet(page, 135, 5);
   await endWorkout(page);
@@ -189,4 +189,35 @@ test('with PR sounds off, a PR day makes no sound', async ({ page }) => {
   await endWorkout(page);
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.__tones)).toBe(before);
+});
+
+test('calories: the 180 lb a skipped quiz leaves behind is not a body weight', async ({ page }) => {
+  // No mark, no age, exactly 180: nobody typed it, so no estimate and nothing saved.
+  await seeded(page, { logs: { 'push-a': [entry('push-a', yesterday, 60, [{ ...BENCH, completed: true, sets: [set(185, 5)] }])] } });
+  await pastRecap(page);
+  await expect(page.locator('#info-panel-content .rc-kcal')).toHaveCount(0);
+  await seeded(page);
+  await startDay(page, 'push-a');
+  await benchSet(page, 135, 5);
+  await endWorkout(page);
+  const logs = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_logs')));
+  expect(logs['push-a'][0].bw).toBeUndefined();
+  // Saving Settings marks the weight as theirs.
+  await page.locator('.complete-btn').click();
+  await page.click('.nav-item[data-tab="settings"]');
+  page.once('dialog', d => d.accept());
+  await page.locator('button', { hasText: 'Save settings' }).click();
+  expect((await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')))).bwSet).toBe(true);
+});
+
+test('PR banner copy: added weight said in words; a first real load over 0 lb is no banner record', async ({ page }) => {
+  const dips = (add, r) => [{ id: 'weighted-dips-a', name: 'Weighted Dips', completed: true, sets: [{ weight: 180 + add, entered: add, reps: r, repsDisplay: String(r), display: `BW+${add} × ${r}`, timestamp: 1 }] }];
+  await seeded(page, { logs: { 'push-a': [entry('push-a', ago(4), 60, dips(40, 6)), entry('push-a', yesterday, 60, dips(45, 6))] } });
+  await pastRecap(page);
+  await expect(page.locator('#info-panel-content .rc-prrow-gain')).toHaveText('5 lb more added, was BW+40 × 6');
+  await seeded(page, { logs: { 'push-a': [
+    entry('push-a', ago(4), 60, [{ ...BENCH, completed: true, sets: [set(0, 12)] }]),
+    entry('push-a', yesterday, 60, [{ ...BENCH, completed: true, sets: [set(45, 5)] }])] } });
+  await pastRecap(page);
+  await expect(page.locator('#info-panel-content .rc-banner')).not.toHaveClass(/\bpr\b/);
 });
