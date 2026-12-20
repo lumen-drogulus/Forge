@@ -310,9 +310,9 @@ Jonny, December 17: export "should be hidden behind advance settings or somethin
 - Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did.
 - The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
 
-## Progression and small lifts (v0.52, v0.53; suggest-only since v0.54)
+## Progression and small lifts (v0.52, v0.53; suggest-only since v0.55)
 
-`progressionPlan(ex, dayId)` in `app.js` picks the first set's weight and reps and what to offer. Every number is in `PROGRESSION`. Since v0.54 FORGE never changes a number on its own (Jonny, Dec 19): it opens on last time and suggests on a pop-up; the lifter taps to accept.
+`progressionPlan(ex, dayId)` in `app.js` picks the first set's weight and reps and what to offer. Every number is in `PROGRESSION`. Since v0.55 FORGE never changes a number on its own (Jonny, Dec 19): it opens on last time and suggests on a pop-up; the lifter taps to accept.
 
 - Working weight (`workingLoad()`): the weight most sets used, the heavier on a tie. 15, 15, 15, 10 is 15; warm-ups before three sets of 185 leave 185. `readSession()` reads one session: working weight, reps at it, `changed` (another range) and `inRange` (for the 2-for-2 and stall checks).
 1. Last time ran another rep range (`target` on the log, or the best set's reps far outside it on old logs): Epley from last time's working weight, rounded down to a loadable weight (`loadFloor()`), reps at the bottom. Nothing offered that session.
@@ -320,7 +320,7 @@ Jonny, December 17: export "should be hidden behind advance settings or somethin
 3. Suggest up (`upReady()`, ACSM 2009 2-for-2): the move's last 2 sessions anywhere, in range, at this working weight, each with at least today's set count, every set at the top. `plan.up` = one loadable step (`loadUp()`), reps at the bottom.
 4. Suggest a rebuild (`stallDeload()`, the v0.53 stall): last 3 sessions at the same working weight and range, no gain per set at it from one to the next twice. `plan.deload` = nearest loadable to 90% (`loadNearest()`), else `loadDown()`. Not for bodyweight moves.
 5. Suggest down (`coachAfterFirstSet()`, after set 1): reps under the plan at the planned weight or lighter (heavier and missed gets nothing). Offers one loadable step lighter at the same reps, one rep more than the set got (at least the bottom of the range, only when under the plan), one less set (from 3 sets up), or keep.
-- Gone in v0.54: the time-off cut (-10% at 14 days, -20% at 28), the automatic +5 after one top session, the automatic stall deload.
+- Gone in v0.55: the time-off cut (-10% at 14 days, -20% at 28), the automatic +5 after one top session, the automatic stall deload.
 - Loadable (`loadGrid()`): a barbell (`MOVES[id].equip` has `barbell`, free mode, not paired) is the bar (45 lb / 20 kg, `PLATE_SETS`) plus pairs of `smallestPlate()` (Settings `smallestPlate: { lb, kg }`, choices `SMALL_PLATES`, default 5 lb / 2.5 kg). Everything else (dumbbells, machines, cables, EZ bar) moves 5 lb / 2.5 kg. The plate calculator offers plates from the smallest plate up (2.5 lb only when picked).
 - Dips and pull-ups (`isAddedMove()`: bodyweight moves starting on BW+): the same rules on the signed added weight (`signedLoadOf()`, assist negative, `signedUp()` / `signedDown()`), no rebuild, no lighter below body weight. At body weight, the step up is one more rep, except on a power day with a range topping out at `bwAddMaxReps` (8) or under, where it is the first 5 lb (2.5 kg) of added weight (Jonny, Dec 19). Other bodyweight moves get reps only.
 - Choices live on the move's entry in the active log: `coach` (`{ kind, take, w, reps, hi, bwReps }`), `coachDown` (`{ choice, take, w, reps }`), `fewerSets` (lowers `slotCount()`). Each pop-up shows once per move per workout. `saveWorkoutToStorage()` drops all three, with `moreSets`.
@@ -635,7 +635,10 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
-### v0.54
+### v0.55 (with the coaching rebuild below)
+
+- Quiz: an About you step after the figure (`QUIZ_STEPS` entry with `about: true`): age (`AGE_MIN` 13 to `AGE_MAX` 100) and body weight with its own lb/kg switch, which becomes the app's unit. Added `quizKeepTyped()`, `quizUnit()`, `quizAbout()` (on FORGE), `quizSaveAbout()` (called by `quizFinish()`, `quizPick()`, `quizSkip()`). `settings.age` is stored for later coaching (Jonny, Dec 19: "imperative to learning what kind of goals and coaching someone needs"); no rule reads it yet. Settings: an Age box under body weight (`#settings-age`, blank leaves it unset). Restore keeps this phone's age when a backup has none. A phone set up before v0.55 never sees the quiz again; its owner adds age in Settings.
+
 
 - Added: `js/coach-text.js` (`COACH_TEXT`, loaded before `app.js`, in the service worker list), `SMALL_PLATES`, `smallestPlate()`, `setSmallestPlate()`, `isBarbell()`, `loadGrid()`, `loadUp()`, `loadDown()`, `loadFloor()`, `loadNearest()`, `addStep()`, `signedUp()`, `signedDown()`, `isAddedMove()`, `signedLoadOf()`, `coachW()`, `workingLoad()`, `readSession()`, `upReady()`, `coachOverlay()`, `closeCoach()`, `coachWhy()`, `showCoach()`, `coachAnswer()`, `coachAfterFirstSet()`, `coachDownAnswer()`, `WELCOME_DAYS`, `lastWorkoutAt()`, `maybeShowWelcome()`, `ackWelcome()`. On FORGE: `ackWelcome`, `coachAnswer`, `coachDownAnswer`, `setSmallestPlate`.
 - Removed: `lastDoneAt()`, `PROGRESSION.gapDays`, the step-up and stall branches that set the weight.

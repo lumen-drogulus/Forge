@@ -197,16 +197,16 @@ test('27: a body weight that makes no sense is refused', async ({ page }) => {
 
 // ---- 68: double progression prefill ----
 const bench = sets => ({ 'push-a': [entry('push-a', ago(1), [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', completed: true, target: '5', sets }])] });
-// v0.54: two sessions in a row, for the 2-for-2 step up.
+// v0.55: two sessions in a row, for the 2-for-2 step up.
 const bench2 = sets => ({ 'push-a': [3, 1].map(n => entry('push-a', ago(n), [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', completed: true, target: '5', sets }])) });
 async function openBench(page) {
   await start(page, 'push-a');
   await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
 }
 
-// v0.54: the step up is a suggestion (ACSM 2-for-2) and lands on a weight
+// v0.55: the step up is a suggestion (ACSM 2-for-2) and lands on a weight
 // real plates make: 185 is 45 + 70 a side, 190 needs 2.5s, so 195.
-test('68 (v0.54): two sessions at the top offer 195 lb; nothing moves until it is tapped', async ({ page }) => {
+test('68 (v0.55): two sessions at the top offer 195 lb; nothing moves until it is tapped', async ({ page }) => {
   await seeded(page, { logs: bench2([benchSet(185, 5), benchSet(185, 5), benchSet(185, 5), benchSet(185, 5)]) });
   await openBench(page);
   await expect(page.locator('#coach-yes')).toContainText('Go to 195 lb');
@@ -218,7 +218,7 @@ test('68 (v0.54): two sessions at the top offer 195 lb; nothing moves until it i
   await expect(page.locator('#prog-note')).toContainText('Up to 195 lb');
 });
 
-test('68 (v0.54): one session at the top is not enough to offer a step up', async ({ page }) => {
+test('68 (v0.55): one session at the top is not enough to offer a step up', async ({ page }) => {
   await seeded(page, { logs: bench([benchSet(185, 5), benchSet(185, 5), benchSet(185, 5), benchSet(185, 5)]) });
   await openBench(page);
   await expect(page.locator('#weight-input')).toHaveValue('185');
@@ -232,7 +232,7 @@ test('68: a missed rep keeps the weight and asks you to beat it', async ({ page 
   await expect(page.locator('#prog-note')).toContainText('Beat it');
 });
 
-test('68 (v0.54): on kg the step up lands on the 20 kg bar plus 2.5 kg pairs', async ({ page }) => {
+test('68 (v0.55): on kg the step up lands on the 20 kg bar plus 2.5 kg pairs', async ({ page }) => {
   await seeded(page, { logs: bench2([benchSet(185, 5), benchSet(185, 5), benchSet(185, 5), benchSet(185, 5)]), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
   await openBench(page);
   await expect(page.locator('#coach-yes')).toContainText('Go to 85 kg');   // 83.9 kg: the next 20 + 5k is 85
@@ -240,8 +240,8 @@ test('68 (v0.54): on kg the step up lands on the 20 kg bar plus 2.5 kg pairs', a
   await expect(page.locator('#weight-input')).toHaveValue('85');
 });
 
-// v0.54 (backlog 13): no time-off cut. Three weeks away opens on 185 and the app says welcome back.
-test('13 (v0.54): three weeks away keeps the weight, after a welcome back', async ({ page }) => {
+// v0.55 (backlog 13): no time-off cut. Three weeks away opens on 185 and the app says welcome back.
+test('13 (v0.55): three weeks away keeps the weight, after a welcome back', async ({ page }) => {
   const logs = bench([benchSet(185, 5), benchSet(185, 5), benchSet(185, 4), benchSet(185, 4)]);
   logs['push-a'][0].date = logs['push-a'][0].completedAt = ago(21);
   await seeded(page, { logs });
@@ -258,7 +258,7 @@ test('68: a new rep range works the weight out from last time', async ({ page })
   await seeded(page, { logs });
   await start(page, 'push-a');
   await page.locator('.wo-item', { hasText: 'Incline Barbell Press' }).click();
-  await expect(page.locator('#weight-input')).toHaveValue('125');   // 135 × 5 is about 131 × 6; v0.54: down to a loadable 125
+  await expect(page.locator('#weight-input')).toHaveValue('125');   // 135 × 5 is about 131 × 6; v0.55: down to a loadable 125
   await expect(page.locator('#reps-input')).toHaveValue('6');
   await expect(page.locator('#prog-note')).toContainText('New rep range');
 });
@@ -277,7 +277,7 @@ test('68: the planned weight saves exactly on every set, even on kg', async ({ p
   expect(saved.activeWorkoutLog.exercises.find(e => e.id === 'bb-flat-bench').sets.map(x => x.weight)).toEqual([185, 185]);
 });
 
-test('13 (v0.54): four weeks away keeps the weight too, and never names the days away', async ({ page }) => {
+test('13 (v0.55): four weeks away keeps the weight too, and never names the days away', async ({ page }) => {
   const logs = bench([benchSet(185, 5), benchSet(185, 5), benchSet(185, 4), benchSet(185, 4)]);
   logs['push-a'][0].date = logs['push-a'][0].completedAt = ago(30);
   await seeded(page, { logs });
@@ -294,7 +294,7 @@ test('68: an old log at high reps converts, capped at 12 reps, instead of readin
   const logs = { 'push-a': [entry('push-a', ago(1), [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', completed: true, sets }])] };
   await seeded(page, { logs });
   await openBench(page);
-  await expect(page.locator('#weight-input')).toHaveValue('115');   // 100 × 1.4 / 1.167 = 120; v0.54: down to a loadable 115
+  await expect(page.locator('#weight-input')).toHaveValue('115');   // 100 × 1.4 / 1.167 = 120; v0.55: down to a loadable 115
   await expect(page.locator('#prog-note')).toContainText('New rep range');
 });
 

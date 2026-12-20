@@ -35,7 +35,7 @@ async function open(page, dayId, name) {
   await page.locator('.wo-item', { hasText: name }).click();
 }
 const BENCH = ['bb-flat-bench', 'Barbell Flat Bench Press'];
-// v0.54: the step up and the deload are offered on a pop-up. Check its
+// v0.55: the step up and the deload are offered on a pop-up. Check its
 // button names the weight, that nothing moved before the tap, then take it.
 async function take(page, label, before) {
   await expect(page.locator('#coach-yes')).toContainText(label);
@@ -238,14 +238,14 @@ test('arm fix: Heavy Pull opens incline curls on what Heavy Push logged', async 
   expect(logs['push-a'][0].exercises[0].id).toBe('incline-db-curl');
 });
 
-test('version line says v0.54, and What\'s new still carries v0.53', async ({ page }) => {
+test('version line says v0.55, and What\'s new still carries v0.53', async ({ page }) => {
   const logs = history('push-a', ...BENCH, [[2, '5', [[185, 5]]]]);
   await seeded(page, { logs, raw: { forge_seenRelease: JSON.stringify('v0.52.1') } });
   await expect(page.locator('body')).toContainText('Deload after a stall');
   await expect(page.locator('body')).toContainText('Arm work on the right days');
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#app-version')).toHaveText('FORGE v0.54');
+  await expect(page.locator('#app-version')).toHaveText('FORGE v0.55');
 });
 
 // ---- Found by the Neon code review ----
@@ -273,7 +273,7 @@ test('stall: warm-up sets at a lighter weight don\'t count', async ({ page }) =>
   await expect(page.locator('#weight-input')).toHaveValue('20');
 });
 
-test('stall after time away (v0.54): a welcome, then the same rebuild offer, no time-off cut', async ({ page }) => {
+test('stall after time away (v0.55): a welcome, then the same rebuild offer, no time-off cut', async ({ page }) => {
   const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
   await seeded(page, { logs: history('push-a', ...BENCH, [[30, '5', flat], [25, '5', flat], [20, '5', flat]]) });
   await page.locator('#welcome-go').click();
@@ -282,7 +282,7 @@ test('stall after time away (v0.54): a welcome, then the same rebuild offer, no 
   await expect(page.locator('#prog-note')).not.toContainText('days since');
 });
 
-test('stall: one session at the top after two flat ones is a gain, and not yet a step up (v0.54)', async ({ page }) => {
+test('stall: one session at the top after two flat ones is a gain, and not yet a step up (v0.55)', async ({ page }) => {
   const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
   await seeded(page, { logs: history('push-a', ...BENCH, [[7, '5', flat], [5, '5', flat], [2, '5', [[185, 5], [185, 5], [185, 5], [185, 5]]]]) });
   await open(page, 'push-a', BENCH[1]);
@@ -315,5 +315,5 @@ test('stall: bodyweight moves never deload', async ({ page }) => {
   await seeded(page, { logs: history('push-a', 'weighted-dips-a', 'Dips', [[7, '6-8', flat], [5, '6-8', flat], [2, '6-8', flat]]) });
   await open(page, 'push-a', 'Dips');
   await expect(page.locator('#prog-note')).not.toContainText('No gain');
-  await expect(page.locator('#coach-overlay')).toHaveCount(0);   // v0.54: and no rebuild offer either
+  await expect(page.locator('#coach-overlay')).toHaveCount(0);   // v0.55: and no rebuild offer either
 });

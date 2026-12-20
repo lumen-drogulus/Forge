@@ -1,4 +1,4 @@
-// FORGE: coaching wording (v0.54)
+// FORGE: coaching wording (v0.55)
 // ============================================
 // Every word the coaching pop-ups and the welcome-back card show lives here,
 // so wording can change without touching js/app.js. Approved by Jonny on

@@ -1,4 +1,4 @@
-// v0.54: suggest-only coaching. No time-off cut, a welcome back on opening
+// v0.55: suggest-only coaching. No time-off cut, a welcome back on opening
 // the app, last time's working weight, suggest-up (ACSM 2-for-2), suggest-down
 // after a short first set, the stall as a suggestion, barbell plate math with
 // a smallest-plate setting, dips and pull-ups on the same rules, and the Last
@@ -290,11 +290,11 @@ test('8: a short first set of weighted dips offers less added weight', async ({ 
 });
 
 // ---- Wording rules ----
-test('no em dashes in the coaching words or the v0.54 notes', () => {
+test('no em dashes in the coaching words or the v0.55 notes', () => {
   const text = fs.readFileSync(path.join(__dirname, '..', 'js', 'coach-text.js'), 'utf8');
   expect(text).not.toMatch(/\u2014|\\u2014/);
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
-  const notes = app.slice(app.indexOf("{ id: 'v0.54'"), app.indexOf("{ id: 'v0.53'"));
+  const notes = app.slice(app.indexOf("{ id: 'v0.55'"), app.indexOf("{ id: 'v0.5", app.indexOf("{ id: 'v0.55'") + 5));
   expect(notes.length).toBeGreaterThan(100);
   expect(notes).not.toMatch(/\u2014|\\u2014/);
 });

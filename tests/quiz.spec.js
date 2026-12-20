@@ -7,13 +7,23 @@ async function waitSplash(page) {
 }
 
 // Answer the quiz by its visible labels: figure, days, experience, goal.
+// v0.55: About you (age, body weight) comes after the figure; it is filled
+// with 45 and 190 lb unless the test fills it itself.
 async function answer(page, labels) {
-  for (const l of labels) {
+  for (const [i, l] of labels.entries()) {
     await page.locator('.quiz-opt', { has: page.locator('.quiz-opt-label', { hasText: new RegExp('^' + l + '$', 'i') }) }).click();
+    if (i === 0) await aboutYou(page, 45, 190);
   }
 }
+async function aboutYou(page, age, bw) {
+  await expect(page.locator('#quiz-age')).toBeVisible();
+  await page.locator('#quiz-age').fill(String(age));
+  await page.locator('#quiz-bw').fill(String(bw));
+  await page.locator('#quiz-about-go').click();
+  await expect(page.locator('#quiz-age')).toHaveCount(0);
+}
 
-test('a fresh phone gets the quiz, and five taps pick the program', async ({ page }) => {
+test('a fresh phone gets the quiz, and five taps (plus About you) pick the program', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/index.html');
@@ -55,7 +65,7 @@ test('the mapping: days and experience pick the split', async ({ page }) => {
   for (const [labels, title] of cases) {
     await answer(page, labels);
     await expect(page.locator('#quiz-title')).toHaveText(title);
-    for (let i = 0; i < 4; i++) await page.locator('.quiz-back').click();
+    for (let i = 0; i < 5; i++) await page.locator('.quiz-back').click();   // v0.55: About you is a step too
   }
 });
 
@@ -140,7 +150,7 @@ test('the result explains fewer days, only when it gives fewer', async ({ page }
     await answer(page, labels);
     if (reason) await expect(page.locator('#quiz-reason')).toHaveText(reason);
     else await expect(page.locator('#quiz-reason')).toHaveCount(0);
-    for (let i = 0; i < 4; i++) await page.locator('.quiz-back').click();
+    for (let i = 0; i < 5; i++) await page.locator('.quiz-back').click();   // v0.55: About you is a step too
   }
 });
 
@@ -163,4 +173,88 @@ test('the result offers the suggestion or a pick from the list', async ({ page }
   // v0.52: a picked program also carries when it was picked.
   expect(s.program).toEqual({ id: 'rppl', goal: 'hypertrophy', days: 3, experience: 'returning', startedAt: expect.any(String) });
   expect(s.figure).toBe('female');
+});
+
+// ---- v0.55: About you (age and body weight) ----
+test('About you saves age and body weight, and Settings shows both', async ({ page }) => {
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await page.locator('.quiz-opt', { hasText: 'Male' }).click();
+  await expect(page.locator('#quiz-title')).toHaveText('About you');
+  await page.locator('#quiz-age').fill('52');
+  await page.locator('#quiz-bw').fill('205');
+  await page.locator('#quiz-about-go').click();
+  for (const l of ['3', 'Coming back', 'Get stronger']) {
+    await page.locator('.quiz-opt', { has: page.locator('.quiz-opt-label', { hasText: new RegExp('^' + l + '$', 'i') }) }).click();
+  }
+  await page.locator('#quiz-go').click();
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
+  expect(s.age).toBe(52);
+  expect(s.bodyWeight).toBe(205);
+  expect(s.weightUnit).toBe('lbs');
+  await page.click('.nav-item[data-tab="settings"]');
+  await expect(page.locator('#settings-age')).toHaveValue('52');
+  await expect(page.locator('#settings-bw')).toHaveValue('205');
+});
+
+test('About you in kg saves lb behind it and switches the app to kg', async ({ page }) => {
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await page.locator('.quiz-opt', { hasText: 'Female' }).click();
+  await page.locator('#quiz-age').fill('41');
+  await page.locator('#quiz-unit button', { hasText: 'kg' }).click();
+  await expect(page.locator('#quiz-age')).toHaveValue('41');   // the unit switch keeps what was typed
+  await page.locator('#quiz-bw').fill('70');
+  await page.locator('#quiz-unit button', { hasText: 'lb' }).click();
+  await expect(page.locator('#quiz-bw')).toHaveValue('154.3');   // a typed weight converts, it doesn't jump
+  await page.locator('#quiz-unit button', { hasText: 'kg' }).click();
+  await page.locator('#quiz-bw').fill('70');
+  await page.locator('#quiz-about-go').click();
+  await page.locator('.quiz-skip').click();
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
+  expect(s.age).toBe(41);
+  expect(s.weightUnit).toBe('kg');
+  expect(Math.abs(s.bodyWeight - 70 * 2.20462262185)).toBeLessThan(0.01);
+});
+
+test('About you refuses an age or body weight that makes no sense, and asks again', async ({ page }) => {
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await page.locator('.quiz-opt', { hasText: 'Male' }).click();
+  await page.locator('#quiz-age').fill('7');
+  await page.locator('#quiz-bw').fill('190');
+  await page.locator('#quiz-about-go').click();
+  await expect(page.locator('#quiz-about-err')).toContainText('13 to 100');
+  await page.locator('#quiz-age').fill('60');
+  await page.locator('#quiz-bw').fill('9000');
+  await page.locator('#quiz-about-go').click();
+  await expect(page.locator('#quiz-about-err')).toContainText('between 50 and 800');
+  await page.locator('#quiz-bw').fill('180');
+  await page.locator('#quiz-about-go').click();
+  await expect(page.locator('#quiz-title')).toHaveText(/days a week/i);
+});
+
+test('a phone from before v0.55 adds age in Settings; blank leaves it unset; a backup carries it', async ({ page }, info) => {
+  await page.goto('/seed.html');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('forge_settings', JSON.stringify({ bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', program: { id: 'ph-ppl' } }));
+    localStorage.setItem('forge_seenRelease', JSON.stringify('v9.99'));
+  });
+  await page.goto('/index.html');
+  await waitSplash(page);
+  await expect(page.locator('#quiz-overlay')).toHaveCount(0);   // never forced through the quiz
+  page.on('dialog', d => d.accept());
+  await page.click('.nav-item[data-tab="settings"]');
+  await expect(page.locator('#settings-age')).toHaveValue('');
+  await page.locator('#settings-age').fill('58');
+  await page.locator('button', { hasText: 'Save settings' }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).age)).toBe(58);
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.locator('#settings-advanced > summary').click();
+  const dl = page.waitForEvent('download');
+  await page.locator('.action-btn', { hasText: 'Back up data' }).click();
+  const file = info.outputPath('backup.json');
+  await (await dl).saveAs(file);
+  expect(JSON.parse(require('fs').readFileSync(file, 'utf8')).settings.age).toBe(58);
 });
