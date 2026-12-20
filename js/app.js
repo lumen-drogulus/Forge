@@ -804,6 +804,7 @@
     state.distUnit = settings.distUnit === 'km' ? 'km' : 'mi';
     state.sheetsUrl = FORGE_DATA.sheetsWebhookUrl || '';   // config.js only (v0.34)
     if (Sandbox.on) state.sheetsUrl = '';   // sandbox never talks to Sheets
+    applyTheme();
     setupSandboxChrome();
     requestPersist();
 
@@ -1257,6 +1258,44 @@ Store.saveActiveWorkout({
         </div>`;
   }
 
+  // ===== APPEARANCE (v0.56) =====
+  // Dark (the default), Light, or Match phone. Saves at once and repaints in place.
+  function themeSetting() {
+    const t = Store.getSettings().theme;
+    return t === 'light' || t === 'system' ? t : 'dark';
+  }
+  const LIGHT_QUERY = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  function applyTheme() {
+    const t = themeSetting();
+    const light = t === 'light' || (t === 'system' && !!LIGHT_QUERY && LIGHT_QUERY.matches);
+    const root = document.documentElement;
+    if (light) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', light ? '#F2F3F5' : '#0E0F11');
+  }
+  if (LIGHT_QUERY) {
+    const follow = () => { if (themeSetting() === 'system') applyTheme(); };
+    if (LIGHT_QUERY.addEventListener) LIGHT_QUERY.addEventListener('change', follow);
+    else if (LIGHT_QUERY.addListener) LIGHT_QUERY.addListener(follow);
+  }
+  function renderAppearanceCard() {
+    const t = themeSetting();
+    const btn = (val, label) => `<button class="action-btn vol-test vib-toggle${t === val ? ' on' : ''}" onclick="FORGE.setTheme('${val}')" aria-pressed="${t === val}">${label}</button>`;
+    return `
+        <div class="warmup-card settings-field">
+          <span class="settings-k">Appearance</span>
+          <span class="fig-pick theme-pick" id="theme-pick">${btn('dark', 'Dark')}${btn('light', 'Light')}${btn('system', 'Match phone')}</span>
+          <div class="settings-help">Dark is the default. Match phone follows your phone\u2019s own light or dark setting.</div>
+        </div>`;
+  }
+  function setTheme(t) {
+    const settings = Store.getSettings();
+    settings.theme = t === 'light' || t === 'system' ? t : 'dark';
+    Store.saveSettings(settings);
+    applyTheme();
+    if (state.currentTab === 'settings') redrawSettingsInPlace();
+  }
+
   // ===== UNITS SETTING (v0.45) =====
   // Two switches, because plenty of people lift in kg and run in miles. Each
   // saves at once and changes only what the screens show.
@@ -1397,6 +1436,11 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.56', items: [
+      ['Light mode', 'New in Settings, under Appearance: Dark, Light or Match phone. Dark stays the default, and the exercise figures get a light background in Light.'],
+      ['Easier to read', 'Small grey labels in dark mode are a little brighter, so they read clearly in a dim gym.'],
+      ['See FORGE as a new user', 'In the sandbox, Settings has Start as a new user: it opens FORGE from the very first screen, the way someone new sees it. Only the sandbox copy is cleared.'],
+    ] },
     { id: 'v0.55.1', items: [
       ['Warm-up sets', 'Lighter sets before your planned weight count as warm-ups. FORGE only asks whether you want to ease in when your first set at the planned weight falls short.'],
       ['Settings stays put', 'Picking a smallest plate, a unit or a figure in Settings no longer jumps the page back to the top.'],
@@ -1537,7 +1581,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.55.1';
+  const APP_VERSION = 'v0.56';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1633,6 +1677,16 @@ Store.saveActiveWorkout({
     Sandbox.frozen = true;   // freeze first: the unload handler tries to persist
     try { sessionStorage.removeItem('forge_sandbox'); } catch (e) {}
     location.reload();       // boots clean from real data, onto Home
+  }
+
+  // v0.56: empty the sandbox copy and start over, as a new person would see
+  // FORGE. Real localStorage is never read or written here.
+  function sandboxNewUser() {
+    if (!Sandbox.on) return;
+    if (!confirm('Start as a new user?\n\nThis clears the sandbox copy and opens FORGE as a first-time user. Your real workouts are not touched.')) return;
+    Sandbox.frozen = true;   // the reload below must not write anything
+    try { sessionStorage.setItem('forge_sandbox', '{}'); } catch (e) {}
+    location.reload();
   }
 
   function setupSandboxChrome() {
@@ -4494,7 +4548,8 @@ Store.saveActiveWorkout({
   //   reps   pure bodyweight moves: best reps
   //   time   timed holds: best seconds
 
-  const HIST_TONE = { power: 'var(--amber)', hypertrophy: 'var(--cyan)', calisthenics: 'var(--green)', core: 'var(--violet)', kettlebell: 'var(--rose)' };
+  // v0.56: the -line shades, so chart dots stay visible in light mode (same colours in dark)
+  const HIST_TONE = { power: 'var(--amber-line)', hypertrophy: 'var(--cyan-line)', calisthenics: 'var(--green-line)', core: 'var(--violet-line)', kettlebell: 'var(--rose-line)' };
   const HIST_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const HIST_MIN_POINTS = 3;
 
@@ -4848,7 +4903,7 @@ Store.saveActiveWorkout({
     const rows = vis.slice().reverse().map(s => `
       <button class="hist-row${s === sel ? ' active' : ''}" aria-pressed="${s === sel}" onclick="FORGE.histPick(${s.t})">
         <span class="hist-row-date">${histDate(s.t)}</span>
-        <span class="hist-row-code" style="color:${s.tone}">${s.dayName}</span>
+        <span class="hist-row-code" style="color:${s.tone.replace('-line', '-ink')}">${s.dayName}</span>
         <span class="hist-row-top">${histTopLabel(h.kind, s)}</span>
         <span class="hist-row-vol">${histVolLabel(h.kind, s.vol)}</span>
       </button>`).join('');
@@ -5623,7 +5678,7 @@ Store.saveActiveWorkout({
         <span class="plate-bar-label">Bar</span>
         ${plateSet().bars.map(b => `<button class="bw-btn ${pc.bar === b ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(${b})">${b} ${wUnit()}</button>`).join('')}
         <button class="bw-btn ${pc.bar === 0 ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(0)">No bar</button>
-        <button class="bw-btn" style="color:var(--red);" onclick="FORGE.plateClear()">Clear</button>
+        <button class="bw-btn" style="color:var(--red-ink);" onclick="FORGE.plateClear()">Clear</button>
       </div>
       <button class="save-set-btn ${typeClass}" style="margin-top:14px;" onclick="FORGE.plateApply()">USE ${total} ${state.weightUnit.toUpperCase()}</button>
     `;
@@ -5704,7 +5759,7 @@ Store.saveActiveWorkout({
       <div id="info-figure"></div>
       ${attachmentHTML(ex.id)}
       <div class="info-panel-tip">${ex.tip}</div>
-      ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:12px;color:var(--amber);margin-bottom:12px;">${ex.isPrimer ? '\u26a1' : '\ud83d\udd25'} ${ex.finisherProgression}</div>` : ''}
+      ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:12px;color:var(--amber-ink);margin-bottom:12px;">${ex.isPrimer ? '\u26a1' : '\ud83d\udd25'} ${ex.finisherProgression}</div>` : ''}
       <button class="info-panel-video-btn" onclick="window.open('${ex.video}', '_blank')">
         <i class="ti ti-player-play"></i> Watch demo video
       </button>
@@ -5976,6 +6031,10 @@ Store.saveActiveWorkout({
           <div class="settings-help">
             You're working on a copy. Everything here, clearing data included, touches only the copy and vanishes when you exit or close the app.
           </div>
+          <button class="action-btn" id="sandbox-new-user" onclick="FORGE.sandboxNewUser()">
+            <i class="ti ti-rotate-2"></i> Start as a new user
+          </button>
+          <div class="settings-help">Shows FORGE the way a new person sees it, from the first screen. Only the sandbox copy is cleared; your real workouts stay as they are.</div>
           <button class="action-btn" onclick="FORGE.exitSandbox()">
             <i class="ti ti-x"></i> Exit sandbox
           </button>
@@ -5987,6 +6046,7 @@ Store.saveActiveWorkout({
           <input type="number" class="weight-input" id="settings-age" value="${settings.age > 0 ? settings.age : ''}" inputmode="numeric" placeholder="Not set">
         </div>
         ${renderProgramCard(settings)}
+        ${renderAppearanceCard()}
         ${renderUnitsCard()}
         <div class="warmup-card settings-field">
           <span class="settings-k">Next up</span>
@@ -6536,7 +6596,7 @@ Store.saveActiveWorkout({
     plateClear,
     plateApply,
     updatePairTotal,
-    exitSandbox,
+    exitSandbox, sandboxNewUser, setTheme,
     quizAnswer, quizBack, quizFinish, quizSkip, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, retakeQuiz, setFigure, setUnits
   };
 

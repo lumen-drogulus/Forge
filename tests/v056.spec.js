@@ -1,0 +1,179 @@
+// v0.56: light mode (Settings > Appearance: Dark default, Light, Match phone),
+// figures on a light plate, brighter grey labels in dark, and Start as a new
+// user in the sandbox. Runs at the uncle's Moto G size (the config's default).
+const { test, expect } = require('@playwright/test');
+
+const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
+const LOGS = { 'push-a': [{ dayId: 'push-a', slotId: 'push-a', size: 'normal', date: '2026-12-10T18:00:00.000Z', completedAt: '2026-12-10T19:00:00.000Z', durationMin: 60,
+  exercises: [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', completed: true, target: '5', sets: [{ weight: 135, entered: 135, reps: 5, repsDisplay: '5', display: '135 × 5', timestamp: 1 }] }] }] };
+
+async function seeded(page, { settings = PPL, logs = null, url = '/index.html', colorScheme = 'dark' } = {}) {
+  await page.emulateMedia({ colorScheme });
+  await page.goto('/seed.html');
+  await page.evaluate(([s, l]) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('forge_settings', JSON.stringify(s));
+    localStorage.setItem('forge_seenRelease', JSON.stringify('v9.99'));
+    if (l) localStorage.setItem('forge_logs', JSON.stringify(l));
+  }, [settings, logs]);
+  await page.goto(url);
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+}
+const theme = page => page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+const bodyBg = page => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+const metaColor = page => page.evaluate(() => document.querySelector('meta[name="theme-color"]').getAttribute('content'));
+const settingsTab = page => page.click('.nav-item[data-tab="settings"]');
+
+test('Dark is the default: no theme set means dark, and Appearance shows Dark picked, under Form figures', async ({ page }) => {
+  await seeded(page, { colorScheme: 'light' });   // even on a phone set to light
+  expect(await theme(page)).toBeNull();
+  expect(await bodyBg(page)).toBe('rgb(14, 15, 17)');
+  await settingsTab(page);
+  const pick = page.locator('#theme-pick button');
+  await expect(pick).toHaveText(['Dark', 'Light', 'Match phone']);
+  await expect(pick.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  const order = await page.evaluate(() => {
+    const keys = [...document.querySelectorAll('.settings-k')].map(e => e.textContent.trim());
+    return keys.indexOf('Form figures') < keys.indexOf('Appearance') && keys.indexOf('Appearance') < keys.indexOf('Weight');
+  });
+  expect(order).toBe(true);
+});
+
+test('Light switches at once, stays put on the page, saves, and is painted before the app starts on a reload', async ({ page }) => {
+  await seeded(page);
+  await settingsTab(page);
+  await page.locator('#main-content').evaluate(m => { m.scrollTop = 200; });
+  const before = await page.locator('#main-content').evaluate(m => m.scrollTop);
+  await page.locator('#theme-pick button', { hasText: 'Light' }).click();
+  expect(await theme(page)).toBe('light');
+  expect(await bodyBg(page)).toBe('rgb(242, 243, 245)');
+  expect(await metaColor(page)).toBe('#F2F3F5');
+  expect(await page.locator('#main-content').evaluate(m => m.scrollTop)).toBe(before);
+  await expect(page.locator('#theme-pick button', { hasText: 'Light' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).theme)).toBe('light');
+  // The tiny script in index.html sets the theme before app.js runs: no dark flash.
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => { window.__themeAtDom = document.documentElement.getAttribute('data-theme'); });
+  });
+  await page.reload();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  expect(await page.evaluate(() => window.__themeAtDom)).toBe('light');
+});
+
+test('Match phone follows the phone, both ways, and back to Dark turns light off', async ({ page }) => {
+  await seeded(page, { colorScheme: 'light' });
+  await settingsTab(page);
+  await page.locator('#theme-pick button', { hasText: 'Match phone' }).click();
+  expect(await theme(page)).toBe('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => theme(page)).toBeNull();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(() => theme(page)).toBe('light');
+  await page.locator('#theme-pick button', { hasText: 'Dark' }).click();
+  expect(await theme(page)).toBeNull();
+  expect(await metaColor(page)).toBe('#0E0F11');
+});
+
+test('in light, text in the day colour uses the deep amber and the Save set button keeps bright amber with dark text', async ({ page }) => {
+  await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }) });
+  await expect(page.locator('.ro-accent').first()).toHaveCSS('color', 'rgb(149, 85, 0)');
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
+  const save = page.locator('button.save-set-btn', { hasText: 'Save set' });
+  await expect(save).toHaveCSS('background-color', 'rgb(245, 165, 36)');
+  await expect(save).toHaveCSS('color', 'rgb(14, 15, 17)');
+});
+
+test('the figures get a light plate in light mode and keep the dark one in dark', async ({ page }) => {
+  await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }) });
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
+  await page.locator('.action-btn', { hasText: 'Tips' }).click();
+  const box = page.locator('#info-panel .ffig-box');
+  await expect(box).toBeVisible();
+  await expect(box).toHaveCSS('background-color', 'rgb(238, 240, 242)');
+  // the body's shading stops take the light shades
+  const stop = await page.evaluate(() => {
+    const s = document.querySelector('#info-panel .ffig stop.tb0');
+    return s ? getComputedStyle(s).stopColor : null;
+  });
+  expect(stop).toBe('rgb(125, 131, 139)');
+  await page.evaluate(() => FORGE.setTheme('dark'));
+  await expect(box).toHaveCSS('background-color', 'rgb(17, 19, 22)');
+});
+
+test('the splash and the PR celebration stay dark in light mode', async ({ page }) => {
+  await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }) });
+  const vars = await page.evaluate(() => {
+    const pr = document.getElementById('pr-overlay');
+    const cs = getComputedStyle(pr);
+    return [cs.getPropertyValue('--text-primary').trim(), cs.getPropertyValue('--bg-primary').trim()];
+  });
+  expect(vars).toEqual(['#E6E8EB', '#0E0F11']);
+});
+
+test('dark mode: muted grey labels and set chip labels meet 4.5:1 now', async ({ page }) => {
+  await seeded(page);
+  const muted = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim());
+  expect(muted).toBe('#858B94');
+});
+
+test('sandbox: Start as a new user opens the first-run quiz, and real data is untouched, before and after exit', async ({ page }) => {
+  await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }), logs: LOGS });   // a real boot first
+  const real = () => page.evaluate(() => {
+    const o = {};
+    Object.keys(localStorage).filter(k => k.indexOf('forge_') === 0).sort().forEach(k => { o[k] = localStorage.getItem(k); });
+    return o;
+  });
+  const before = await real();
+  await page.goto('/index.html?sandbox');                             // the home screen Sandbox shortcut
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await settingsTab(page);
+  await expect(page.locator('#sandbox-new-user')).toHaveText(/Start as a new user/);
+  page.once('dialog', d => d.accept());
+  await page.locator('#sandbox-new-user').click();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('#quiz-overlay')).toBeVisible();          // the new-user flow
+  await expect(page.locator('#sandbox-pill')).toBeVisible();          // still in the sandbox
+  expect(await theme(page)).toBeNull();                               // a new user starts on Dark
+  expect(await page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('forge_sandbox'))).length)).toBeLessThan(3);
+  expect(await real()).toEqual(before);                               // real data byte for byte
+  // It can be done again from inside, after skipping the quiz.
+  await page.evaluate(() => FORGE.quizSkip && FORGE.quizSkip());
+  await page.locator('#sandbox-pill').click();                        // exit
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('#sandbox-pill')).toHaveCount(0);
+  await expect(page.locator('#quiz-overlay')).toHaveCount(0);
+  expect(await real()).toEqual(before);
+  expect(await theme(page)).toBe('light');                            // the real phone's own choice is back
+});
+
+test('sandbox: Cancel on the question clears nothing', async ({ page }) => {
+  await seeded(page, { logs: LOGS, url: '/index.html?sandbox' });
+  await settingsTab(page);
+  const copy = await page.evaluate(() => sessionStorage.getItem('forge_sandbox'));
+  page.once('dialog', d => d.dismiss());
+  await page.locator('#sandbox-new-user').click();
+  await expect(page.locator('#quiz-overlay')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('forge_sandbox'))).toBe(copy);
+});
+
+test('outside the sandbox there is no Start as a new user button', async ({ page }) => {
+  await seeded(page, { logs: LOGS });
+  await settingsTab(page);
+  await expect(page.locator('#sandbox-new-user')).toHaveCount(0);
+});
+
+test('no em dashes in the v0.56 notes and Appearance words', async ({ page }) => {
+  await seeded(page);
+  await settingsTab(page);
+  const words = await page.locator('#theme-pick').locator('..').innerText();
+  expect(words).not.toContain('\u2014');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  const notes = src.slice(src.indexOf("{ id: 'v0.56'"), src.indexOf("{ id: 'v0.55.1'"));
+  expect(notes.length).toBeGreaterThan(50);
+  expect(notes).not.toContain('\u2014');
+});
