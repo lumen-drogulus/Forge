@@ -332,6 +332,13 @@ test('Neon: dips at body weight keep climbing reps (13 after 13, 13 offers 14)',
   await expect(page.locator('#reps-input')).toHaveValue('13');   // not clamped back to 12
 });
 
+test('the privacy list names age now that the app stores it', async ({ page }) => {
+  await seeded(page);
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.locator('#legal-link').click();
+  await expect(page.locator('#legal-sheet')).toContainText('your age and body weight');
+});
+
 // ---- Wording rules ----
 test('no em dashes in the coaching words or the v0.55 notes', () => {
   const text = fs.readFileSync(path.join(__dirname, '..', 'js', 'coach-text.js'), 'utf8');

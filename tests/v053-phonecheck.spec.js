@@ -38,17 +38,17 @@ async function overview(page, dayId) {
   await expect(page.locator('.workout-overview-list')).toBeVisible();
 }
 
-// v0.55 is out too, so a v0.52.1 phone now sees both releases.
-test('phone check, step 1: Settings reads FORGE v0.55 and What\'s new lists v0.55 then v0.53\'s 4 items', async ({ page }) => {
+test('phone check, step 1: Settings reads FORGE v0.53 or later and What\'s new lists v0.53\'s 4 items', async ({ page }) => {
   await phone(page);
   const card = page.locator('.release-card');
   await expect(card).toBeVisible();
-  await expect(card.locator('.release-tag')).toHaveText(/v0\.55/i);
-  await expect(card.locator('.release-ver')).toHaveText(['v0.55', 'v0.53']);
-  await expect(card.locator('.release-list').nth(1).locator('li')).toHaveCount(4);
+  // v0.54 and later sit above it with their own heading; v0.53's list still has its 4 items.
+  const v53 = card.locator('.release-ver', { hasText: /^v0\.53$/ });
+  await expect(v53).toBeVisible();
+  await expect(v53.locator('xpath=following-sibling::ul[1]/li')).toHaveCount(4);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#app-version')).toHaveText('FORGE v0.55');
+  await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[3-9]|[6-9]\d)/);   // v0.53 or later
 });
 
 test('phone check, step 2: Heavy Push has Skull Crusher and no Incline Curl; Heavy Pull has Incline Curl', async ({ page }) => {

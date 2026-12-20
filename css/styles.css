@@ -1867,3 +1867,10 @@ body.sandbox .header-date { display: none; }
 .settings-advanced[open] { gap: 10px; }
 .settings-advanced[open] > *:not(summary) { margin-top: 0; }
 .app-version { margin-top: 18px; text-align: center; font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; color: var(--text-muted); text-transform: uppercase; }
+
+/* v0.54: Disclaimer and privacy. The link sits just above the version line;
+   the sheet reuses the What's new list look. */
+.legal-link { margin-top: 14px; }
+.legal .legal-list { margin-bottom: 6px; }
+.legal .legal-list b { font-size: 15px; }
+.legal .legal-list span { font-size: 14px; }

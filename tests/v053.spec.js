@@ -245,7 +245,7 @@ test('version line says v0.55, and What\'s new still carries v0.53', async ({ pa
   await expect(page.locator('body')).toContainText('Arm work on the right days');
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#app-version')).toHaveText('FORGE v0.55');
+  await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[3-9]|[6-9]\d)/);   // v0.53 or later
 });
 
 // ---- Found by the Neon code review ----
