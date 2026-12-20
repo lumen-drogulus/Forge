@@ -239,3 +239,39 @@ test('light mode: the PR banner uses the light ink and line colours', async ({ p
   expect(css.head).toBe('rgb(149, 85, 0)');       // amber ink #955500
   expect(css.gain).toBe('rgb(19, 112, 58)');      // green ink #13703A
 });
+
+test('See FORGE as a new user: one tap from normal Settings opens the first-run screens in a sandbox; real data untouched', async ({ page }) => {
+  const logs = { 'push-a': [entry('push-a', yesterday, 60, [{ ...BENCH, completed: true, sets: [set(185, 5)] }], { bw: 180 })] };
+  await seeded(page, { logs });
+  const real = () => page.evaluate(() => {
+    const o = {};
+    Object.keys(localStorage).filter(k => k.indexOf('forge_') === 0).sort().forEach(k => { o[k] = localStorage.getItem(k); });
+    return o;
+  });
+  const before = await real();
+  await page.click('.nav-item[data-tab="settings"]');
+  await expect(page.locator('#sandbox-new-user')).toHaveCount(0);   // the sandbox's own button stays in the sandbox
+  page.once('dialog', d => d.accept());
+  await page.locator('#see-new-user').click();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('#quiz-overlay')).toBeVisible();
+  await expect(page.locator('#sandbox-pill')).toBeVisible();
+  expect(await real()).toEqual(before);
+  // Inside the sandbox the row is gone; the sandbox card has its own.
+  await page.evaluate(() => FORGE.quizSkip && FORGE.quizSkip());
+  await page.click('.nav-item[data-tab="settings"]');
+  await expect(page.locator('#see-new-user')).toHaveCount(0);
+  await page.locator('#sandbox-pill').click();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('#sandbox-pill')).toHaveCount(0);
+  expect(await real()).toEqual(before);
+});
+
+test('See FORGE as a new user: Cancel on the question opens nothing', async ({ page }) => {
+  await seeded(page);
+  await page.click('.nav-item[data-tab="settings"]');
+  page.once('dialog', d => d.dismiss());
+  await page.locator('#see-new-user').click();
+  await expect(page.locator('#sandbox-pill')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('forge_sandbox'))).toBeNull();
+});

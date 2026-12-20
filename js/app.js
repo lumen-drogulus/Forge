@@ -1444,6 +1444,7 @@ Store.saveActiveWorkout({
       ['PR days', 'Set a record and the banner plays the hammer strike, with sound, and names each record and what it beat.'],
       ['Calories burned', 'The recap shows about how many calories the workout burned, from the research tables for lifting, your body weight and the time. It\u2019s an estimate, so it says about.'],
       ['PR sounds switch', 'Settings, under the vibration switch: turn the record sounds off. On iPhone the silent switch mutes them too.'],
+      ['See FORGE as a new user', 'At the bottom of Settings: one tap opens a practice copy from the very first screen, the way someone new sees it. Your workouts are not touched. Exit from the header.'],
     ] },
     { id: 'v0.56', items: [
       ['Light mode', 'New in Settings, under Appearance: Dark, Light or Match phone. Dark stays the default, and the exercise figures get a light background in Light.'],
@@ -1698,6 +1699,19 @@ Store.saveActiveWorkout({
     Sandbox.frozen = true;   // the reload below must not write anything
     try { sessionStorage.setItem('forge_sandbox', '{}'); }
     catch (e) { Sandbox.frozen = false; alert('Could not reset the sandbox on this device.'); return; }
+    location.reload();
+  }
+
+  // v0.57 (Jonny, for his uncle): the same new-user view in one tap from
+  // normal Settings. Opens an empty sandbox, so the first-run screens show
+  // and real localStorage is never read or written by it. Exit from the header.
+  function seeAsNewUser() {
+    if (Sandbox.on) return;
+    if (!confirm('See FORGE as a new user?\n\nOpens a practice copy of FORGE from the very first screen, the way someone new sees it. Your real workouts are not touched. Exit from the header to come back.')) return;
+    persistWorkoutState();   // a live workout is safe in the real store first
+    try { sessionStorage.setItem('forge_sandbox', '{}'); }
+    catch (e) { alert('Could not open the practice copy on this device.'); return; }
+    Sandbox.frozen = true;   // the reload below must not write anything
     location.reload();
   }
 
@@ -6311,6 +6325,10 @@ Store.saveActiveWorkout({
           <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(Store.get('preRestore').takenAt))}.</div>` : ''}
         </details>
         <!-- v0.54: the one link to the disclaimer and privacy sheet. -->
+        ${Sandbox.on ? '' : `<button class="action-btn" id="see-new-user" onclick="FORGE.seeAsNewUser()">
+          <i class="ti ti-flask"></i> See FORGE as a new user
+        </button>
+        <div class="settings-help">Opens a practice copy from the very first screen, the way someone new sees it. Your real workouts aren't touched. Exit from the header.</div>`}
         <button class="action-btn legal-link" id="legal-link" onclick="FORGE.openLegal()">
           <i class="ti ti-info-circle"></i> Disclaimer and privacy
         </button>
@@ -6822,7 +6840,7 @@ Store.saveActiveWorkout({
     plateClear,
     plateApply,
     updatePairTotal,
-    exitSandbox, sandboxNewUser, setTheme,
+    exitSandbox, sandboxNewUser, seeAsNewUser, setTheme,
     quizAnswer, quizBack, quizFinish, quizSkip, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, retakeQuiz, setFigure, setUnits
   };
 
