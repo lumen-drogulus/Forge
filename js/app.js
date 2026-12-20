@@ -5221,7 +5221,8 @@ Store.saveActiveWorkout({
   // A working draft; an attorney reviews it before the store launch. The
   // privacy half must say only what the code does. If you add anything that
   // talks to the network (analytics, a font or script from another site, a
-  // sync), this text has to change in the same release.
+  // sync), this text has to change in the same release. So does the move to
+  // a store app (Capacitor): the hosting and storage lines describe the PWA.
   const LEGAL_UPDATED = 'December 20, 2026';
   function openLegal() {
     const item = (h, t) => `<li><b>${h}</b><span>${t}</span></li>`;
@@ -5232,18 +5233,18 @@ Store.saveActiveWorkout({
         <ul class="release-list legal-list">
           ${item('Not medical advice', 'FORGE gives general fitness information. It does not replace a doctor, physical therapist or qualified coach, and it knows nothing about your health beyond the numbers you type in.')}
           ${item('See your doctor first', 'Check with your doctor before you start a strength program, especially if you are over 40, haven\u2019t trained in a while, are pregnant, or have a heart condition, high blood pressure, diabetes, a joint problem or an injury.')}
-          ${item('Stop if something feels wrong', 'Stop at once if you feel chest pain or pressure, dizziness or faintness, unusual shortness of breath, or sharp pain. If chest pain doesn\u2019t ease with rest, call emergency services.')}
-          ${item('The weights are suggestions', 'The weights FORGE suggests come from your own log. Use a weight you can control with good form, and use a spotter or safety bars on heavy barbell lifts.')}
-          ${item('Your call', 'You use FORGE at your own risk.')}
+          ${item('Stop if something feels wrong', 'Stop at once if you feel dizzy, unusually short of breath, or a sharp pain. For chest pain or pressure, or if you faint or nearly faint, stop and call emergency services right away.')}
+          ${item('The weights are suggestions', 'The weights FORGE suggests are worked out from your own log, and the app can have mistakes. Check that a weight makes sense before you lift it, use one you can control with good form, and use a spotter or safety bars on heavy barbell lifts.')}
+          ${item('Your call', 'FORGE is meant for adults. It is provided as is, and you use it at your own risk.')}
         </ul>
         <div class="sheet-section-label">Privacy</div>
         <ul class="release-list legal-list">
-          ${item('Your data stays on this phone', 'Your workouts, records, calendar and settings, including your body weight if you enter it, are saved in this browser\u2019s storage on this phone. FORGE has no accounts and no server of its own that keeps them.')}
+          ${item('Your data stays on your device', 'Your workouts, records, calendar and settings, including your body weight if you enter it, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
           ${item('No tracking', 'FORGE has no ads, no analytics and no tracking. Its fonts and icons come with the app, so it doesn\u2019t load anything from other sites while you use it.')}
-          ${item('Loading the app', 'FORGE\u2019s own files come from the site that hosts it. When your phone is online, FORGE loads its latest files from there each time it opens. Like any website, the host can see basic details of those requests, such as your IP address. Your workout data is never part of them.')}
+          ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them.')}
           ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
           ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
-          ${item('Deleting your data', 'Clear all data in Settings deletes it from this phone. Uninstalling FORGE or clearing your browser\u2019s data for its site deletes it too, so back up first if you want to keep it.')}
+          ${item('Deleting your data', 'Clear all data in Settings deletes it from this device. So does clearing your browser\u2019s data for the FORGE site, so back up first if you want to keep it. Removing FORGE from your home screen may leave the data in the browser.')}
         </ul>
         <div class="sheet-note" id="legal-draft">Last updated ${LEGAL_UPDATED}. This is a working draft. An attorney will review it before FORGE goes into the app stores.</div>
       </div>`;

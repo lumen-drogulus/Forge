@@ -43,7 +43,7 @@ test('the sheet opens with both halves and the draft note, fits the phone, and c
   await expect(sheet).toContainText('See your doctor first');
   await expect(sheet).toContainText('Stop if something feels wrong');
   await expect(sheet).toContainText('at your own risk');
-  await expect(sheet).toContainText('Your data stays on this phone');
+  await expect(sheet).toContainText('Your data stays on your device');
   await expect(sheet).toContainText('No tracking');
   await expect(sheet).toContainText('Demo videos');
   await expect(page.locator('#legal-draft')).toContainText('working draft');
