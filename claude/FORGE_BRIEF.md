@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 18, 2026 · this PR is v0.53, cache v56 (main was v0.52.1)
+Last updated: December 20, 2026 · this PR is v0.54, cache v57 (main was v0.53)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -22,7 +22,7 @@ Today it is a vanilla JS web app (no framework, no build step except the figures
 | Phase | Status |
 |---|---|
 | 0. Stabilize | Done: branch protection, smoke tests in CI, trademark search |
-| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51), fix release from the Gemini review with safe saving, restore undo and double progression (v0.52, ledger 27, 29, 38, 42, 49, 50, 59, 63, 68, 69, 73, 74), smarter weight steps (v0.53: wider rep ranges on small lifts, a deload after a 3-session stall, typed weights like 17.5 kept) and PH-PPL arm moves on matching days (v0.53, the uncle's catch). Left: coaching beyond the deload (stall detection is in; why-this-weight and planned deloads are not), swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz. Own domain dropped Dec 18 (ledger 37) |
+| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51), fix release from the Gemini review with safe saving, restore undo and double progression (v0.52, ledger 27, 29, 38, 42, 49, 50, 59, 63, 68, 69, 73, 74), smarter weight steps (v0.53: wider rep ranges on small lifts, a deload after a 3-session stall, typed weights like 17.5 kept) and PH-PPL arm moves on matching days (v0.53, the uncle's catch), suggest-only coaching (v0.54: no time-off cut, welcome back, working weight, 2-for-2 step up, ease-in after a short first set, the stall as a suggestion, barbell plate math with a smallest-plate setting, dips and pull-ups on the same rules, drop line on the Last time card). Left: skip and early-end nudges (backlog 14, 15), rest times (4), the trend card and RPE points (5, 6), swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz. Own domain dropped Dec 18 (ledger 37) |
 | 2. Store app | Next. Capacitor wrap, native storage in place of web storage, backup that restores itself on a new phone, an hour with a trademark attorney. Android first through Play's internal test, iPhone through TestFlight soon after |
 | 3. Closed beta | Play closed test (12 testers, 14 days), then TestFlight. Testers only ever get the store app, never the web version (Jonny, Dec 17) |
 | 4. Public launch | Play production first, then the App Store |
@@ -43,7 +43,10 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Figures: no paid license. Female figure is the next figure phase, only on Jonny's go. Until then the quiz offers female; only Settings says both show the same figure (the quiz itself doesn't, ledger 26).
 - Weight tracking is a later phase; when it lands it joins the backup.
 - "Each side" reps become a property of the move before any custom program builder.
-- Progression (Dec 18, ledger 87 to 89): steps stay 5 lb / 2.5 kg, never a percentage. Small lifts earn the jump with reps: isolations 12-15, dumbbell presses and rows 8-12. Weight goes up only when every set hits the top of the range. A stall is 3 sessions at the same weight with no gain in total reps; it takes 10% off, rounded to a loadable weight. No "smaller jumps" setting: "As long as they can type it in, it should be fine."
+- Progression (Dec 18, ledger 87 to 89): small lifts earn the jump with reps: isolations 12-15, dumbbell presses and rows 8-12. A stall is 3 sessions at the same weight with no gain in reps per set; the fix is about 10% off, loadable. Typed weights are kept as typed.
+- Suggest-only (Dec 19, backlog 13 and 16): the app never changes a number for the lifter. It opens on last time's working weight and reps and suggests on a pop-up: up after two sessions at the top (ACSM 2-for-2), a rebuild after a stall, an ease-in after a short first set. No time-off cut: "the best way for this app to react is giving praise for coming back." Welcome back on opening the app after time away, never a count of days. Pop-up wording approved Dec 19 (js/coach-text.js).
+- Plate math (Dec 19, backlog 3): barbell suggestions are the bar plus real plate pairs; Settings has a smallest plate, default 5 lb (2.5 kg). Dumbbells keep 5 lb steps.
+- Dips and pull-ups at body weight (Dec 19): suggest one more rep, "unless it's on a split day where added weight makes more sense" (power day, low rep target). Session-length nudge (next release): no pop-up when already on Light.
 - PH-PPL keeps curls on pull days and tricep work on push days (Dec 18; the uncle approved). Other presets had no crossover.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 

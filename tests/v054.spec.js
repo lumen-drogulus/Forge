@@ -1,0 +1,300 @@
+// v0.54: suggest-only coaching. No time-off cut, a welcome back on opening
+// the app, last time's working weight, suggest-up (ACSM 2-for-2), suggest-down
+// after a short first set, the stall as a suggestion, barbell plate math with
+// a smallest-plate setting, dips and pull-ups on the same rules, and the Last
+// time card's drop-set line. Backlog 1, 2, 3, 7, 8, 13, 16, 17.
+const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
+
+const DAY = 86400000;
+const ago = n => new Date(Date.now() - n * DAY).toISOString();
+const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
+const set = (w, r) => ({ weight: w, entered: w, reps: r, repsDisplay: String(r), display: `${w} × ${r}`, timestamp: 1 });
+const dip = (add, r) => ({ weight: 190 + add, entered: add, reps: r, repsDisplay: String(r), display: add ? `BW+${add} × ${r}` : `BW × ${r}`, timestamp: 1 });
+const entry = (dayId, at, exercises) => ({ dayId, slotId: dayId, size: 'normal', date: at, completedAt: at, durationMin: 60, exercises });
+const move = (id, name, target, sets) => ({ id, name, completed: true, target, sets });
+// Sessions of one move on one day, oldest first: [[daysAgo, target, [set, ...]], ...]
+function history(dayId, id, name, sessions) {
+  return { [dayId]: sessions.map(([n, target, sets]) => entry(dayId, ago(n), [move(id, name, target, sets)])) };
+}
+const sets = (w, reps) => reps.map(r => set(w, r));
+
+async function seeded(page, { logs, settings, raw } = {}) {
+  await page.goto('/seed.html');
+  await page.evaluate(([l, s, r]) => {
+    localStorage.clear();
+    if (l) localStorage.setItem('forge_logs', JSON.stringify(l));
+    localStorage.setItem('forge_settings', JSON.stringify(s));
+    localStorage.setItem('forge_seenRelease', JSON.stringify('v9.99'));
+    if (r) Object.keys(r).forEach(k => localStorage.setItem(k, r[k]));
+  }, [logs || null, settings || PPL, raw || null]);
+  await page.goto('/index.html');
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+}
+const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), key);
+async function open(page, dayId, name) {
+  await page.evaluate(d => FORGE.pickDay(d), dayId);
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await expect(page.locator('.workout-overview-list')).toBeVisible();
+  await page.locator('.wo-item', { hasText: name }).click();
+}
+async function saveSet(page, reps, weight) {
+  if (weight !== undefined) await page.locator('#weight-input').fill(String(weight));
+  await page.locator('#reps-input').fill(String(reps));
+  const done = await page.locator('.set-indicator.done').count();
+  await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
+  await expect(page.locator('.set-indicator.done')).toHaveCount(done + 1);
+}
+const BENCH = ['bb-flat-bench', 'Barbell Flat Bench Press'];
+const CGB = ['cg-bench-press', 'Close-Grip Bench Press'];
+const HAMMER = ['db-hammer-curls', 'Dumbbell Hammer Curls'];
+const DIPS = ['weighted-dips-a', 'Dips'];
+
+// ---- Backlog 1, 2, 13: Jonny's Dec 19 screenshot, and the welcome back ----
+test('13: 65 x 8 four weeks ago opens on 65 x 8, after a welcome back that never counts the days', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...CGB, [[29, '8', sets(65, [8, 8, 8])]]) });
+  const card = page.locator('#welcome-overlay');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Coming back is the hardest rep there is, and you just did it.');
+  await expect(card).toContainText('Up next');
+  await expect(card).not.toContainText(/\d+\s*(days|weeks)/);
+  await page.locator('#welcome-go').click();
+  await expect(card).toHaveCount(0);
+  await open(page, 'push-a', CGB[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('65');   // v0.53 opened this at 50
+  await expect(page.locator('#reps-input')).toHaveValue('8');
+  await expect(page.locator('#prog-note')).toContainText('Last time 65 lb × 8. Beat it');
+});
+
+test('13: the welcome back shows once per time away, not on every open', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...CGB, [[12, '8', sets(65, [8, 8, 8])]]) });
+  await page.locator('#welcome-go').click();
+  await page.reload();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('#welcome-overlay')).toHaveCount(0);
+});
+
+test('13: no welcome back after under ten days away, or on a fresh install', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...CGB, [[9, '8', sets(65, [8, 8, 8])]]) });
+  await expect(page.locator('#welcome-overlay')).toHaveCount(0);
+  await seeded(page, {});
+  await expect(page.locator('#welcome-overlay')).toHaveCount(0);
+});
+
+test('13: the welcome back waits for What\'s new, then follows it', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...CGB, [[20, '8', sets(65, [8, 8, 8])]]), raw: { forge_seenRelease: JSON.stringify('v0.53') } });
+  await expect(page.locator('#release-overlay')).toBeVisible();
+  await expect(page.locator('#welcome-overlay')).toHaveCount(0);
+  await page.locator('#release-ack').click();
+  await expect(page.locator('#welcome-overlay')).toBeVisible();
+});
+
+// ---- Backlog 17: the working weight, not the tired drop set ----
+test('17: 15, 15, 15 then a drop to 10 opens on 15, and the card reads 3×12 with the drop under it', async ({ page }) => {
+  await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', [set(15, 12), set(15, 12), set(15, 12), set(10, 12)]]]) });
+  await open(page, 'pull-b', HAMMER[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('15');
+  const card = page.locator('.stat-card').first();
+  await expect(card).toContainText('3×12');
+  await expect(page.locator('#last-drop')).toHaveText('+ drop: 10 × 12');
+});
+
+test('17: warm-ups before the working sets are not drops', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', [set(95, 5), set(135, 5), set(185, 5), set(185, 5), set(185, 4)]]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+  await expect(page.locator('#last-drop')).toHaveCount(0);
+});
+
+// ---- Backlog 16: suggest up, 2-for-2, onto a loadable weight ----
+test('16: two sessions of 65 x 8 on every set offer 75 lb (45 bar + 15 a side), and Stay keeps 65', async ({ page }) => {
+  const top = sets(65, [8, 8, 8]);
+  await seeded(page, { logs: history('push-a', ...CGB, [[5, '8', top], [2, '8', top]]) });
+  await open(page, 'push-a', CGB[1]);
+  await expect(page.locator('#coach-overlay')).toContainText('Two sessions in a row you hit all 8 reps on every set at 65 lb');
+  await expect(page.locator('#coach-note')).toHaveText('75 lb is the bar plus 15 lb a side.');
+  await expect(page.locator('#coach-yes')).toContainText('Go to 75 lb');
+  await expect(page.locator('#weight-input')).toHaveValue('65');
+  await page.locator('#coach-no').click();
+  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+  await expect(page.locator('#weight-input')).toHaveValue('65');
+  // Answered once: a later set or a reload doesn't ask again.
+  await saveSet(page, 8);
+  await page.reload();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+});
+
+test('16: an accepted step up survives a reload, and the choice is not saved into history', async ({ page }) => {
+  const top = sets(185, [5, 5, 5, 5]);
+  await seeded(page, { logs: history('push-a', ...BENCH, [[5, '5', top], [2, '5', top]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await page.locator('#coach-yes').click();
+  await expect(page.locator('#weight-input')).toHaveValue('195');
+  await page.reload();
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator('#weight-input')).toHaveValue('195');
+  await saveSet(page, 5);
+  await page.evaluate(() => FORGE.completeWorkout());
+  await page.locator('.complete-btn').click();
+  const logs = await read(page, 'logs');
+  const saved = logs['push-a'][logs['push-a'].length - 1].exercises.find(e => e.id === BENCH[0]);
+  expect(saved.coach).toBeUndefined();
+  expect(saved.coachDown).toBeUndefined();
+  expect(saved.fewerSets).toBeUndefined();
+});
+
+test('16: the step up needs the program\'s sets at the top both times', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...BENCH, [[5, '5', sets(185, [5, 5, 5])], [2, '5', sets(185, [5, 5, 5, 5])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+});
+
+// ---- Backlog 3: smallest plate ----
+test('3: Settings has a smallest plate setting, 5 lb by default; 2.5 lb plates allow 190 and show in the calculator', async ({ page }) => {
+  await seeded(page);
+  await page.click('.nav-item[data-tab="settings"]');
+  await expect(page.locator('#units-plate button.on')).toHaveText('5 lb');
+  await expect(page.locator('#units-plate-help')).toContainText('10 lb');
+  await page.locator('#units-plate button', { hasText: '2.5 lb' }).click();
+  expect((await read(page, 'settings')).smallestPlate).toEqual({ lb: 2.5 });
+  await expect(page.locator('#units-plate button.on')).toHaveText('2.5 lb');
+
+  const top = sets(185, [5, 5, 5, 5]);
+  await seeded(page, { logs: history('push-a', ...BENCH, [[5, '5', top], [2, '5', top]]), settings: Object.assign({}, PPL, { smallestPlate: { lb: 2.5 } }) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#coach-yes')).toContainText('Go to 190 lb');
+  await page.locator('#coach-yes').click();
+  await page.locator('.action-btn', { hasText: 'Plates' }).click();
+  await expect(page.locator('.plate-btn', { hasText: /^2\.5$/ })).toHaveCount(1);
+});
+
+test('3: without 2.5s the calculator offers no 2.5 lb plate, and dumbbells still step 5 lb', async ({ page }) => {
+  const top = sets(30, [15, 15, 15]);
+  await seeded(page, { logs: history('pull-b', ...HAMMER, [[5, '12-15', top], [2, '12-15', top]]) });
+  await open(page, 'pull-b', HAMMER[1]);
+  await expect(page.locator('#coach-yes')).toContainText('Go to 35 lb');
+  await page.locator('#coach-no').click();
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 4, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await page.locator('.action-btn', { hasText: 'Plates' }).click();
+  await expect(page.locator('.plate-btn', { hasText: /^2\.5$/ })).toHaveCount(0);
+});
+
+// ---- Backlog 13: suggest down after a short first set ----
+test('13: a short first set offers lighter, one less set or the plan; Drop to opens set 2 lighter', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 3);
+  const pop = page.locator('#coach-down-overlay');
+  await expect(pop).toContainText('3 of 5 at 185 lb');
+  await expect(page.locator('#coach-down-lighter')).toContainText('Drop to 175 lb');   // the loadable weight below 185
+  await expect(page.locator('#coach-down-sets')).toContainText('Do 3 sets, not 4');
+  await expect(page.locator('#coach-down-reps')).toHaveCount(0);   // aiming for 5 is the plan itself
+  await expect(page.locator('#coach-down-keep')).toHaveText('Keep 185 lb × 5');
+  await expect(page.locator('#weight-input')).toHaveValue('185');   // nothing changed yet
+  await page.locator('#coach-down-lighter').click();
+  await expect(pop).toHaveCount(0);
+  await expect(page.locator('#weight-input')).toHaveValue('175');
+  await expect(page.locator('#reps-input')).toHaveValue('5');
+});
+
+test('13: Keep the plan changes nothing; one less set takes a slot off today only', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 4);
+  await page.locator('#coach-down-keep').click();
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+  await expect(page.locator('.save-sub')).toHaveText('2 / 4');
+
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 4);
+  await page.locator('#coach-down-sets').click();
+  await expect(page.locator('.save-sub')).toHaveText('2 / 3');
+});
+
+test('13: fewer reps aims one above the short set, at least the bottom of the range', async ({ page }) => {
+  await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', sets(30, [14, 14, 13])]]) });
+  await open(page, 'pull-b', HAMMER[1]);
+  await expect(page.locator('#reps-input')).toHaveValue('14');
+  await saveSet(page, 10);
+  await expect(page.locator('#coach-down-reps')).toContainText('Aim for 12 reps');
+  await expect(page.locator('#coach-down-lighter')).toContainText('lighter dumbbells');
+  await expect(page.locator('#coach-down-sets')).toContainText('Do 2 sets, not 3');   // offered from 3 sets up
+  await page.locator('#coach-down-reps').click();
+  await expect(page.locator('#reps-input')).toHaveValue('12');
+  await expect(page.locator('#weight-input')).toHaveValue('30');
+});
+
+test('13: no pop-up when the first set hits the plan, or when it went heavier and missed', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 5);
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 3, 205);
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+});
+
+// ---- Backlog 8: dips and pull-ups ----
+test('8: dips at BW+25 on every set, twice, offer BW+30', async ({ page }) => {
+  const top = [dip(25, 8), dip(25, 8), dip(25, 8)];
+  await seeded(page, { logs: history('push-a', ...DIPS, [[5, '6-8', top], [2, '6-8', top]]) });
+  await open(page, 'push-a', DIPS[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('25');
+  await expect(page.locator('#coach-yes')).toContainText('Go to BW+30 lb');
+  await page.locator('#coach-yes').click();
+  await expect(page.locator('#weight-input')).toHaveValue('30');
+  await expect(page.locator('#bw-readout')).toContainText('BW + 30');
+});
+
+// Jonny, Dec 19: one more rep, "unless it's on a split day where added weight
+// makes more sense". Heavy Push runs dips at 6-8, a strength range: add weight.
+test('8: dips at body weight on every set twice, on Heavy Push at 6-8, offer added weight', async ({ page }) => {
+  const top = [dip(0, 8), dip(0, 8), dip(0, 8)];
+  await seeded(page, { logs: history('push-a', ...DIPS, [[5, '6-8', top], [2, '6-8', top]]) });
+  await open(page, 'push-a', DIPS[1]);
+  await expect(page.locator('#coach-overlay')).toContainText('On a strength day, the next step is a little weight');
+  await expect(page.locator('#coach-yes')).toContainText('Add 5 lb');
+  await expect(page.locator('#coach-no')).toHaveText('Stay at bodyweight');
+  await page.locator('#coach-yes').click();
+  await expect(page.locator('#weight-input')).toHaveValue('5');
+  await expect(page.locator('#bw-readout')).toContainText('BW + 5');
+});
+
+test('8: on a higher range, dips at body weight offer one more rep instead', async ({ page }) => {
+  // The same move on a day that runs it at 10-12 (set by hand here).
+  const top = [dip(0, 12), dip(0, 12), dip(0, 12)];
+  await seeded(page, { logs: history('push-a', ...DIPS, [[5, '10-12', top], [2, '10-12', top]]) });
+  await page.evaluate(() => { FORGE_DATA.workouts['push-a'].exercises.find(e => e.id === 'weighted-dips-a').reps = '10-12'; });
+  await open(page, 'push-a', DIPS[1]);
+  await expect(page.locator('#coach-overlay')).toContainText('Time for one more rep');
+  await expect(page.locator('#coach-no')).toHaveText('Stay at 12');
+  await page.locator('#coach-yes').click();
+  await expect(page.locator('#reps-input')).toHaveValue('13');
+});
+
+test('8: a short first set of weighted dips offers less added weight', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...DIPS, [[2, '6-8', [dip(25, 8), dip(25, 7), dip(25, 7)]]]) });
+  await open(page, 'push-a', DIPS[1]);
+  await saveSet(page, 5);
+  await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW+20 lb');
+  await page.locator('#coach-down-lighter').click();
+  await expect(page.locator('#weight-input')).toHaveValue('20');
+});
+
+// ---- Wording rules ----
+test('no em dashes in the coaching words or the v0.54 notes', () => {
+  const text = fs.readFileSync(path.join(__dirname, '..', 'js', 'coach-text.js'), 'utf8');
+  expect(text).not.toMatch(/\u2014|\\u2014/);
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  const notes = app.slice(app.indexOf("{ id: 'v0.54'"), app.indexOf("{ id: 'v0.53'"));
+  expect(notes.length).toBeGreaterThan(100);
+  expect(notes).not.toMatch(/\u2014|\\u2014/);
+});

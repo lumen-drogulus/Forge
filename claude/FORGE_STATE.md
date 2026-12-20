@@ -310,15 +310,23 @@ Jonny, December 17: export "should be hidden behind advance settings or somethin
 - Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did.
 - The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
 
-## Progression and small lifts (v0.52, v0.53)
+## Progression and small lifts (v0.52, v0.53; suggest-only since v0.54)
 
-`progressionPlan(ex, dayId)` in `app.js` picks the first set's weight and reps. Every number is in `PROGRESSION`. In order:
+`progressionPlan(ex, dayId)` in `app.js` picks the first set's weight and reps and what to offer. Every number is in `PROGRESSION`. Since v0.54 FORGE never changes a number on its own (Jonny, Dec 19): it opens on last time and suggests on a pop-up; the lifter taps to accept.
 
-1. Last time ran another rep range (`target` on the log, or reps far outside it on old logs): Epley from last time's top set, rounded down to a step, reps at the bottom.
-2. Every set at the top weight reached the top of the range, with at least the program's set count: the next step mark (5 lb or 2.5 kg) above the typed weight, reps at the bottom. 17.5 goes to 20, 2.5 to 5; the note names the new weight ("Up to 20 lb"), since a kg phone shows lb weights off its own grid.
-3. Stall (v0.53, `stallDeload()`): the move's last 3 sessions on any day (`moveSessions()`) ran this same range (logged `target`, or reps within `inferSlack` on pre-v0.52 logs) at the same top weight, and no session beat the one before it on reps per set at that weight (warm-ups and drop sets left out; a 3-set day compares with a 4-set day). 18, 17, 18 is not a stall; 18, 17, 17 is. 10% off to the nearest step; if that rounds back up, the step mark just below (20 lb to 15, 14 to 10, 4.5 kg to 2.5). Not for bodyweight moves. Fixed-rep lifts ("5") deload here instead of holding forever.
-4. Otherwise: the same weight, exactly as typed, reps from last time's first set at it.
-5. 14 days away takes 10% off, 28 takes 20% (overrides 1 to 4).
+- Working weight (`workingLoad()`): the weight most sets used, the heavier on a tie. 15, 15, 15, 10 is 15; warm-ups before three sets of 185 leave 185. `readSession()` reads one session: working weight, reps at it, `changed` (another range) and `inRange` (for the 2-for-2 and stall checks).
+1. Last time ran another rep range (`target` on the log, or the best set's reps far outside it on old logs): Epley from last time's working weight, rounded down to a loadable weight (`loadFloor()`), reps at the bottom. Nothing offered that session.
+2. Otherwise: the working weight exactly as typed, reps from last time's first set at it (inside today's range). "Beat it".
+3. Suggest up (`upReady()`, ACSM 2009 2-for-2): the move's last 2 sessions anywhere, in range, at this working weight, each with at least today's set count, every set at the top. `plan.up` = one loadable step (`loadUp()`), reps at the bottom.
+4. Suggest a rebuild (`stallDeload()`, the v0.53 stall): last 3 sessions at the same working weight and range, no gain per set at it from one to the next twice. `plan.deload` = nearest loadable to 90% (`loadNearest()`), else `loadDown()`. Not for bodyweight moves.
+5. Suggest down (`coachAfterFirstSet()`, after set 1): reps under the plan at the planned weight or lighter (heavier and missed gets nothing). Offers one loadable step lighter at the same reps, one rep more than the set got (at least the bottom of the range, only when under the plan), one less set (from 3 sets up), or keep.
+- Gone in v0.54: the time-off cut (-10% at 14 days, -20% at 28), the automatic +5 after one top session, the automatic stall deload.
+- Loadable (`loadGrid()`): a barbell (`MOVES[id].equip` has `barbell`, free mode, not paired) is the bar (45 lb / 20 kg, `PLATE_SETS`) plus pairs of `smallestPlate()` (Settings `smallestPlate: { lb, kg }`, choices `SMALL_PLATES`, default 5 lb / 2.5 kg). Everything else (dumbbells, machines, cables, EZ bar) moves 5 lb / 2.5 kg. The plate calculator offers plates from the smallest plate up (2.5 lb only when picked).
+- Dips and pull-ups (`isAddedMove()`: bodyweight moves starting on BW+): the same rules on the signed added weight (`signedLoadOf()`, assist negative, `signedUp()` / `signedDown()`), no rebuild, no lighter below body weight. At body weight, the step up is one more rep, except on a power day with a range topping out at `bwAddMaxReps` (8) or under, where it is the first 5 lb (2.5 kg) of added weight (Jonny, Dec 19). Other bodyweight moves get reps only.
+- Choices live on the move's entry in the active log: `coach` (`{ kind, take, w, reps, hi, bwReps }`), `coachDown` (`{ choice, take, w, reps }`), `fewerSets` (lowers `slotCount()`). Each pop-up shows once per move per workout. `saveWorkoutToStorage()` drops all three, with `moreSets`.
+- Wording: every pop-up and welcome word is in `js/coach-text.js` (`COACH_TEXT`), approved by Jonny Dec 19 from the mockup (project file `forge/coaching-copy.md`). The strength-day dip/pull-up wording follows that copy; Jonny approved the rule, not yet those exact words.
+- Welcome back (`maybeShowWelcome()`): on app open, after What's new and never with the quiz, when `WELCOME_DAYS` (10) or more have passed since the last logged workout (rest marks don't count). Once per gap: `forge_welcomedFor` holds that workout's time. Also on returning to a backgrounded app.
+- Last time card (`getPreviousExerciseData()`, backlog 17): the working weight, sets x reps at it only, and lighter sets after the first working set as a drop line (`+ drop: 10 × 12`, or `+ 2 drops`).
 
 Small lifts (v0.53): `MOVES[id].small` is `isolation` (curls, raises, flyes, tricep work, face pulls, straight-arm pulldown, cable kickback) or `dumbbell` (dumbbell presses and rows, chest-supported row). `smallLiftReps()` in `programs.js` sets their range from `SMALL_LIFT_REPS` (12-15 and 8-12) on every program and goal, over goal and slot reps alike, and on library copies in `applyProgram()`. Kept as written: ranges starting at 15 or more (wrist curls 15-20) and anything that isn't reps. Left out on purpose: leg curls and leg extensions (heavy machine stacks, where 5 lb is a small jump), calves, hip abduction and adduction, shrugs, neck work, kettlebell moves, lunges and split squats.
 
@@ -626,6 +634,12 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.54
+
+- Added: `js/coach-text.js` (`COACH_TEXT`, loaded before `app.js`, in the service worker list), `SMALL_PLATES`, `smallestPlate()`, `setSmallestPlate()`, `isBarbell()`, `loadGrid()`, `loadUp()`, `loadDown()`, `loadFloor()`, `loadNearest()`, `addStep()`, `signedUp()`, `signedDown()`, `isAddedMove()`, `signedLoadOf()`, `coachW()`, `workingLoad()`, `readSession()`, `upReady()`, `coachOverlay()`, `closeCoach()`, `coachWhy()`, `showCoach()`, `coachAnswer()`, `coachAfterFirstSet()`, `coachDownAnswer()`, `WELCOME_DAYS`, `lastWorkoutAt()`, `maybeShowWelcome()`, `ackWelcome()`. On FORGE: `ackWelcome`, `coachAnswer`, `coachDownAnswer`, `setSmallestPlate`.
+- Removed: `lastDoneAt()`, `PROGRESSION.gapDays`, the step-up and stall branches that set the weight.
+- Changed: `progressionPlan()` (above), `stallDeload()` (working weight, loadable), `renderExercise()` (prefill from the accepted choice, drop line, shows the pop-up), `saveSet()` (calls `coachAfterFirstSet()`), `slotCount()` (`fewerSets`), `saveWorkoutToStorage()`, `getPreviousExerciseData()`, `plateSet()` (filters by the smallest plate, 2.5 lb added to the lb set), `renderUnitsCard()` (Smallest plate row), `hideSplash()` / `ackRelease()` / `visibilitychange` (welcome back). CSS: `.coach-card`, `.coach-why`, `.coach-why-k`, `.coach-note`, `.coach-next`, `.stat-drop`.
 
 ### v0.53
 

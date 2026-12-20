@@ -38,15 +38,17 @@ async function overview(page, dayId) {
   await expect(page.locator('.workout-overview-list')).toBeVisible();
 }
 
-test('phone check, step 1: Settings reads FORGE v0.53 and What\'s new lists 4 items', async ({ page }) => {
+// v0.54 is out too, so a v0.52.1 phone now sees both releases.
+test('phone check, step 1: Settings reads FORGE v0.54 and What\'s new lists v0.54 then v0.53\'s 4 items', async ({ page }) => {
   await phone(page);
   const card = page.locator('.release-card');
   await expect(card).toBeVisible();
-  await expect(card.locator('.release-tag')).toHaveText(/v0\.53/i);   // one release unseen: no per-version heading
-  await expect(card.locator('.release-list').first().locator('li')).toHaveCount(4);
+  await expect(card.locator('.release-tag')).toHaveText(/v0\.54/i);
+  await expect(card.locator('.release-ver')).toHaveText(['v0.54', 'v0.53']);
+  await expect(card.locator('.release-list').nth(1).locator('li')).toHaveCount(4);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#app-version')).toHaveText('FORGE v0.53');
+  await expect(page.locator('#app-version')).toHaveText('FORGE v0.54');
 });
 
 test('phone check, step 2: Heavy Push has Skull Crusher and no Incline Curl; Heavy Pull has Incline Curl', async ({ page }) => {
