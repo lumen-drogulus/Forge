@@ -314,6 +314,7 @@ test('stall: bodyweight moves never deload', async ({ page }) => {
   const flat = [[190, 8], [190, 8], [190, 7]];
   await seeded(page, { logs: history('push-a', 'weighted-dips-a', 'Dips', [[7, '6-8', flat], [5, '6-8', flat], [2, '6-8', flat]]) });
   await open(page, 'push-a', 'Dips');
-  await expect(page.locator('#prog-note')).not.toContainText('No gain');
+  // v0.55: these old sets are Free-scale (190 × 8), which the BW scale leaves out, so there may be no note at all.
+  await expect(page.locator('#prog-note', { hasText: 'No gain' })).toHaveCount(0);
   await expect(page.locator('#coach-overlay')).toHaveCount(0);   // v0.55: and no rebuild offer either
 });

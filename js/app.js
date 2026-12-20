@@ -5713,7 +5713,9 @@ Store.saveActiveWorkout({
 
   // ===== DISCLAIMER AND PRIVACY (v0.54) =====
   // A working draft; an attorney reviews it before the store launch. The
-  // privacy half must say only what the code does. If you add anything that
+  // privacy half must say only what the code does, with no promise about
+  // later releases either way (Jonny, Dec 20: the "No tracking" line came out
+  // in v0.55, as analytics may come later). If you add anything that
   // talks to the network (analytics, a font or script from another site, a
   // sync), this text has to change in the same release. So does the move to
   // a store app (Capacitor): the hosting and storage lines describe the PWA.
@@ -5734,7 +5736,6 @@ Store.saveActiveWorkout({
         <div class="sheet-section-label">Privacy</div>
         <ul class="release-list legal-list">
           ${item('Your data stays on your device', 'Your workouts, records, calendar and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
-          ${item('No tracking', 'FORGE has no ads, no analytics and no tracking. Its fonts and icons come with the app, so it doesn\u2019t load anything from other sites while you use it.')}
           ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them.')}
           ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
           ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
