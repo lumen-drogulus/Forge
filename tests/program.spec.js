@@ -18,7 +18,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const NEW_FIELDS = ['role', 'equip', 'small'];
+const NEW_FIELDS = ['role', 'equip', 'small', 'incline'];
 
 function load() {
   const ctx = { window: {} };
@@ -62,13 +62,40 @@ function V053(g) {
   return g;
 }
 
-test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53 changes', () => {
+// v0.57.2 on purpose: Volume Push gets two Extended-only moves (v0.53 left it
+// with none, so Extended matched Normal), and every push-up tip says how to
+// make it easier (incline) or harder (decline). Pike's old "feet on a bench" was backwards.
+const INCLINE_LINE = 'Too hard? Hands up on a bench, a box or anything sturdy (incline). Too easy? Feet up on a bench (decline). Pick Incline or Decline when you log the set.';
+const TIP_FIXES = {
+  'explosive-pushup': ['Power intent, not grinding reps.', 'Power intent, not grinding reps. ' + INCLINE_LINE],
+  'pike-pushup': ['If too hard, elevate feet on a bench to reduce load.', INCLINE_LINE],
+  'pushup': ['Too easy? Elevate the feet. Too hard? Hands on a bench.', INCLINE_LINE],
+  'diamond-pushup': ['the whole way down.', 'the whole way down. ' + INCLINE_LINE],
+  'archer-pushup': ['the straight arm wants to collapse.', 'the straight arm wants to collapse. ' + INCLINE_LINE]
+};
+function V0572(g) {
+  const w = g.workouts;
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const all = () => [].concat(...Object.values(w).map(d => d.exercises), g.library);
+  const find = id => all().find(e => e.id === id);
+  const press = Object.assign(clone(find('machine-chest-press')), { tier: 3, sets: 3, reps: '10-12', rpe: '8-9', rest: 60, restLabel: '60 sec' });
+  const diamond = Object.assign(clone(find('diamond-pushup')), { tier: 3, sets: 3, reps: '8-15', rpe: '9', rest: 45, restLabel: '45 sec' });
+  w['push-b'].exercises.push(press, diamond);
+  w['push-b'].minutesBySize.extended = 102;
+  all().forEach(e => {
+    const fix = TIP_FIXES[e.id];
+    if (fix && typeof e.tip === 'string' && e.tip.includes(fix[0])) e.tip = e.tip.replace(fix[0], fix[1]);
+  });
+  return g;
+}
+
+test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53 and v0.57.2 changes', () => {
   const { FORGE_DATA } = load();
   // v0.43 added allDays and program (lookups for other programs' days), and
   // workouts carries the other programs' days after PH-PPL's own.
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
-  const golden = V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8')));
+  const golden = V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'))));
   const built = strip(data);
   const own = Object.keys(golden.workouts);
   expect(Object.keys(built.workouts).slice(0, own.length)).toEqual(own);
