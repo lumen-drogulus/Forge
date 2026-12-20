@@ -1310,14 +1310,28 @@ Store.saveActiveWorkout({
       settings.distUnit = state.distUnit;
     }
     Store.saveSettings(settings);
-    if (state.currentTab === 'settings') renderTab('settings');
+    if (state.currentTab === 'settings') redrawSettingsInPlace();
   }
 
   function setFigure(f) {
     const settings = Store.getSettings();
     settings.figure = f === 'female' ? 'female' : 'male';
     Store.saveSettings(settings);
-    if (state.currentTab === 'settings') renderTab('settings');
+    if (state.currentTab === 'settings') redrawSettingsInPlace();
+  }
+
+  // v0.55.1: redraw Settings where you are, keeping a typed but unsaved age
+  // (renderTab() scrolls to the top, which made a tap look like a jump).
+  function redrawSettingsInPlace() {
+    const main = document.getElementById('main-content');
+    const top = main ? main.scrollTop : 0, wy = window.scrollY;
+    const age = document.getElementById('settings-age');
+    const typedAge = age ? age.value : null;
+    renderTab('settings');
+    const again = document.getElementById('settings-age');
+    if (again && typedAge !== null) again.value = typedAge;
+    if (main) main.scrollTop = top;
+    window.scrollTo(0, wy);
   }
 
   function openProgramSheet() {
@@ -1383,6 +1397,10 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.55.1', items: [
+      ['Warm-up sets', 'Lighter sets before your planned weight count as warm-ups. FORGE only asks whether you want to ease in when your first set at the planned weight falls short.'],
+      ['Settings stays put', 'Picking a smallest plate, a unit or a figure in Settings no longer jumps the page back to the top.'],
+    ] },
     { id: 'v0.55', items: [
       ['Welcome back', 'Opening FORGE after ten days or more away starts with a welcome back. Your weights stay right where you left them: FORGE no longer takes weight off for time away.'],
       ['You choose when to go up', 'Each exercise opens on last time\u2019s working weight and reps. Hit the top of the range on every set two sessions in a row and FORGE asks whether you want to go up. A stall of three sessions gets the same kind of question about a lighter week. Nothing changes unless you tap it.'],
@@ -1519,7 +1537,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.55';
+  const APP_VERSION = 'v0.55.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2625,7 +2643,7 @@ Store.saveActiveWorkout({
     // choice after it (lighter for set 2, or fewer reps on every set left).
     const taken = prog && log.coach && log.coach.take ? log.coach : null;
     const eased = log.coachDown && log.coachDown.take ? log.coachDown : null;
-    const easedW = eased && eased.w !== null && eased.w !== undefined && log.sets.length === 1 && !editingSet;
+    const easedW = eased && eased.w !== null && eased.w !== undefined && log.sets.length === (eased.at || 1) && !editingSet;
     const addedMove = isAddedMove(ex);
     const lastWeight = editingSet
       ? enteredOf(editingSet, ex)
@@ -2965,7 +2983,7 @@ Store.saveActiveWorkout({
   // the range, and only when that is under the plan), one less set (only from
   // 3 sets up), or keep the plan.
   function coachAfterFirstSet(ex, log, dayId) {
-    if (!log || log.sets.length !== 1 || log.coachDown) return;
+    if (!log || !log.sets.length || log.coachDown) return;
     const prog = progressionPlan(ex, dayId);
     if (!prog) return;
     const taken = log.coach && log.coach.take ? log.coach : null;
@@ -2973,11 +2991,21 @@ Store.saveActiveWorkout({
     const bwOnly = !added && (ex.weightMode === 'bw' || isBwMove(ex));
     const wantReps = taken ? taken.reps : prog.reps;
     const wantW = bwOnly ? null : taken ? taken.w : added ? prog.signed : prog.weight;
-    const set = log.sets[0];
+    // v0.55.1: the check is on the first working set. Warm-ups before it
+    // (warmUpLighter) don't count, so a light set then a short set at the
+    // planned weight still asks; once a working set has passed, nothing does.
+    const loadOf = x => bwOnly ? 0 : added ? signedLoadOf(x) : (Number(enteredOf(x, ex)) || 0);
+    if (wantW !== null && log.sets.slice(0, -1).some(x => !warmUpLighter(ex, loadOf(x), wantW, added))) return;
+    if (wantW === null && log.sets.length !== 1) return;
+    const set = log.sets[log.sets.length - 1];
     const got = parseInt(set.reps) || 0;
     if (!(got > 0) || !(wantReps > 0) || got >= wantReps) return;
-    const gotW = bwOnly ? 0 : added ? signedLoadOf(set) : (Number(enteredOf(set, ex)) || 0);
+    const gotW = loadOf(set);
     if (wantW !== null && gotW > wantW + 0.25) return;
+    // v0.55.1 (Jonny, Dec 20): a first set a full loadable step or more under
+    // the plan is a warm-up, or the lifter already eased in. Only a set at the
+    // planned weight that falls short asks.
+    if (wantW !== null && warmUpLighter(ex, gotW, wantW, added)) return;
     const total = slotCount(ex, log);
     if (total - log.sets.length < 1) return;
     const range = repRange(ex.reps) || { lo: 1, hi: wantReps };
@@ -2990,7 +3018,7 @@ Store.saveActiveWorkout({
     const T = COACH_TEXT.down;
     const showW = !bwOnly && !(added && Math.abs(gotW) < 0.01) ? coachW(ex, gotW) : null;
     const kind = isBarbell(ex) ? 'bar' : isPaired(ex) || ((MOVES[ex.id] || {}).equip || []).indexOf('dumbbell') >= 0 ? 'dumbbells' : added ? 'added' : 'other';
-    state.coachDownOffer = { ex: state.currentExerciseIndex, id: ex.id, w: lighter !== null ? storedW(lighter) : null, reps: aim };
+    state.coachDownOffer = { ex: state.currentExerciseIndex, id: ex.id, w: lighter !== null ? storedW(lighter) : null, reps: aim, at: log.sets.length };
     const opt = (choice, label, sub) => `<button class="quiz-opt" id="coach-down-${choice}" onclick="FORGE.coachDownAnswer('${choice}')"><span class="quiz-opt-label">${label}</span><span class="quiz-opt-sub">${sub}</span></button>`;
     coachOverlay('coach-down-overlay', `
       <div class="release-tag">${T.tag}</div>
@@ -3005,6 +3033,13 @@ Store.saveActiveWorkout({
       <button class="action-btn quiz-own" id="coach-down-keep" onclick="FORGE.coachDownAnswer('keep')">${T.keep(showW, wantReps)}</button>`);
   }
 
+  // Lighter than planned by at least one loadable step (10 lb on a barbell
+  // with 5 lb plates, 5 lb on dumbbells and added weight), in lb.
+  function warmUpLighter(ex, gotLb, wantLb, added) {
+    const step = added ? addStep() : loadGrid(ex).step;
+    return shownW(wantLb) - shownW(gotLb) >= step - 0.05;
+  }
+
   function coachDownAnswer(choice) {
     const o = state.coachDownOffer;
     closeCoach('coach-down-overlay');
@@ -3013,7 +3048,7 @@ Store.saveActiveWorkout({
     const log = state.activeWorkoutLog.exercises[o.ex];
     if (!log || log.id !== o.id) return;
     const ok = ['lighter', 'reps', 'sets', 'keep'].indexOf(choice) >= 0 ? choice : 'keep';
-    log.coachDown = { choice: ok, take: ok !== 'keep', w: ok === 'lighter' ? o.w : null, reps: ok === 'reps' ? o.reps : null };
+    log.coachDown = { choice: ok, take: ok !== 'keep', w: ok === 'lighter' ? o.w : null, reps: ok === 'reps' ? o.reps : null, at: o.at || 1 };
     if (ok === 'sets') log.fewerSets = (log.fewerSets || 0) + 1;
     const ex = activeExercises()[o.ex];
     if (ex && state.currentExerciseIndex === o.ex && state.currentSetIndex >= slotCount(ex, log)) stopTimer();
@@ -4110,7 +4145,18 @@ Store.saveActiveWorkout({
     const settings = Store.getSettings();
     settings.smallestPlate = Object.assign({}, settings.smallestPlate, { [u]: Number(v) });
     Store.saveSettings(settings);
-    if (state.currentTab === 'settings') renderTab('settings');
+    // v0.55.1 (Jonny's phone check): change the row in place. A full redraw
+    // jumped Settings to the top and lost anything typed but not saved.
+    const row = document.getElementById('units-plate');
+    if (row) {
+      row.querySelectorAll('button').forEach((b, i) => {
+        const on = SMALL_PLATES[u][i] === Number(v);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      const help = document.getElementById('units-plate-help');
+      if (help) help.textContent = COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), u);
+    } else if (state.currentTab === 'settings') renderTab('settings');
   }
   // A barbell move loaded with plates: equip says barbell (not the EZ bar,
   // whose weight varies), logged as one load.

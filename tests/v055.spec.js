@@ -339,12 +339,92 @@ test('the privacy list names age now that the app stores it', async ({ page }) =
   await expect(page.locator('#legal-sheet')).toContainText('your age and body weight');
 });
 
+// ---- v0.55.1: Jonny's phone check ----
+// A record already on the phone, as there would be after a real 185 x 5, so
+// the 185 x 3 after a warm-up isn't a new record (a record skips the pop-up).
+const BENCH_PR = JSON.stringify({ 'bb-flat-bench': { name: 'Barbell Flat Bench Press', mode: 'weight', weight: 185, entered: 185, weightMode: 'free', reps: 5, e1rm: 216, date: ago(2), prVersion: 3 } });
+test('v0.55.1: a lighter first set is a warm-up and asks nothing; the first set at the planned weight is checked', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]), raw: { forge_prs: BENCH_PR } });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 3, 135);   // Jonny's case: lighter weight and fewer reps
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+  // The first working set (at the planned weight) is the one checked: short, so now it asks.
+  await saveSet(page, 3, 185);
+  await expect(page.locator('#coach-down-overlay')).toContainText('3 of 5 at 185 lb');
+  await page.locator('#coach-down-lighter').click();
+  await expect(page.locator('#weight-input')).toHaveValue('175');   // the set after it opens lighter
+  // Past the first working set, nothing asks again.
+  await saveSet(page, 2, 175);
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+});
+
+test('v0.55.1: once a working set has passed, a later short set asks nothing', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 5, 185);
+  await saveSet(page, 3, 185);
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+});
+
+test('v0.55.1: less than one plate step lighter still counts as the planned weight', async ({ page }) => {
+  // A typed 180 on a 185 plan is under one 10 lb barbell step: it asks.
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 3, 180);
+  await expect(page.locator('#coach-down-overlay')).toBeVisible();
+  // One full step lighter (175) is a warm-up.
+  await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 3, 175);
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+});
+
+test('v0.55.1: a lighter warm-up set on dumbbells asks nothing; the planned weight short still asks', async ({ page }) => {
+  await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', sets(30, [14, 14, 13])]]) });
+  await open(page, 'pull-b', HAMMER[1]);
+  await saveSet(page, 10, 25);
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+  await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', sets(30, [14, 14, 13])]]) });
+  await open(page, 'pull-b', HAMMER[1]);
+  await saveSet(page, 10, 30);
+  await expect(page.locator('#coach-down-overlay')).toBeVisible();
+});
+
+test('v0.55.1: tapping a smallest plate leaves Settings where it was, and keeps a typed age', async ({ page }) => {
+  await seeded(page);
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.locator('#settings-age').fill('47');   // typed, not saved yet
+  const btn = page.locator('#units-plate button', { hasText: '2.5 lb' });
+  await btn.scrollIntoViewIfNeeded();
+  const where = () => page.evaluate(() => [document.getElementById('main-content').scrollTop, window.scrollY]);
+  const before = await where();
+  const y = (await btn.boundingBox()).y;
+  await btn.click();
+  await expect(page.locator('#units-plate button.on')).toHaveText('2.5 lb');
+  expect(await where()).toEqual(before);
+  expect(Math.abs((await btn.boundingBox()).y - y)).toBeLessThan(2);
+  await expect(page.locator('#units-plate-help')).toContainText('5 lb');
+  await expect(page.locator('#settings-age')).toHaveValue('47');
+  expect((await read(page, 'settings')).smallestPlate).toEqual({ lb: 2.5 });
+});
+
+test('v0.55.1: switching lb and kg also stays where it was', async ({ page }) => {
+  await seeded(page);
+  await page.click('.nav-item[data-tab="settings"]');
+  const kg = page.locator('#units-weight button', { hasText: /^kg$/ });
+  await kg.scrollIntoViewIfNeeded();
+  const y = (await kg.boundingBox()).y;
+  await kg.click();
+  await expect(page.locator('#units-plate button.on')).toHaveText('2.5 kg');
+  expect(Math.abs((await page.locator('#units-weight button', { hasText: /^kg$/ }).boundingBox()).y - y)).toBeLessThan(2);
+});
+
 // ---- Wording rules ----
 test('no em dashes in the coaching words or the v0.55 notes', () => {
   const text = fs.readFileSync(path.join(__dirname, '..', 'js', 'coach-text.js'), 'utf8');
   expect(text).not.toMatch(/\u2014|\\u2014/);
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
-  const notes = app.slice(app.indexOf("{ id: 'v0.55'"), app.indexOf("{ id: 'v0.5", app.indexOf("{ id: 'v0.55'") + 5));
+  const notes = app.slice(app.indexOf("{ id: 'v0.55', "), app.indexOf("{ id: 'v0.5", app.indexOf("{ id: 'v0.55', ") + 5));
   expect(notes.length).toBeGreaterThan(100);
   expect(notes).not.toMatch(/\u2014|\\u2014/);
 });

@@ -319,7 +319,7 @@ Jonny, December 17: export "should be hidden behind advance settings or somethin
 2. Otherwise: the working weight exactly as typed, reps from last time's first set at it (inside today's range). "Beat it".
 3. Suggest up (`upReady()`, ACSM 2009 2-for-2): the move's last 2 sessions anywhere, in range, at this working weight, each with at least today's set count, every set at the top. `plan.up` = one loadable step (`loadUp()`), reps at the bottom.
 4. Suggest a rebuild (`stallDeload()`, the v0.53 stall): last 3 sessions at the same working weight and range, no gain per set at it from one to the next twice. `plan.deload` = nearest loadable to 90% (`loadNearest()`), else `loadDown()`. Not for bodyweight moves.
-5. Suggest down (`coachAfterFirstSet()`, after set 1): reps under the plan at the planned weight or lighter (heavier and missed gets nothing). Offers one loadable step lighter at the same reps, one rep more than the set got (at least the bottom of the range, only when under the plan), one less set (from 3 sets up), or keep.
+5. Suggest down (`coachAfterFirstSet()`, after set 1): reps under the plan at the planned weight (heavier and missed gets nothing; v0.55.1, Jonny Dec 20: a first set one full loadable step or more lighter is a warm-up and gets nothing too, `warmUpLighter()`). Offers one loadable step lighter at the same reps, one rep more than the set got (at least the bottom of the range, only when under the plan), one less set (from 3 sets up), or keep.
 - Gone in v0.55: the time-off cut (-10% at 14 days, -20% at 28), the automatic +5 after one top session, the automatic stall deload.
 - Loadable (`loadGrid()`): a barbell (`MOVES[id].equip` has `barbell`, free mode, not paired) is the bar (45 lb / 20 kg, `PLATE_SETS`) plus pairs of `smallestPlate()` (Settings `smallestPlate: { lb, kg }`, choices `SMALL_PLATES`, default 5 lb / 2.5 kg). Everything else (dumbbells, machines, cables, EZ bar) moves 5 lb / 2.5 kg. The plate calculator offers plates from the smallest plate up (2.5 lb only when picked).
 - Dips and pull-ups (`isAddedMove()`: bodyweight moves starting on BW+): the same rules on the signed added weight (`signedLoadOf()`, assist negative, `signedUp()` / `signedDown()`), no rebuild, no lighter below body weight. At body weight, the step up is one more rep, except on a power day with a range topping out at `bwAddMaxReps` (8) or under, where it is the first 5 lb (2.5 kg) of added weight (Jonny, Dec 19). Other bodyweight moves get reps only.
@@ -634,6 +634,11 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.55.1
+
+- `warmUpLighter()`: a set a loadable step or more under the plan is a warm-up and never asks (Jonny's phone check, Dec 20). `coachAfterFirstSet()` now checks the first working set: warm-ups before it are skipped, and once a working set has passed nothing asks. `coachDown.at` marks the set after which a Drop to choice prefills the next one.
+- `setSmallestPlate()` changes its row in place; `setUnits()` and `setFigure()` call `redrawSettingsInPlace()`, which keeps the scroll position and a typed, unsaved age. Before, every tap jumped Settings to the top.
 
 ### v0.55 (with the coaching rebuild below)
 
