@@ -47,16 +47,17 @@ test('Light switches at once, stays put on the page, saves, and is painted befor
   const before = await page.locator('#main-content').evaluate(m => m.scrollTop);
   await page.locator('#theme-pick button', { hasText: 'Light' }).click();
   expect(await theme(page)).toBe('light');
-  expect(await bodyBg(page)).toBe('rgb(242, 243, 245)');
-  expect(await metaColor(page)).toBe('#F2F3F5');
-  expect(await page.locator('#main-content').evaluate(m => m.scrollTop)).toBe(before);
+  expect(await bodyBg(page)).toBe('rgb(214, 218, 223)');
+  expect(await metaColor(page)).toBe('#D6DADF');
+  // v0.56.1: light boxes have 2px outlines, so the page can shift a pixel or two
+  expect(Math.abs(await page.locator('#main-content').evaluate(m => m.scrollTop) - before)).toBeLessThan(5);
   await expect(page.locator('#theme-pick button', { hasText: 'Light' })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).theme)).toBe('light');
   // The tiny script in index.html paints light by itself: with app.js blocked, it's still light.
   await page.route('**/js/app.js', r => r.abort());
   await page.reload();
   expect(await theme(page)).toBe('light');
-  expect(await bodyBg(page)).toBe('rgb(242, 243, 245)');
+  expect(await bodyBg(page)).toBe('rgb(214, 218, 223)');
 });
 
 test('Match phone follows the phone, both ways, and back to Dark turns light off', async ({ page }) => {
@@ -75,7 +76,7 @@ test('Match phone follows the phone, both ways, and back to Dark turns light off
 
 test('in light, text in the day colour uses the deep amber and the Save set button keeps bright amber with dark text', async ({ page }) => {
   await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }) });
-  await expect(page.locator('.ro-accent').first()).toHaveCSS('color', 'rgb(149, 85, 0)');
+  await expect(page.locator('.ro-accent').first()).toHaveCSS('color', 'rgb(116, 65, 0)');
   await page.locator('.start-btn').click();
   await page.locator('.start-confirm').click();
   await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
@@ -92,7 +93,7 @@ test('the figures get a light plate in light mode and keep the dark one in dark'
   await page.locator('.action-btn', { hasText: 'Tips' }).click();
   const box = page.locator('#info-panel .ffig-box');
   await expect(box).toBeVisible();
-  await expect(box).toHaveCSS('background-color', 'rgb(238, 240, 242)');
+  await expect(box).toHaveCSS('background-color', 'rgb(225, 228, 232)');
   // the body's shading stops take the light shades
   const stop = await page.evaluate(() => {
     const s = document.querySelector('#info-panel .ffig stop.tb0');
@@ -115,7 +116,7 @@ test('the splash and the PR celebration stay dark in light mode, every colour in
   });
   const dark = ['#E6E8EB', '#0E0F11', '#4ADE80', '#22C3E6', '#F87171', '#F5A524'];
   expect(vars).toEqual([dark, dark]);
-  expect(await metaColor(page)).toBe('#F2F3F5');                      // after the splash: light
+  expect(await metaColor(page)).toBe('#D6DADF');                      // after the splash: light
   await page.evaluate(() => { document.getElementById('pr-overlay').classList.add('active'); FORGE.setTheme('light'); });
   expect(await metaColor(page)).toBe('#0E0F11');                      // over the celebration: dark
 });
@@ -131,7 +132,7 @@ test('light: buttons filled with a day colour keep dark text, the add-exercise s
     wrap.remove();
     return out;
   });
-  expect(got).toEqual(['rgb(14, 15, 17)', 'light', 'rgb(221, 224, 228)']);
+  expect(got).toEqual(['rgb(14, 15, 17)', 'light', 'rgb(158, 164, 172)']);
 });
 
 test('dark mode: muted grey labels and set chip labels meet 4.5:1 now', async ({ page }) => {

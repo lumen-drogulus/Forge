@@ -1273,7 +1273,7 @@ Store.saveActiveWorkout({
     // The splash and the PR celebration are dark in both themes: so is the bar.
     const darkOver = document.getElementById('splash') || document.querySelector('#pr-overlay.active');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', light && !darkOver ? '#F2F3F5' : '#0E0F11');
+    if (meta) meta.setAttribute('content', light && !darkOver ? '#D6DADF' : '#0E0F11');
   }
   if (LIGHT_QUERY) {
     const follow = () => { if (themeSetting() === 'system') applyTheme(); };
@@ -1438,6 +1438,10 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.56.1', items: [
+      ['Softer light mode', 'Light mode is now a soft grey instead of bright white, with darker, slightly thicker lines, so it\u2019s easier on the eyes and stays readable with your screen turned down. Dark mode hasn\u2019t changed.'],
+      ['Cancel in Settings', 'Settings has a Cancel button under Save settings. It leaves without saving a body weight or age you typed. Everything else in Settings still saves as you tap it.'],
+    ] },
     { id: 'v0.56', items: [
       ['Light mode', 'New in Settings, under Appearance: Dark, Light or Match phone. Dark stays the default, and the exercise figures get a light background in Light.'],
       ['Easier to read', 'Small grey labels in dark mode are a little brighter, so they read clearly in a dim gym.'],
@@ -1583,7 +1587,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.56';
+  const APP_VERSION = 'v0.56.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -6080,6 +6084,7 @@ Store.saveActiveWorkout({
           </div>
         </div>
         <button class="start-btn" onclick="FORGE.saveSettings()">Save settings</button>
+        <button class="action-btn settings-cancel" id="settings-cancel" onclick="FORGE.cancelSettings()">Cancel</button>
         <div class="section-header" style="margin-top:10px;">Data</div>
         <button class="action-btn warn" onclick="FORGE.clearToday()">
           <i class="ti ti-rotate-2"></i> Clear today's workout
@@ -6161,6 +6166,12 @@ Store.saveActiveWorkout({
     if (Math.abs(v - shownW(current)) < 1e-9) return null;
     const lb = storedW(v);
     return lb >= BW_MIN_LB - 0.5 && lb <= BW_MAX_LB + 0.5 ? lb : 'bad';   // the kg ends of the range round
+  }
+
+  // v0.56.1 (Jonny): Cancel leaves Settings without saving. Only body weight
+  // and age wait for Save; everything else on the page saves as you tap it.
+  function cancelSettings() {
+    renderTab('home');
   }
 
   function saveSettings() {
@@ -6601,7 +6612,7 @@ Store.saveActiveWorkout({
     plateClear,
     plateApply,
     updatePairTotal,
-    exitSandbox, sandboxNewUser, setTheme,
+    exitSandbox, sandboxNewUser, setTheme, cancelSettings,
     quizAnswer, quizBack, quizFinish, quizSkip, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, retakeQuiz, setFigure, setUnits
   };
 

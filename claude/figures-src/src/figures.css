@@ -79,9 +79,9 @@
    the far limbs lighter so they fall back, the worked muscle stays the bright
    day colour. Gradient stops carry a class (tb-*, tf-*, ts-*, tsf-*) so the
    light shades can replace the dark ones here. */
-:root[data-theme="light"] .ffig-wrap { --plate: #EEF0F2; --skin: #7D838B; --skin-far: #ABB0B7; --shorts: #31353B; --shorts-far: #6A7078; --iron: #2B2F35; --steel: #5D636D; --steel-dim: #B4B9C0; }
+:root[data-theme="light"] .ffig-wrap { --plate: #E1E4E8; --skin: #7D838B; --skin-far: #ABB0B7; --shorts: #31353B; --shorts-far: #6A7078; --iron: #2B2F35; --steel: #5D636D; --steel-dim: #B4B9C0; }
 :root[data-theme="light"] .ffig .ear { fill: #6A7078; }
-:root[data-theme="light"] .ffig .grid-dot { fill: #D5D9DE; }
+:root[data-theme="light"] .ffig .grid-dot { fill: #C6CBD1; }
 :root[data-theme="light"] .ffig .iron-glass { fill: rgba(255, 255, 255, .45); }
 :root[data-theme="light"] .ffig .sole { fill: #DADDE1; }
 :root[data-theme="light"] .ffig .sole-far { fill: #C4C8CD; }

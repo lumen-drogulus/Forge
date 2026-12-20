@@ -38,14 +38,14 @@ async function overview(page, dayId) {
   await expect(page.locator('.workout-overview-list')).toBeVisible();
 }
 
-test('phone check, step 1: Settings reads FORGE v0.53 or later and What\'s new lists v0.53\'s 4 items', async ({ page }) => {
+test('phone check, step 1: Settings reads FORGE v0.53 or later and What\'s new lists the five newest releases', async ({ page }) => {
   await phone(page);
   const card = page.locator('.release-card');
   await expect(card).toBeVisible();
-  // v0.54 and later sit above it with their own heading; v0.53's list still has its 4 items.
-  const v53 = card.locator('.release-ver', { hasText: /^v0\.53$/ });
-  await expect(v53).toBeVisible();
-  await expect(v53.locator('xpath=following-sibling::ul[1]/li')).toHaveCount(4);
+  // A phone that last saw v0.52.1 gets the five newest releases (RELEASE_SHOW_MAX).
+  // Since v0.56.1 that window no longer reaches v0.53, which is fine: v0.53's
+  // phone check is long done.
+  await expect(card.locator('.release-ver')).toHaveCount(5);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
   await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[3-9]|[6-9]\d)/);   // v0.53 or later
