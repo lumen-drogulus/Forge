@@ -1226,6 +1226,34 @@ button { font: inherit; color: inherit; }
 .rc-fv b { font-weight: 700; }
 .rc-dim { font-style: normal; color: var(--text-secondary); }
 
+/* ===== RECAP FINISH BANNER (v0.57) =====
+   The top of every recap. Normal: fill bar, FORGED stamp, one stat.
+   PR day: the hammer strike and each record. Markup is the finished look;
+   recapFx() animates into it, once per workout. */
+.rc-banner {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 16px 16px 18px;
+  background: var(--bg-card); border: var(--box-w, 1px) solid var(--border); border-radius: var(--radius);
+}
+.rc-banner.pr { gap: 12px; padding-bottom: 6px; border-color: var(--acc-line, var(--acc)); }
+.rc-banner .rc-head { gap: 14px; }
+.rc-banner.pr .rc-head { gap: 16px; }
+.rc-mark { width: 52px; height: 52px; flex-shrink: 0; }
+.rc-banner.pr .rc-mark { width: 76px; height: 76px; }
+.rc-banner .rc-title { transform-origin: left center; }
+.rc-stat { display: flex; flex-direction: column; gap: 4px; }
+.rc-stat-v { font-family: var(--font-mono); font-size: 22px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase; }
+.rc-stat-d { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+.rc-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--acc); transform-origin: left center; }
+.rc-prlist { display: flex; flex-direction: column; }
+.rc-prhead { padding-bottom: 8px; color: var(--acc-ink, var(--acc)); }
+.rc-prrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: var(--line-w, 1px) solid var(--rule); }
+.rc-prrow-name { font-family: var(--font-display); font-weight: 600; font-size: 17px; letter-spacing: 0.3px; text-transform: uppercase; line-height: 1.15; }
+.rc-prrow-gain { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--green-ink, var(--green)); }
+.rc-prrow-v { flex-shrink: 0; font-family: var(--font-mono); font-size: 20px; font-weight: 800; white-space: nowrap; }
+.rc-prmore { padding: 9px 0 10px; border-top: var(--line-w, 1px) solid var(--rule); font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+
 /* ===== PRS TAB ===== */
 .pr-list { display: flex; flex-direction: column; }
 .pr-item {

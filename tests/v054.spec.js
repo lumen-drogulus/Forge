@@ -81,13 +81,15 @@ test('the privacy claims hold: nothing is fetched from another site, through ope
   expect(outside).toEqual([]);
 });
 
-test('What\'s new for v0.54 names the page, and it opens in the sandbox', async ({ page }) => {
+test('What\'s new from v0.53 shows the five newest releases, and the page opens in the sandbox', async ({ page }) => {
   await seeded(page, { seen: 'v0.53', url: '/index.html?sandbox' });
   const card = page.locator('.release-card');
   await expect(card).toBeVisible();
-  // v0.55 sits above it with its own heading since the coaching release.
-  await expect(card.locator('.release-ver', { hasText: /^v0\.54$/ })).toBeVisible();
-  await expect(card).toContainText('Disclaimer and privacy');
+  // A phone that last saw v0.53 gets the five newest releases (RELEASE_SHOW_MAX).
+  // Since v0.57 that window no longer reaches v0.54's note, the same way
+  // v0.56.1 moved v0.53's out; v0.54's phone check is long done.
+  await expect(card.locator('.release-ver')).toHaveCount(5);
+  await expect(card.locator('.release-ver', { hasText: /^v0\.54$/ })).toHaveCount(0);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#legal-link').click();
