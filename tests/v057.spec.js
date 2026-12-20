@@ -221,3 +221,21 @@ test('PR banner copy: added weight said in words; a first real load over 0 lb is
   await pastRecap(page);
   await expect(page.locator('#info-panel-content .rc-banner')).not.toHaveClass(/\bpr\b/);
 });
+
+test('light mode: the PR banner uses the light ink and line colours', async ({ page }) => {
+  await seeded(page, { logs: { 'push-a': [
+    entry('push-a', ago(4), 60, [{ ...BENCH, completed: true, sets: [set(180, 5)] }]),
+    entry('push-a', yesterday, 60, [{ ...BENCH, completed: true, sets: [set(185, 5)] }], { bw: 180 })] },
+    settings: { ...PPL, theme: 'light' } });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await pastRecap(page);
+  const bn = page.locator('#info-panel-content .rc-banner');
+  const css = await bn.evaluate(el => ({
+    bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderTopColor,
+    head: getComputedStyle(el.querySelector('.rc-prhead')).color,
+    gain: getComputedStyle(el.querySelector('.rc-prrow-gain')).color }));
+  expect(css.bg).toBe('rgb(255, 255, 255)');      // light card
+  expect(css.border).toBe('rgb(189, 118, 0)');    // amber line #BD7600
+  expect(css.head).toBe('rgb(149, 85, 0)');       // amber ink #955500
+  expect(css.gain).toBe('rgb(19, 112, 58)');      // green ink #13703A
+});

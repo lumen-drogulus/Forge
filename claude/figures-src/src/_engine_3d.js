@@ -126,13 +126,15 @@ const TONES = {
   shorts: [["0", "#3A3F46"], [".18", "#5A5F67"], [".45", "#31353B"], [".78", "#1A1C20"], ["1", "#2A2D32"]],
   "shorts-far": [["0", "#2A2D32"], [".2", "#34383E"], [".5", "#25282D"], [".8", "#151619"], ["1", "#1F2125"]],
 };
+// v0.56: each stop carries a class so light mode can recolour it in figures.css
+const STOP_CLASS = { body: "tb", far: "tf", shorts: "ts", "shorts-far": "tsf" };
 function painter(mus, ghost) {
   const defs = [], out = [];
   let gi = 0;
   const gradAt = (tone, p1, p2) => {
     const id = `${mus.__id}g${gi++}`;
     defs.push({ tag: "linearGradient", a: { id, gradientUnits: "userSpaceOnUse", x1: r1(p1[0]), y1: r1(p1[1]), x2: r1(p2[0]), y2: r1(p2[1]) },
-      kids: TONES[tone].map(([o, c]) => ({ tag: "stop", a: { offset: o, "stop-color": c } })) });
+      kids: TONES[tone].map(([o, c], i) => ({ tag: "stop", a: { offset: o, "stop-color": c, class: STOP_CLASS[tone] + i } })) });
     return `fill:url(#${id})`;
   };
   // gradient across the A-B axis; fades to flat when the axis lines up with the light, so it never flips
