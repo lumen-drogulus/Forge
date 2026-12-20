@@ -43,7 +43,7 @@ test('phone check, step 1: Settings reads FORGE v0.55 and What\'s new lists v0.5
   await phone(page);
   const card = page.locator('.release-card');
   await expect(card).toBeVisible();
-  await expect(card.locator('.release-tag')).toHaveText(/v0\.54/i);
+  await expect(card.locator('.release-tag')).toHaveText(/v0\.55/i);
   await expect(card.locator('.release-ver')).toHaveText(['v0.55', 'v0.53']);
   await expect(card.locator('.release-list').nth(1).locator('li')).toHaveCount(4);
   await page.locator('#release-ack').click();

@@ -179,7 +179,7 @@ test('the result offers the suggestion or a pick from the list', async ({ page }
 test('About you saves age and body weight, and Settings shows both', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
-  await page.locator('.quiz-opt', { hasText: 'Male' }).click();
+  await page.getByRole('button', { name: 'Male', exact: true }).click();
   await expect(page.locator('#quiz-title')).toHaveText('About you');
   await page.locator('#quiz-age').fill('52');
   await page.locator('#quiz-bw').fill('205');
@@ -200,7 +200,7 @@ test('About you saves age and body weight, and Settings shows both', async ({ pa
 test('About you in kg saves lb behind it and switches the app to kg', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
-  await page.locator('.quiz-opt', { hasText: 'Female' }).click();
+  await page.getByRole('button', { name: 'Female', exact: true }).click();
   await page.locator('#quiz-age').fill('41');
   await page.locator('#quiz-unit button', { hasText: 'kg' }).click();
   await expect(page.locator('#quiz-age')).toHaveValue('41');   // the unit switch keeps what was typed
@@ -220,7 +220,7 @@ test('About you in kg saves lb behind it and switches the app to kg', async ({ p
 test('About you refuses an age or body weight that makes no sense, and asks again', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
-  await page.locator('.quiz-opt', { hasText: 'Male' }).click();
+  await page.getByRole('button', { name: 'Male', exact: true }).click();
   await page.locator('#quiz-age').fill('7');
   await page.locator('#quiz-bw').fill('190');
   await page.locator('#quiz-about-go').click();

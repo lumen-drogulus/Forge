@@ -318,7 +318,7 @@ test('Neon: a fresh phone\'s About you opens with body weight empty, not 180', a
   await page.evaluate(() => localStorage.clear());
   await page.goto('/index.html');
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
-  await page.locator('.quiz-opt', { hasText: 'Male' }).click();
+  await page.getByRole('button', { name: 'Male', exact: true }).click();
   await expect(page.locator('#quiz-bw')).toHaveValue('');
 });
 
