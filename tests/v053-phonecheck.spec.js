@@ -38,7 +38,7 @@ async function overview(page, dayId) {
   await expect(page.locator('.workout-overview-list')).toBeVisible();
 }
 
-test('phone check, step 1: Settings reads FORGE v0.53 and What\'s new lists 4 items', async ({ page }) => {
+test('phone check, step 1: Settings reads FORGE v0.53 or later and What\'s new lists v0.53\'s 4 items', async ({ page }) => {
   await phone(page);
   const card = page.locator('.release-card');
   await expect(card).toBeVisible();

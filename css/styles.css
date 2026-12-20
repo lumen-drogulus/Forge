@@ -1680,6 +1680,15 @@ body.sandbox .header-date { display: none; }
 .release-btn:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .release-overlay { animation: none; } .release-overlay.closing { transition: none; } }
 
+/* ===== v0.55: coaching pop-ups and welcome back (reuse the What's new overlay and card) ===== */
+.coach-card { display: flex; flex-direction: column; }
+.stat-drop { color: var(--acc); font-size: 11px; }
+.coach-card .quiz-opt-label { font-size: 18px; }
+.coach-why { margin: 0 0 14px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: #C9CDD2; background: var(--bg-elevated, #1D2025); border: 1px solid var(--rule); border-radius: var(--radius); }
+.coach-why-k { display: block; margin-bottom: 3px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--amber); }
+.coach-note { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.coach-next { margin: 0 0 14px; padding: 10px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); }
+
 /* ===== v0.43: the first-run quiz (reuses the What's new overlay and card) ===== */
 .quiz-card { display: flex; flex-direction: column; }
 .quiz-dots { display: flex; gap: 6px; margin-bottom: 14px; }
@@ -1709,6 +1718,11 @@ body.sandbox .header-date { display: none; }
 .quiz-note { font-size: 12px; color: var(--text-muted); text-align: right; }
 .quiz-reason { margin: -6px 0 12px; font-size: 14px; line-height: 1.45; color: var(--amber); }
 .quiz-own { margin-top: 8px; justify-content: center; }
+/* v0.55: About you (age, body weight) */
+.quiz-about-fields { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.quiz-field-k { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-secondary); }
+.quiz-field-row { margin-top: 8px; }
+.quiz-field { width: 100%; }
 .quiz-suggested { margin-left: 6px; padding: 1px 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; vertical-align: middle; color: #0E0F11; background: var(--amber); border-radius: 2px; }
 .fig-pick { display: flex; gap: 6px; }
 .fig-pick .vib-toggle, .program-goals .vib-toggle { min-width: 0; }

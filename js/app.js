@@ -865,6 +865,8 @@
   // Safety net: persist the active workout the instant the app is backgrounded
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') persistWorkoutState();
+    // v0.55: an app left open in the background still says welcome back.
+    else if (!document.getElementById('splash')) maybeShowWelcome();
   });
 
   function restoreFromSheets() {
@@ -929,7 +931,7 @@ Store.saveActiveWorkout({
       // v0.52: never let unreadable history look like no history.
       if (Store.moved.length) alert('FORGE couldn\u2019t read some of your saved data, so it kept a copy and set it aside. Back up data under Settings > Advanced now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.');
       if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
-      else maybeShowRelease();
+      else { maybeShowRelease(); maybeShowWelcome(); }   // v0.55: welcome waits for What's new
     }, 2000);
   }
 
@@ -971,6 +973,10 @@ Store.saveActiveWorkout({
   const QUIZ_STEPS = [
     { key: 'figure', title: 'Who\u2019s training?', sub: 'Picks the figure that demonstrates each move. You can change it in Settings.',
       opts: [['male', 'Male', ''], ['female', 'Female', '']] },
+    // v0.55 (Jonny, Dec 19: "imperative to learning what kind of goals and
+    // coaching someone needs"): age and body weight, typed, not tapped.
+    // Stored for later coaching; no rule reads age yet.
+    { key: 'about', about: true, title: 'About you', sub: 'Your age and body weight help FORGE learn what kind of coaching fits you. Body weight also counts on dips and pull-ups. Both stay on this phone, and you can change them in Settings.' },
     { key: 'days', title: 'Days a week?', sub: 'How many days you can usually get to the gym.',
       opts: [[2, '2', ''], [3, '3', ''], [4, '4', ''], [5, '5', ''], [6, '6', '']] },
     { key: 'experience', title: 'Lifting experience?', sub: '',
@@ -981,7 +987,9 @@ Store.saveActiveWorkout({
 
   function showQuiz() {
     if (document.getElementById('quiz-overlay')) return;
-    state.quiz = { step: 0, answers: {} };
+    // v0.55: a retake starts from the age and body weight already saved.
+    const saved = Store.get('settings') || {};   // not getSettings(): its 180 lb default would prefill a fresh phone
+    state.quiz = { step: 0, answers: { unit: saved.weightUnit === 'kg' ? 'kg' : 'lb', age: saved.age > 0 ? saved.age : undefined, bodyWeight: saved.bodyWeight > 0 ? saved.bodyWeight : undefined } };
     const el = document.createElement('div');
     el.className = 'release-overlay quiz-overlay';
     el.id = 'quiz-overlay';
@@ -1017,6 +1025,30 @@ Store.saveActiveWorkout({
         <div class="quiz-foot">
           <button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>
           <span class="quiz-note">Change it any time in Settings.</span>
+        </div>`;
+    } else if (q.step < QUIZ_STEPS.length && QUIZ_STEPS[q.step].about) {
+      const st = QUIZ_STEPS[q.step];
+      const a = q.answers;
+      const u = a.unit === 'kg' ? 'kg' : 'lb';
+      const ub = (k, label) => `<button class="action-btn vol-test vib-toggle${u === k ? ' on' : ''}" onclick="FORGE.quizUnit('${k}')" aria-pressed="${u === k}">${label}</button>`;
+      const bwShown = a.bwTyped !== undefined ? a.bwTyped : a.bodyWeight ? quizBwShown(a.bodyWeight, u) : '';
+      body = `
+        <h2 class="release-title" id="quiz-title">${st.title}</h2>
+        <p class="quiz-sub">${st.sub}</p>
+        <div class="quiz-about-fields">
+          <label class="quiz-field-k" for="quiz-age">Age</label>
+          <input type="number" class="weight-input quiz-field" id="quiz-age" inputmode="numeric" enterkeyhint="next" min="${AGE_MIN}" max="${AGE_MAX}" value="${a.ageTyped !== undefined ? a.ageTyped : a.age || ''}">
+          <div class="settings-row quiz-field-row">
+            <label class="quiz-field-k" for="quiz-bw">Body weight</label>
+            <span class="fig-pick" id="quiz-unit">${ub('lb', 'lb')}${ub('kg', 'kg')}</span>
+          </div>
+          <input type="number" class="weight-input quiz-field" id="quiz-bw" inputmode="decimal" enterkeyhint="done" value="${bwShown}">
+          <div class="quiz-reason" id="quiz-about-err" aria-live="polite">${q.aboutErr || ''}</div>
+        </div>
+        <button class="release-btn" id="quiz-about-go" onclick="FORGE.quizAbout()">Next <i class="ti ti-arrow-right"></i></button>
+        <div class="quiz-foot">
+          <button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>
+          <button class="quiz-skip" onclick="FORGE.quizSkip()">Skip</button>
         </div>`;
     } else if (q.step < QUIZ_STEPS.length) {
       const st = QUIZ_STEPS[q.step];
@@ -1062,9 +1094,68 @@ Store.saveActiveWorkout({
     renderQuiz();
   }
 
+  // v0.55: the About you step. Ages AGE_MIN to AGE_MAX; body weight in the
+  // unit picked here, which also becomes the app's weight unit.
+  const AGE_MIN = 13, AGE_MAX = 100;
+  function quizBwShown(lb, unit) { return fmtLoad(unit === 'kg' ? lb / LB_PER_KG : lb); }
+  function quizKeepTyped() {
+    const q = state.quiz;
+    const age = document.getElementById('quiz-age'), bw = document.getElementById('quiz-bw');
+    if (!q || !age || !bw) return;
+    q.answers.ageTyped = age.value;
+    q.answers.bwTyped = bw.value;
+  }
+  function quizUnit(u) {
+    const q = state.quiz;
+    if (!q) return;
+    quizKeepTyped();
+    const to = u === 'kg' ? 'kg' : 'lb', from = q.answers.unit === 'kg' ? 'kg' : 'lb';
+    const n = parseFloat(q.answers.bwTyped);
+    // A number already typed keeps its weight: 190 lb reads 86.2 kg. The saved
+    // weight, untouched, shows again from its exact number.
+    if (to !== from && q.answers.bodyWeight > 0 && q.answers.bwTyped === quizBwShown(q.answers.bodyWeight, from)) delete q.answers.bwTyped;
+    else if (to !== from && isFinite(n)) q.answers.bwTyped = fmtLoad(to === 'kg' ? n / LB_PER_KG : n * LB_PER_KG);
+    q.answers.unit = to;
+    renderQuiz();
+  }
+  function quizAbout() {
+    const q = state.quiz;
+    if (!q) return;
+    quizKeepTyped();
+    const a = q.answers;
+    const age = parseInt(a.ageTyped, 10);
+    const bw = parseFloat(a.bwTyped);
+    const kg = a.unit === 'kg';
+    // The saved weight, untouched, still reads as it was shown: keep it exact (no kg drift).
+    const lb = a.bodyWeight > 0 && a.bwTyped === quizBwShown(a.bodyWeight, a.unit) ? a.bodyWeight : kg ? bw * LB_PER_KG : bw;
+    let err = '';
+    if (!(age >= AGE_MIN && age <= AGE_MAX)) err = `Enter your age, ${AGE_MIN} to ${AGE_MAX}.`;
+    else if (!isFinite(lb) || lb < BW_MIN_LB - 0.5 || lb > BW_MAX_LB + 0.5) err = kg
+      ? `Enter your body weight in kg, between ${fmtLoad(BW_MIN_LB / LB_PER_KG)} and ${fmtLoad(BW_MAX_LB / LB_PER_KG)}.`
+      : `Enter your body weight in lb, between ${BW_MIN_LB} and ${BW_MAX_LB}.`;
+    q.aboutErr = err;
+    if (err) { renderQuiz(); return; }
+    a.age = age;
+    a.bodyWeight = lb;
+    q.step++;
+    renderQuiz();
+  }
+  // Saves the About you answers, if given, before the program is set.
+  function quizSaveAbout(a) {
+    if (!a || !(a.age > 0) || !(a.bodyWeight > 0)) return;
+    const settings = Store.getSettings();
+    settings.age = a.age;
+    settings.bodyWeight = a.bodyWeight;
+    settings.weightUnit = a.unit === 'kg' ? 'kg' : 'lbs';
+    Store.saveSettings(settings);
+    state.bodyWeight = a.bodyWeight;
+    state.weightUnit = settings.weightUnit;
+  }
+
   function quizBack() {
     const q = state.quiz;
     if (!q) return;
+    if (QUIZ_STEPS[q.step] && QUIZ_STEPS[q.step].about) quizKeepTyped();
     if (q.picking) q.picking = false;          // back from the list to the suggestion
     else if (q.step > 0) q.step--;
     renderQuiz();
@@ -1087,6 +1178,7 @@ Store.saveActiveWorkout({
     if (!state.quiz || !PROGRAMS[id]) return;
     const a = state.quiz.answers;
     closeQuiz();
+    quizSaveAbout(a);
     setProgram(id === 'ph-ppl' ? { id: id } : { id: id, goal: a.goal, days: a.days, experience: a.experience }, a.figure);
   }
 
@@ -1100,6 +1192,7 @@ Store.saveActiveWorkout({
   function quizFinish() {
     const a = state.quiz.answers;
     closeQuiz();
+    quizSaveAbout(a);
     setProgram({ id: quizProgram(a.days, a.experience), goal: a.goal, days: a.days, experience: a.experience }, a.figure);
   }
 
@@ -1107,6 +1200,7 @@ Store.saveActiveWorkout({
   function quizSkip() {
     const a = (state.quiz && state.quiz.answers) || {};
     closeQuiz();
+    quizSaveAbout(a);
     setProgram(Object.assign({}, SKIP_PROGRAM), a.figure || Store.getSettings().figure || 'male');
   }
 
@@ -1187,6 +1281,13 @@ Store.saveActiveWorkout({
           <div class="settings-help">
             Switch any time, even mid-workout: your history and records are stored once and shown in whichever you pick. Distance covers the rower too (yards or meters). The stair stepper stays in floors.
           </div>
+          <div class="settings-row">
+            <span class="settings-k">${COACH_TEXT.plates.label}</span>
+            <span class="fig-pick" id="units-plate">
+              ${SMALL_PLATES[wUnit()].map(v => btn(smallestPlate() === v, `FORGE.setSmallestPlate(${v})`, `${v} ${wUnit()}`)).join('')}
+            </span>
+          </div>
+          <div class="settings-help" id="units-plate-help">${COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), wUnit())}</div>
         </div>`;
   }
 
@@ -1282,6 +1383,14 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.55', items: [
+      ['Welcome back', 'Opening FORGE after ten days or more away starts with a welcome back. Your weights stay right where you left them: FORGE no longer takes weight off for time away.'],
+      ['You choose when to go up', 'Each exercise opens on last time\u2019s working weight and reps. Hit the top of the range on every set two sessions in a row and FORGE asks whether you want to go up. A stall of three sessions gets the same kind of question about a lighter week. Nothing changes unless you tap it.'],
+      ['A tough first set', 'If your first set comes in short of the plan, FORGE asks whether you want to go lighter, do fewer reps or drop a set today. Keep the plan if you\u2019d rather.'],
+      ['Weights you can load', 'Barbell suggestions now stay on weights you can make with real plates, like 135 to 145 on lb. Set your smallest plate in Settings: 5 lb (2.5 kg) unless you have smaller.'],
+      ['Dips and pull-ups', 'Added weight and assist now get the same suggestions as everything else.'],
+      ['Your age', 'Setting up FORGE now asks your age and body weight. Already set up? Add your age in Settings, under body weight. It stays on this phone and goes in your backups.'],
+    ] },
     { id: 'v0.54', items: [
       ['Disclaimer and privacy', 'New at the bottom of Settings: what FORGE is and isn\u2019t, when to stop and see a doctor, and where your data lives. Nothing about your workouts changed.'],
     ] },
@@ -1410,7 +1519,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.54';
+  const APP_VERSION = 'v0.55';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1464,7 +1573,8 @@ Store.saveActiveWorkout({
   function ackRelease() {
     Store.set('seenRelease', RELEASE.id);
     const el = document.getElementById('release-overlay');
-    if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), REDUCE_MOTION ? 0 : 180); }
+    if (el) { el.classList.add('closing'); setTimeout(() => { el.remove(); maybeShowWelcome(); }, REDUCE_MOTION ? 0 : 180); }
+    else maybeShowWelcome();
   }
 
   function registerSW() {
@@ -2448,7 +2558,8 @@ Store.saveActiveWorkout({
   // Only the latest MAX_SET_TILES show, so a long run of extras never squeezes
   // the row.
   const MAX_SET_TILES = 4;
-  function slotCount(ex, log) { return ex.sets + ((log && log.moreSets) || 0); }
+  // v0.55: "One less set today" on the suggest-down pop-up sets fewerSets.
+  function slotCount(ex, log) { return Math.max(1, ex.sets + ((log && log.moreSets) || 0) - ((log && log.fewerSets) || 0)); }
 
   function renderExercise(el) {
     const day = activeDay();
@@ -2470,7 +2581,7 @@ Store.saveActiveWorkout({
     const numSets = slotCount(ex, log);
     const currentSet = state.currentSetIndex;
     // An extra slot that is open and empty can be cancelled (v0.39)
-    const openExtra = (log.moreSets || 0) > 0 && log.sets.length >= ex.sets && log.sets.length < numSets;
+    const openExtra = (log.moreSets || 0) > 0 && log.sets.length >= numSets - log.moreSets && log.sets.length < numSets;
 
     // Build set indicators (the latest MAX_SET_TILES, v0.39)
     let setIndicators = '';
@@ -2509,10 +2620,19 @@ Store.saveActiveWorkout({
     // v0.52: today's plan for this move (progressionPlan), shown on the first set.
     const prog = progressionPlan(ex, day.id);
     const firstSet = !editingSet && log.sets.length === 0;
+    // v0.55: what the lifter chose on a coaching pop-up. taken = the step up
+    // or deload they accepted for the first set; eased = the suggest-down
+    // choice after it (lighter for set 2, or fewer reps on every set left).
+    const taken = prog && log.coach && log.coach.take ? log.coach : null;
+    const eased = log.coachDown && log.coachDown.take ? log.coachDown : null;
+    const easedW = eased && eased.w !== null && eased.w !== undefined && log.sets.length === 1 && !editingSet;
+    const addedMove = isAddedMove(ex);
     const lastWeight = editingSet
       ? enteredOf(editingSet, ex)
+      : easedW && !addedMove ? eased.w
       : (log.sets.length > 0
           ? enteredOf(log.sets[log.sets.length - 1], ex)
+          : taken && !addedMove ? taken.w
           : (prog && prog.weight !== null ? prog.weight : prevData ? prevEnteredOf(prevData) : ''));
     const unit = wUnit();
     const draft = takeDraft();
@@ -2534,9 +2654,15 @@ Store.saveActiveWorkout({
       if (draft && draft.bw) {
         state.bw = Object.assign({}, draft.bw);
       } else {
+        // v0.55: dips and pull-ups open on last time's working weight, or the
+        // weight a coaching pop-up's accepted choice names.
+        const signedStart = v => ({ mag: Math.abs(v), sign: Math.sign(v), pending: false });
         const start = editingSet ? bwStartOf(editingSet)
+          : easedW && addedMove ? signedStart(eased.w)
           : log.sets.length > 0 ? bwStartOf(log.sets[log.sets.length - 1])
-          : prevData && prevData.add !== null ? { mag: Math.abs(prevData.add), sign: Math.sign(prevData.add), pending: false }
+          : taken && addedMove ? signedStart(taken.w)
+          : prog && prog.signed !== null ? signedStart(prog.signed)
+          : prevData && prevData.add !== null ? signedStart(prevData.add)
           : { mag: 0, sign: 0, pending: false };
         state.bw = { sign: start.sign, pending: start.pending };
         lastShown = start.mag > 0 ? Math.round(shownW(start.mag) * 10) / 10 : 0;
@@ -2561,6 +2687,8 @@ Store.saveActiveWorkout({
       : draft && draft.reps !== null ? draft.reps
       : editingSet ? (parseInt(editingSet.reps) || 0)
       : (!hasRepTarget && lastReps) ? lastReps
+      : eased && eased.reps ? eased.reps
+      : taken ? taken.reps
       : prog ? prog.reps
       : getDefaultReps(ex.reps);
     const holdSeconds = isTimeMode ? (draft && draft.secs !== null ? draft.secs : editingSet ? editingSet.reps : (log.sets.length > 0 ? log.sets[log.sets.length - 1].reps : 30)) : 0;
@@ -2647,6 +2775,7 @@ Store.saveActiveWorkout({
           <div class="stat-label">Last time</div>
           <div class="stat-value">${prevData ? (prevData.label || (paired ? '2\u00d7' + fmtLoad(shownW(prevData.weight)) : shownW(prevData.weight)) + ' ' + unit) : '—'}</div>
           <div class="stat-detail">${prevData ? prevData.detail : 'No data'}</div>
+          ${prevData && prevData.drop ? `<div class="stat-detail stat-drop" id="last-drop">${prevData.drop}</div>` : ''}
         </div>
         <div class="stat-card">
           <div class="stat-label">Best set</div>
@@ -2665,7 +2794,7 @@ Store.saveActiveWorkout({
         <button class="skip-btn add-set-btn" onclick="FORGE.addSet()"><i class="ti ti-plus"></i> Add a set</button>
       ` : `
         <div class="load-block ${typeClass}">
-          ${prog && prog.note && firstSet ? `<div class="prog-note" id="prog-note">${prog.note}</div>` : ''}
+          ${prog && prog.note && firstSet ? `<div class="prog-note" id="prog-note">${taken ? (taken.bwReps ? COACH_TEXT.note.repTaken(taken.reps) : taken.kind === 'up' ? COACH_TEXT.note.upTaken(coachW(ex, taken.w), taken.reps, taken.hi) : COACH_TEXT.note.deloadTaken(coachW(ex, taken.w))) : prog.note}</div>` : ''}
           ${isTimeMode ? timeRows : `
             <div class="load-row">
               ${bwMove ? `
@@ -2735,6 +2864,205 @@ Store.saveActiveWorkout({
         ${openExtra && state.editingSetIndex === null ? `<button class="skip-btn add-set-btn" onclick="FORGE.cancelExtraSet()">Cancel extra set</button>` : ''}
       `}
     `;
+    // v0.55: a step up or a deload to offer, once per move per workout, before the first set.
+    if (firstSet && prog && !log.coach && (prog.up || prog.deload) && !allSetsDone) showCoach(ex, prog);
+  }
+
+  // ===== COACHING POP-UPS (v0.55) =====
+  // FORGE suggests and the lifter chooses (Jonny, Dec 19). Nothing changes a
+  // number unless its button is tapped. Each pop-up shows once per move per
+  // workout: the choice is kept on the move's entry in the active log (coach
+  // for the first-set offer, coachDown for the one after set 1) and dropped
+  // when the workout is saved. The words are in js/coach-text.js.
+  function coachOverlay(id, html) {
+    if (document.getElementById(id)) return null;   // already up
+    const el = document.createElement('div');
+    el.className = 'release-overlay coach-overlay';
+    el.id = id;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', id + '-title');
+    el.innerHTML = `<div class="release-card coach-card">${html}</div>`;
+    document.body.appendChild(el);
+    return el;
+  }
+  function closeCoach(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+
+  // The boxed "why" line every pop-up carries.
+  function coachWhy(text) {
+    return `<div class="coach-why"><span class="coach-why-k">Why</span>${text}</div>`;
+  }
+
+  // Before the first set: a 2-for-2 step up, or a stall deload.
+  function showCoach(ex, prog) {
+    const kind = prog.up ? 'up' : 'deload';
+    const s = prog.up || prog.deload;
+    const from = coachW(ex, prog.work), to = coachW(ex, s.to);
+    state.coachOffer = { kind: kind, ex: state.currentExerciseIndex, id: ex.id, w: s.to, reps: s.reps, hi: s.hi, bwReps: !!s.bwReps };
+    let body;
+    if (kind === 'up') {
+      const T = COACH_TEXT.up;
+      let note = '';
+      if (isBarbell(ex)) {
+        const per = (Math.round(shownW(s.to) * 100) / 100 - PLATE_SETS[wUnit()].bar) / 2;
+        if (per > 0) note = T.barNote(to, String(Math.round(per * 100) / 100), wUnit());
+      }
+      body = s.bwStrength ? `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
+      <p class="quiz-sub coach-body">${T.bodyStrength(s.hi)}</p>
+      ${coachWhy(T.why)}
+      <p class="coach-note" id="coach-note">${T.noteStrength}</p>
+      <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yesStrength(`${fmtLoad(shownW(s.to))} ${wUnit()}`)} <i class="ti ti-check"></i></button>
+      <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.noStrength}</button>` : s.bwReps ? `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="coach-overlay-title">${T.titleBw}</h2>
+      <p class="quiz-sub coach-body">${T.bodyBw(s.hi)}</p>
+      ${coachWhy(T.why)}
+      <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yesBw(s.reps)} <i class="ti ti-check"></i></button>
+      <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.noBw(s.hi)}</button>` : `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
+      <p class="quiz-sub coach-body">${s.hi > s.lo ? T.bodyRange(s.hi, from) : T.body(s.hi, from)}</p>
+      ${coachWhy(T.why)}
+      ${note ? `<p class="coach-note" id="coach-note">${note}</p>` : ''}
+      <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yes(to)} <i class="ti ti-check"></i></button>
+      <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
+    } else {
+      const T = COACH_TEXT.deload;
+      body = `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
+      <p class="quiz-sub coach-body">${T.body(from)}</p>
+      ${coachWhy(T.why(from))}
+      <p class="coach-note" id="coach-note">${T.note}</p>
+      <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yes(to)} <i class="ti ti-check"></i></button>
+      <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
+    }
+    coachOverlay('coach-overlay', body);
+  }
+
+  function coachAnswer(take) {
+    const o = state.coachOffer;
+    closeCoach('coach-overlay');
+    state.coachOffer = null;
+    if (!o || !state.workoutActive || !state.activeWorkoutLog) return;
+    const log = state.activeWorkoutLog.exercises[o.ex];
+    if (!log || log.id !== o.id) return;
+    log.coach = { kind: o.kind, take: !!take, w: o.w, reps: o.reps, hi: o.hi, bwReps: o.bwReps };
+    if (state.workoutPhase === 'exercise' && state.currentExerciseIndex === o.ex) renderExercise(document.getElementById('main-content'));
+    persistWorkoutState();
+  }
+
+  // After the first set (rule 5): its reps came in under the plan, at the
+  // planned weight or lighter. A heavier set that missed is the lifter's call,
+  // so it gets nothing. Offers (approved copy): one loadable step lighter at
+  // the same reps (not below body weight on dips and pull-ups; none on other
+  // bodyweight moves), one more rep than that set got (at least the bottom of
+  // the range, and only when that is under the plan), one less set (only from
+  // 3 sets up), or keep the plan.
+  function coachAfterFirstSet(ex, log, dayId) {
+    if (!log || log.sets.length !== 1 || log.coachDown) return;
+    const prog = progressionPlan(ex, dayId);
+    if (!prog) return;
+    const taken = log.coach && log.coach.take ? log.coach : null;
+    const added = isAddedMove(ex);
+    const bwOnly = !added && (ex.weightMode === 'bw' || isBwMove(ex));
+    const wantReps = taken ? taken.reps : prog.reps;
+    const wantW = bwOnly ? null : taken ? taken.w : added ? prog.signed : prog.weight;
+    const set = log.sets[0];
+    const got = parseInt(set.reps) || 0;
+    if (!(got > 0) || !(wantReps > 0) || got >= wantReps) return;
+    const gotW = bwOnly ? 0 : added ? signedLoadOf(set) : (Number(enteredOf(set, ex)) || 0);
+    if (wantW !== null && gotW > wantW + 0.25) return;
+    const total = slotCount(ex, log);
+    if (total - log.sets.length < 1) return;
+    const range = repRange(ex.reps) || { lo: 1, hi: wantReps };
+    const shownGot = Math.round(shownW(gotW) * 10) / 10;
+    let lighter = null;
+    if (added) { if (gotW > 0.01) lighter = Math.max(0, signedDown(shownGot)); }
+    else if (!bwOnly && gotW > 0) lighter = loadDown(ex, shownGot);
+    const aim = Math.max(got + 1, range.lo);
+    if (lighter === null && !(aim < wantReps) && total < 3) return;   // nothing to offer (v0.55, Neon review)
+    const T = COACH_TEXT.down;
+    const showW = !bwOnly && !(added && Math.abs(gotW) < 0.01) ? coachW(ex, gotW) : null;
+    const kind = isBarbell(ex) ? 'bar' : isPaired(ex) || ((MOVES[ex.id] || {}).equip || []).indexOf('dumbbell') >= 0 ? 'dumbbells' : added ? 'added' : 'other';
+    state.coachDownOffer = { ex: state.currentExerciseIndex, id: ex.id, w: lighter !== null ? storedW(lighter) : null, reps: aim };
+    const opt = (choice, label, sub) => `<button class="quiz-opt" id="coach-down-${choice}" onclick="FORGE.coachDownAnswer('${choice}')"><span class="quiz-opt-label">${label}</span><span class="quiz-opt-sub">${sub}</span></button>`;
+    coachOverlay('coach-down-overlay', `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="coach-down-overlay-title">${T.title}</h2>
+      <p class="quiz-sub coach-body">${showW ? T.body(got, wantReps, showW) : T.bodyBw(got, wantReps)}</p>
+      <div class="quiz-opts">
+        ${lighter !== null ? opt('lighter', T.lighter(coachW(ex, storedW(lighter))), T.lighterSub(wantReps, kind)) : ''}
+        ${aim < wantReps ? opt('reps', T.fewerReps(aim), T.fewerRepsSub(showW)) : ''}
+        ${total >= 3 ? opt('sets', T.fewerSets(total - 1, total), T.fewerSetsSub) : ''}
+      </div>
+      ${coachWhy(T.why)}
+      <button class="action-btn quiz-own" id="coach-down-keep" onclick="FORGE.coachDownAnswer('keep')">${T.keep(showW, wantReps)}</button>`);
+  }
+
+  function coachDownAnswer(choice) {
+    const o = state.coachDownOffer;
+    closeCoach('coach-down-overlay');
+    state.coachDownOffer = null;
+    if (!o || !state.workoutActive || !state.activeWorkoutLog) return;
+    const log = state.activeWorkoutLog.exercises[o.ex];
+    if (!log || log.id !== o.id) return;
+    const ok = ['lighter', 'reps', 'sets', 'keep'].indexOf(choice) >= 0 ? choice : 'keep';
+    log.coachDown = { choice: ok, take: ok !== 'keep', w: ok === 'lighter' ? o.w : null, reps: ok === 'reps' ? o.reps : null };
+    if (ok === 'sets') log.fewerSets = (log.fewerSets || 0) + 1;
+    const ex = activeExercises()[o.ex];
+    if (ex && state.currentExerciseIndex === o.ex && state.currentSetIndex >= slotCount(ex, log)) stopTimer();
+    if (state.workoutPhase === 'exercise' && state.currentExerciseIndex === o.ex) renderExercise(document.getElementById('main-content'));
+    persistWorkoutState();
+  }
+
+  // ===== WELCOME BACK (v0.55) =====
+  // On opening the app after time away (Jonny, Dec 19: "the welcome back
+  // needs to be at the beginning of opening the app"), never inside an
+  // exercise. Away means WELCOME_DAYS or more since the last logged workout of
+  // any kind (calendar rest marks don't count). Once per gap: the card is
+  // keyed to that workout's time. It waits for What's new and the quiz.
+  const WELCOME_DAYS = 10;
+  function lastWorkoutAt() {
+    let best = -Infinity;
+    const logs = Store.getLogs();
+    Object.keys(logs).forEach(d => [].concat(logs[d] || []).forEach(entry => {
+      if (!entry || entry.type === 'rest') return;
+      const t = Date.parse(entry.completedAt || entry.date || '');
+      if (isFinite(t) && t > best) best = t;
+    }));
+    return best;
+  }
+  function maybeShowWelcome() {
+    if (state.needsQuiz || state.workoutActive || ['quiz-overlay', 'release-overlay', 'welcome-overlay', 'coach-overlay', 'coach-down-overlay'].some(id => document.getElementById(id))) return;
+    const last = lastWorkoutAt();
+    if (!isFinite(last) || Date.now() - last < WELCOME_DAYS * 864e5) return;
+    const key = new Date(last).toISOString();
+    if (Store.get('welcomedFor') === key) return;
+    const T = COACH_TEXT.welcome;
+    let next = '';
+    try {
+      const d = nextDay();
+      if (d && !state.workoutActive) next = T.next(d.name, minutesFor(FORGE_DATA.workouts[d.id], state.workoutSize));
+    } catch (e) { next = ''; }
+    const el = coachOverlay('welcome-overlay', `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="welcome-overlay-title">${T.title}</h2>
+      <p class="quiz-about coach-body">${T.body1}</p>
+      <p class="quiz-sub coach-body2">${T.body2}</p>
+      ${next ? `<div class="coach-next" id="welcome-next">${next}</div>` : ''}
+      <button class="release-btn" id="welcome-go" onclick="FORGE.ackWelcome()">${T.go} <i class="ti ti-arrow-right"></i></button>`);
+    if (el) el.dataset.key = key;
+  }
+  function ackWelcome() {
+    const el = document.getElementById('welcome-overlay');
+    if (el && el.dataset.key) Store.set('welcomedFor', el.dataset.key);
+    if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), REDUCE_MOTION ? 0 : 180); }
   }
 
   // ===== ADD A SET (v0.39) =====
@@ -2833,24 +3161,28 @@ Store.saveActiveWorkout({
     }
 
     // Check for PR
+    let celebrated = false;
     if (ex.trackMode === 'time') {
       const seconds = parseInt(reps) || 0;
       if (seconds > 0) {
         const isPR = checkAndUpdateTimePR(ex.id, ex.name, seconds);
-        if (isPR) showPRCelebration(ex, isPR);
+        if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
       }
     } else if (secs !== null) {
       if (secs > 0 && weight > 0) {
         const isPR = checkAndUpdatePR(ex.id, ex.name, weight, 0, entered, ex, secs);
-        if (isPR) showPRCelebration(ex, isPR);
+        if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
       }
     } else if (repsNum > 0 && (weight > 0 || ex.weightMode === 'bw')) {
       const isPR = checkAndUpdatePR(ex.id, ex.name, weight, repsNum, entered, ex);
-      if (isPR) showPRCelebration(ex, isPR);
+      if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
     }
 
     renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
+    // v0.55: suggest-down, after the render. Not over a PR celebration: a
+    // record set is no time to suggest easing off (Neon review).
+    if (!celebrated) coachAfterFirstSet(ex, log, day.id);
   }
 
   function editSet(setIndex) {
@@ -3251,7 +3583,8 @@ Store.saveActiveWorkout({
     // the sets that were done are in `sets`, so it isn't saved.
     const logEntry = {
       ...state.activeWorkoutLog,
-      exercises: state.activeWorkoutLog.exercises.map(({ moreSets, ...rest }) => rest),
+      // v0.55: the coaching choices (coach, coachDown, fewerSets) are session-only too.
+      exercises: state.activeWorkoutLog.exercises.map(({ moreSets, fewerSets, coach, coachDown, ...rest }) => rest),
       completedAt: completedAt,
       durationMin: durationMin
     };
@@ -3721,41 +4054,124 @@ Store.saveActiveWorkout({
     };
   }
 
-  // ===== PROGRESSION (v0.52) =====
-  // What a move's first set opens on. Double progression, the standard rule
-  // for rep ranges:
-  //   1. Same range as last time: last time's top weight, and the reps the
-  //      first set at that weight got (kept inside today's range). Beat it.
-  //   2. Every set at that weight reached the top of the range, with at least
-  //      the sets the program asks for: add one step (5 lb or 2.5 kg) and go
-  //      back to the bottom of the range.
+  // ===== PROGRESSION (v0.52; suggest-only since v0.55) =====
+  // What a move's first set opens on, and what FORGE offers to change.
+  // v0.55 (Jonny, Dec 19): FORGE never changes a number on its own. It opens
+  // on last time and suggests; nothing moves unless the lifter taps to accept.
+  //   1. Same range as last time: last time's working weight (the weight most
+  //      sets used, the heavier on a tie, so a tired drop set at the end can't
+  //      start you lighter), and the reps the first set at that weight got
+  //      (kept inside today's range). Beat it.
+  //   2. Suggest up (ACSM 2009 "2-for-2"): the last two sessions of the move,
+  //      anywhere, ran today's range at that same working weight, each with
+  //      at least the sets the program asks for, every one at the top of the
+  //      range. A pop-up offers one loadable step up, reps back to the bottom.
   //   3. A different rep range (a goal switch, or a move done on another day
-  //      with other reps): the weight is worked out from last time's top set
-  //      with the Epley estimate, rounded down to a step, reps at the bottom.
-  //   4. Time off: 14 days or more since the move was last done, anywhere,
-  //      takes 10% off; 28 days or more takes 20%. Reps at the bottom.
-  //   5. A stall (v0.53, checked after 2): the last 3 sessions of the move,
-  //      anywhere, ran the same range at the same weight and no session beat
-  //      the one before it on reps (counted per set at that weight, so
-  //      5,5,5,4,3 then 5,5,5,4,4 is a gain, and a 3-set day compares with a
-  //      4-set day). Take 10% off, rounded to a weight you can load (5 lb or
-  //      2.5 kg steps, at least one step down), reps at the bottom, and build
-  //      back up. Fixed-rep lifts ("5") deload the same way instead of holding
-  //      forever.
-  // Every weight starts from the number typed last time, odd ones like 17.5 lb
-  // dumbbells included: the same weight stays exact, a step up goes to the next
-  // 5 lb (2.5 kg) mark above it, a cut rounds to a step. The rep ranges of the
-  // small lifts are set in js/programs.js (SMALL_LIFT_REPS).
-  // Bodyweight moves get the reps part only; their load box works as before,
-  // and they never deload (there is no weight to take off).
+  //      with other reps): the weight is worked out from last time with the
+  //      Epley estimate, rounded down to a loadable weight, reps at the bottom.
+  //      Nothing is suggested that session.
+  //   4. Suggest a deload: the v0.53 stall (3 sessions at the same working
+  //      weight, no gain in reps per set from one to the next, twice). A
+  //      pop-up offers about 10% off, loadable, at least one step down.
+  //   5. Suggest down, after the first set (coachAfterFirstSet): its reps came
+  //      in under the plan. A pop-up offers lighter, fewer reps or one less set.
+  // Gone in v0.55: the time-off cut (-10% after 2 weeks, -20% after 4), the
+  // automatic +5 after one good session, and the automatic stall deload. A
+  // lifter coming back opens on their own numbers and is welcomed instead.
+  // Loadable (v0.55): a barbell is the bar plus pairs of the smallest plate
+  // (Settings, 5 lb or 2.5 kg by default), so 45, 55, 65 on lb; everything
+  // else moves 5 lb (2.5 kg). A typed weight stays exactly as typed; only a
+  // suggested change rounds.
+  // Dips and pull-ups (moves that start on BW+) get the same rules on the
+  // added weight, assist counting as negative. No deload, and no lighter
+  // suggestion below body weight. Other bodyweight moves get reps only.
   // Every number the rule uses is in PROGRESSION, so it can change in one place.
   const PROGRESSION = {
-    stepLb: 5, stepKg: 2.5,    // the same steps as the - / + buttons
-    gapDays: [[28, 0.8], [14, 0.9]],
-    inferSlack: 2,             // old logs have no range: reps this far outside it mean it changed
+    stepLb: 5, stepKg: 2.5,          // dumbbells, machines, cables, added weight
+    inferSlack: 2,                   // old logs have no range: reps this far outside it mean it changed
     epleyCap: 12,
-    stallSessions: 3, deload: 0.9   // v0.53
+    upSessions: 2,                   // v0.55: ACSM 2009, two sessions in a row
+    bwAddMaxReps: 8,                 // v0.55: dips and pull-ups at body weight on a power day add weight when the range tops out here or lower, else one more rep
+    stallSessions: 3, deload: 0.9    // v0.53
   };
+
+  // ----- Loadable weights (v0.55) -----
+  // The smallest plate, per unit: the lightest plate owned in pairs.
+  const SMALL_PLATES = { lb: [2.5, 5, 10], kg: [1.25, 2.5, 5] };
+  const SMALL_PLATE_DEFAULT = { lb: 5, kg: 2.5 };
+  function smallestPlate() {
+    const u = wUnit();
+    const s = Number((Store.getSettings().smallestPlate || {})[u]);
+    return SMALL_PLATES[u].indexOf(s) >= 0 ? s : SMALL_PLATE_DEFAULT[u];
+  }
+  function setSmallestPlate(v) {
+    const u = wUnit();
+    if (SMALL_PLATES[u].indexOf(Number(v)) < 0) return;
+    const settings = Store.getSettings();
+    settings.smallestPlate = Object.assign({}, settings.smallestPlate, { [u]: Number(v) });
+    Store.saveSettings(settings);
+    if (state.currentTab === 'settings') renderTab('settings');
+  }
+  // A barbell move loaded with plates: equip says barbell (not the EZ bar,
+  // whose weight varies), logged as one load.
+  function isBarbell(ex) {
+    const m = ex && typeof MOVES !== 'undefined' ? MOVES[ex.id] : null;
+    return !!(m && Array.isArray(m.equip) && m.equip.indexOf('barbell') >= 0 && ex.weightMode === 'free' && !isPaired(ex));
+  }
+  // The grid a move loads on, in the shown unit: base + k * step.
+  function loadGrid(ex) {
+    if (isBarbell(ex)) return { base: PLATE_SETS[wUnit()].bar, step: 2 * smallestPlate() };
+    return { base: 0, step: isKg() ? PROGRESSION.stepKg : PROGRESSION.stepLb };
+  }
+  const r2 = v => Math.round(v * 100) / 100;
+  // The first loadable weight above v (shown unit).
+  function loadUp(ex, v) {
+    const g = loadGrid(ex);
+    if (v < g.base - 1e-9) return g.base;
+    return r2(g.base + (Math.floor((v - g.base) / g.step + 1e-9) + 1) * g.step);
+  }
+  // The last loadable weight below v, or null (the empty bar, or nothing above 0).
+  function loadDown(ex, v) {
+    const g = loadGrid(ex);
+    const k = Math.ceil((v - g.base) / g.step - 1e-9) - 1;
+    const to = r2(g.base + k * g.step);
+    return k >= 0 && to > 0 && to < v - 1e-9 ? to : null;
+  }
+  // The loadable weight at or below v, for a worked-out start (never under the bar).
+  function loadFloor(ex, v) {
+    const g = loadGrid(ex);
+    const k = Math.floor((v - g.base) / g.step + 1e-9);
+    if (k < 0) return Math.round(v * 2) / 2;   // under the bar: never rounds up (v0.55, Neon review)
+    const to = r2(g.base + k * g.step);
+    return to > 0 ? to : Math.round(v * 2) / 2;
+  }
+  // The loadable weight nearest v, for a deload.
+  function loadNearest(ex, v) {
+    const g = loadGrid(ex);
+    const k = Math.max(0, Math.round((v - g.base) / g.step));
+    return r2(g.base + k * g.step);
+  }
+  // Added weight on dips and pull-ups moves in plain steps, through 0 into assist.
+  function addStep() { return isKg() ? PROGRESSION.stepKg : PROGRESSION.stepLb; }
+  function signedUp(v) { const s = addStep(); return r2((Math.floor(v / s + 1e-9) + 1) * s); }
+  function signedDown(v) { const s = addStep(); return r2((Math.ceil(v / s - 1e-9) - 1) * s); }
+
+  // Dips and pull-ups: bodyweight moves that start on BW+ and take added weight.
+  function isAddedMove(ex) { return isBwMove(ex) && bwZeroMode(ex) === 'bw-plus'; }
+  // A set's added weight in lb: + added, - assist, 0 body weight.
+  // An old Free-mode set (v0.49 dropped Free on these moves) is on another
+  // scale: NaN, so readSession() leaves it out.
+  function signedLoadOf(set) {
+    const x = readSetLb(set);
+    return x.form === 'signed' || x.form === 'bw' ? x.add : NaN;
+  }
+  // How a coaching weight reads: "195 lb", "BW+25 lb", "Body weight".
+  function coachW(ex, lb) {
+    const unit = wUnit();
+    const n = fmtLoad(shownW(Math.abs(lb)));
+    if (isAddedMove(ex)) return lb > 0.01 ? `BW+${n} ${unit}` : lb < -0.01 ? `BW\u2212${n} ${unit}` : 'body weight';
+    return `${fmtLoad(shownW(lb))} ${unit}`;
+  }
 
   // "8-12" -> { lo: 8, hi: 12 }; "5" or "10 each side" -> { lo: 5, hi: 5 }.
   // Seconds, "to failure" and "max" have no range: null.
@@ -3781,114 +4197,145 @@ Store.saveActiveWorkout({
     return out.sort((a, b) => a.at - b.at);
   }
 
-  // The move's most recent session anywhere, as a time.
-  function lastDoneAt(exerciseId) {
-    let best = -Infinity;
-    const logs = Store.getLogs();
-    Object.keys(logs).forEach(d => [].concat(logs[d] || []).forEach(entry => {
-      const e = ((entry && entry.exercises) || []).find(x => x && x.id === exerciseId);
-      if (!e || !Array.isArray(e.sets) || !e.sets.length) return;
-      const t = Date.parse((entry && (entry.completedAt || entry.date)) || '');
-      if (isFinite(t) && t > best) best = t;
-    }));
-    return best;
+  // The weight most of a session's sets used, the heavier on a tie (v0.55).
+  // 15, 15, 15 then a tired 10 is 15; warm-ups at 95 and 135 before three
+  // sets of 185 are 185.
+  function workingLoad(sets, load) {
+    const counts = [];
+    sets.forEach(x => {
+      const w = load(x);
+      const c = counts.find(k => Math.abs(k.w - w) < 0.25);   // 184.97 is 185 (a kg round trip)
+      if (c) c.n++; else counts.push({ w: w, n: 1 });
+    });
+    counts.sort((a, b) => b.n - a.n || b.w - a.w);
+    return counts.length ? counts[0].w : 0;
+  }
+
+  // One logged session of a move, read for coaching. null = no rep sets in it.
+  //   w        the working weight (lb; signed added weight on dips and pull-ups)
+  //   work     reps of each set at it, in order
+  //   changed  it ran another range than today's: the logged target, or on
+  //            logs from before v0.52, the best set's reps fall outside it
+  //   inRange  for the 2-for-2 and stall checks: the logged target matches, or
+  //            on old logs every set at the working weight fits the range
+  function readSession(exLog, range, load) {
+    const sets = ((exLog && exLog.sets) || []).filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0 && isFinite(load(x)));
+    if (!sets.length) return null;
+    const w = workingLoad(sets, load);
+    const work = sets.filter(x => Math.abs(load(x) - w) < 0.25).map(x => parseInt(x.reps) || 0);
+    const best = Math.max(...work);
+    const out = r => r < range.lo - PROGRESSION.inferSlack || r > range.hi + PROGRESSION.inferSlack;
+    const was = repRange(exLog.target);
+    const same = was ? (was.lo === range.lo && was.hi === range.hi) : null;
+    return { w: w, work: work, best: best,
+             changed: same !== null ? !same : out(best),
+             inRange: same !== null ? same : !work.some(out) };
   }
 
   // null = no plan (no history, no range, cardio, holds, carries): the old
-  // prefill stands. Otherwise { weight (lb, or null to leave the box alone),
-  // reps, note }.
-  function progressionPlan(ex, dayId, now) {
+  // prefill stands. Otherwise:
+  //   weight   lb for the weight box, or null to leave it alone
+  //   signed   lb of added weight on dips and pull-ups, or null
+  //   reps, note
+  //   up       { to, reps } a 2-for-2 step up to offer, or null
+  //   deload   { to, reps } a stall deload to offer, or null
+  //   work     last time's working weight (lb, signed on dips and pull-ups)
+  function progressionPlan(ex, dayId) {
     if (!ex || isCardio(ex) || ex.trackMode === 'time' || ex.timed) return null;
     const range = repRange(ex.reps);
     if (!range) return null;
     const exLog = lastExLog(ex.id, dayId);
     if (!exLog) return null;
-    const sets = exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
-    if (!sets.length) return null;
-    const bwLoad = ex.weightMode === 'bw' || isBwMove(ex);
-    const load = x => bwLoad ? 0 : (Number(enteredOf(x, ex)) || 0);
-    const top = Math.max(...sets.map(load));
-    const atTop = sets.filter(x => Math.abs(load(x) - top) < 0.25);   // 184.97 is 185 (a kg round trip)
-    const firstReps = parseInt(atTop[0].reps) || 0;
-    const topReps = Math.max(...atTop.map(x => parseInt(x.reps) || 0));
+    const added = isAddedMove(ex);
+    const bwLoad = !added && (ex.weightMode === 'bw' || isBwMove(ex));
+    const load = bwLoad ? () => 0 : added ? signedLoadOf : x => Number(enteredOf(x, ex)) || 0;
+    const s = readSession(exLog, range, load);
+    if (!s) return null;
+    const top = s.w;
     const clamp = r => Math.min(range.hi, Math.max(range.lo, r));
     const unit = wUnit();
-    const step = isKg() ? PROGRESSION.stepKg : PROGRESSION.stepLb;
     const shown = lb => Math.round(shownW(lb) * 10) / 10;
-    const down = v => { const f = Math.floor(v / step + 1e-9) * step; return f > 0 ? f : Math.round(v * 2) / 2; };
-    const back = v => storedW(v);   // shown units in, lb out
+    const plan = { weight: null, signed: added ? top : null, reps: range.lo, note: '', up: null, deload: null, work: top };
 
-    // Did last time run another range?
-    const was = repRange(exLog.target);
-    const changed = was ? (was.lo !== range.lo || was.hi !== range.hi)
-      : (topReps < range.lo - PROGRESSION.inferSlack || topReps > range.hi + PROGRESSION.inferSlack);
-
-    const lastAt = lastDoneAt(ex.id);
-    const days = isFinite(lastAt) ? Math.floor(((now || Date.now()) - lastAt) / 864e5) : 0;
-    const cut = PROGRESSION.gapDays.find(([d]) => days >= d);
-
-    let w = shown(top), reps, note = '', same = false, stalled = null;
-    if (changed) {
+    if (s.changed) {
       // Epley, capped at 12 reps either side: past that it overstates badly (see E1RM_REP_LIMIT).
       const e = r => 1 + Math.min(r, PROGRESSION.epleyCap) / 30;
-      if (!bwLoad && top > 0) w = down(w * e(topReps) / e(range.lo));
-      reps = range.lo;
-      note = bwLoad ? `New rep range: starting at ${range.lo}`
-        : `New rep range: worked out from ${fmtLoad(shown(top))} ${unit} \u00d7 ${topReps} last time`;
-    } else if (atTop.length >= ex.sets && atTop.every(x => (parseInt(x.reps) || 0) >= range.hi) && !bwLoad && top > 0 && !cut) {
-      // The next step mark above what you typed: 185 to 190, 17.5 to 20, 2.5 to 5.
-      w = Math.round((Math.floor(shown(top) / step + 1e-9) + 1) * step * 10) / 10;
-      reps = range.lo;
-      note = `Up to ${fmtLoad(w)} ${unit}: you hit ${range.hi} on every set last time`;
-    } else if (!bwLoad && top > 0 && !cut && (stalled = stallDeload(ex, range, load, top, shown, step))) {
-      w = stalled.to;
-      reps = range.lo;
-      note = `No gain in ${PROGRESSION.stallSessions} sessions at ${fmtLoad(shown(top))} ${unit}: down to ${fmtLoad(stalled.to)} ${unit}, then build back up`;
-    } else {
-      reps = clamp(firstReps);
-      same = true;
-      note = bwLoad ? `Last time ${firstReps} reps. Beat it` : `Last time ${fmtLoad(shown(top))} ${unit} \u00d7 ${firstReps}. Beat it`;
+      if (!bwLoad && !added && top > 0) plan.weight = storedW(loadFloor(ex, shown(top) * e(s.best) / e(range.lo)));
+      plan.note = bwLoad || added ? `New rep range: starting at ${range.lo}`
+        : `New rep range: worked out from ${fmtLoad(shown(top))} ${unit} \u00d7 ${s.best} last time`;
+      return plan;
     }
-    if (cut) {
-      same = false;
-      if (!bwLoad && top > 0) w = down(w * cut[1]);
-      reps = range.lo;
-      note = `${days} days since you last did this, so ${Math.round((1 - cut[1]) * 100)}% off` + (changed ? ' and a new rep range' : '');
-    }
+    const atBw = added && Math.abs(top) < 0.01;
+    const day = dayById(dayId);
+    // Jonny, Dec 19: dips and pull-ups at body weight add a rep, "unless it's
+    // on a split day where added weight makes more sense": a power-goal day
+    // with a low rep target.
+    const strength = !!day && day.type === 'power' && range.hi <= PROGRESSION.bwAddMaxReps;
+    const repClimb = atBw && !strength;
+    // Climbing reps past the range (accepted "one more rep") isn't clamped back down.
+    plan.reps = repClimb ? Math.max(range.lo, s.work[0]) : clamp(s.work[0]);
     // The same weight keeps last time's exact stored number, so kg rounding can't drift it.
-    return { weight: bwLoad || top <= 0 ? null : same ? top : back(w), reps: reps, note: note };
+    if (!bwLoad && !added && top > 0) plan.weight = top;
+    plan.note = bwLoad ? `Last time ${s.work[0]} reps. Beat it`
+      : `Last time ${added ? coachW(ex, top) : fmtLoad(shown(top)) + ' ' + unit} \u00d7 ${s.work[0]}. Beat it`;
+    if (bwLoad || (!added && !(top > 0))) return plan;
+
+    const need = repClimb ? Math.max(range.hi, plan.reps) : range.hi;
+    if (upReady(ex, range, load, top, need)) {
+      if (repClimb) {
+        // Dips and pull-ups at body weight: one more rep, not added weight (approved copy).
+        plan.up = { to: 0, reps: need + 1, hi: need, lo: range.lo, bwReps: true };
+      } else if (atBw) {
+        plan.up = { to: storedW(signedUp(0)), reps: range.lo, hi: range.hi, lo: range.lo, bwStrength: true };
+      } else {
+        const to = added ? signedUp(shown(top)) : loadUp(ex, shown(top));
+        plan.up = { to: storedW(to), reps: range.lo, hi: range.hi, lo: range.lo };
+      }
+    } else if (!added) {
+      const d = stallDeload(ex, range, load, top, shown);
+      if (d) plan.deload = { to: storedW(d.to), reps: range.lo, hi: range.hi, lo: range.lo };
+    }
+    return plan;
   }
 
-  // v0.53, rule 5: a stall, and where it drops to. null = no stall (or no
-  // lighter weight to drop to). top is last time's top weight in lb; to is the
-  // new weight in the shown unit.
-  // Reps are counted on the sets at the top weight only (warm-ups and drop
-  // sets don't count) and per set, so a 3-set day and a 4-set day of the same
-  // move compare fairly. A stall is no gain from one session to the next, twice
-  // running: a bad day that you bounce back from is not a stall.
-  function stallDeload(ex, range, load, top, shown, step) {
+  // v0.55, rule 2: the last two sessions of the move, anywhere, each at this
+  // working weight and range, with at least today's sets, all at the top.
+  function upReady(ex, range, load, top, need) {
+    const n = PROGRESSION.upSessions;
+    const last = moveSessions(ex.id).slice(-n);
+    if (last.length < n) return false;
+    return last.every(x => {
+      const s = readSession(x.exLog, range, load);
+      return !!s && s.inRange && Math.abs(s.w - top) < 0.25 && s.work.length >= ex.sets && s.work.every(r => r >= need);
+    });
+  }
+
+  // v0.53, rule 4: a stall, and where it would drop to. null = no stall (or no
+  // lighter weight to drop to). top is last time's working weight in lb; to
+  // is the new weight in the shown unit.
+  // Reps are counted on the sets at the working weight only (warm-ups and
+  // drop sets don't count) and per set, so a 3-set day and a 4-set day of the
+  // same move compare fairly. A stall is no gain from one session to the next,
+  // twice running: a bad day that you bounce back from is not a stall.
+  function stallDeload(ex, range, load, top, shown) {
     const n = PROGRESSION.stallSessions;
     const last = moveSessions(ex.id).slice(-n);
     if (last.length < n) return null;
     const perSet = [];
-    for (const s of last) {
-      const sets = s.exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
-      if (!sets.length) return null;
-      const w = Math.max(...sets.map(load));
-      if (Math.abs(w - top) >= 0.25) return null;   // the weight moved
-      const work = sets.filter(x => Math.abs(load(x) - w) < 0.25).map(x => parseInt(x.reps) || 0);
-      // Same range: the logged target, or on logs from before v0.52 reps that fit it.
-      const was = repRange(s.exLog.target);
-      if (was ? (was.lo !== range.lo || was.hi !== range.hi)
-          : work.some(r => r < range.lo - PROGRESSION.inferSlack || r > range.hi + PROGRESSION.inferSlack)) return null;
-      perSet.push(work.reduce((a, r) => a + r, 0) / work.length);
+    for (const x of last) {
+      const s = readSession(x.exLog, range, load);
+      if (!s || !s.inRange || Math.abs(s.w - top) >= 0.25) return null;   // the weight or the range moved
+      perSet.push(s.work.reduce((a, r) => a + r, 0) / s.work.length);
     }
     for (let i = 1; i < perSet.length; i++) if (perSet[i] > perSet[i - 1] + 1e-9) return null;   // a gain: keep going
+    // Every set at the top of the range last time is no plateau, even short of
+    // the program's sets (v0.55, Neon review).
+    const lastS = readSession(last[last.length - 1].exLog, range, load);
+    if (lastS && lastS.work.every(r => r >= range.hi)) return null;
     const now = shown(top);
-    let to = Math.round(now * PROGRESSION.deload / step) * step;
-    if (to >= now - 1e-9) to = (Math.ceil(now / step - 1e-9) - 1) * step;   // the step mark just below
-    to = Math.round(to * 10) / 10;
-    return to > 0 ? { to: to } : null;
+    let to = loadNearest(ex, now * PROGRESSION.deload);
+    if (to >= now - 1e-9) to = loadDown(ex, now);   // the loadable weight just below
+    return to && to > 0 ? { to: to } : null;
   }
 
   // The last time this move was logged: this workout day's latest session if
@@ -3912,28 +4359,42 @@ Store.saveActiveWorkout({
     return best;
   }
 
+  // v0.55 (backlog 17): the card reads the working weight, the weight most
+  // sets used (the heavier on a tie), and counts only the sets at it. Lighter
+  // sets after the first working set are drop sets, shown on a line of their
+  // own, so a tired last set can't read as the weight you lifted.
   function getPreviousExerciseData(exerciseId, dayId) {
     const exLog = lastExLog(exerciseId, dayId);
     if (!exLog) return null;
-    const lastSet = exLog.sets[exLog.sets.length - 1];
-    const maxWeight = Math.max(...exLog.sets.map(set => set.weight));
+    const loadOf = set => { const r = readSetLb(set); return r.form === 'signed' || r.form === 'bw' ? r.add : (Number(r.load) || 0); };
+    let rep = exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
+    // A bodyweight move's old Free sets are on another scale: read the BW ones (v0.49).
+    const bwScale = rep.filter(x => { const f = readSetLb(x).form; return f === 'signed' || f === 'bw'; });
+    if (bwScale.length) rep = bwScale;
+    const pool = rep.length ? rep : exLog.sets;
+    const w = workingLoad(pool, loadOf);
+    const work = pool.filter(x => Math.abs(loadOf(x) - w) < 0.25);
     // On BW+ / BW- moves, weight is total load (bodyweight plus or minus the
     // number typed), so a BW-60 set at 185 used to read "125 lb". Read the
-    // heaviest set as it was logged instead (v0.29.1).
-    const top = exLog.sets.find(set => set.weight === maxWeight);
+    // working set as it was logged instead (v0.29.1).
+    const top = work[0] || pool[0];
     const x = top ? readSetLb(top) : null;
     const add = x && x.form === 'signed' ? x.add : null;   // lb, like weight
+    const firstWork = pool.indexOf(top);
+    const drops = pool.filter((d, i) => i > firstWork && loadOf(d) < w - 0.25);
+    const dropW = d => { const r = readSetLb(d); return r.form === 'signed' ? (r.add < 0 ? 'BW-' + fmtLoad(shownW(-r.add)) : 'BW+' + fmtLoad(shownW(r.add))) : r.form === 'bw' ? 'BW' : (r.form === 'pair' ? '2\u00d7' : '') + fmtLoad(shownW(Number(r.load) || 0)); };
     return {
-      weight: maxWeight,
+      weight: top ? top.weight : 0,
       add: add,
       // Plain bodyweight sets store bodyweight as weight; they read "BW", not "185 lb".
       label: add !== null ? (add < 0 ? 'BW-' + fmtLoad(shownW(-add)) : 'BW+' + fmtLoad(shownW(add))) : (x && x.form === 'bw' ? 'BW' : null),
       // v0.52.1: "4×5" only when every set hit the same reps; otherwise the reps
       // themselves ("5, 3"), so the card can't disagree with the plan line.
       detail: (() => {
-        const r = exLog.sets.map(x => String(x.repsDisplay || x.reps));
+        const r = work.map(s => String(s.repsDisplay || s.reps));
         return r.every(v => v === r[0]) ? `${r.length}×${r[0]}` : r.join(', ');
-      })()
+      })(),
+      drop: !drops.length ? null : drops.length === 1 ? COACH_TEXT.lastTime.drop(dropW(drops[0]), drops[0].repsDisplay || drops[0].reps) : COACH_TEXT.lastTime.drops(drops.length)
     };
   }
 
@@ -5006,11 +5467,18 @@ Store.saveActiveWorkout({
   // v0.45: a kg set too. kg gyms carry 2.5s and often 1.25s; lb keeps its
   // set with no 2.5s, as before. css draws plates by size class, so kg plates
   // borrow the lb class of the same rank.
+  // v0.55: the plates on offer stop at the smallest plate in Settings (5 lb
+  // or 2.5 kg unless changed), so the calculator and the suggested weights
+  // agree. 2.5 lb plates show only when that's picked.
   const PLATE_SETS = {
-    lb: { sizes: [45, 35, 25, 15, 10, 5], bars: [45, 35, 10], bar: 45, cls: { 45: 'p45', 35: 'p35', 25: 'p25', 15: 'p15', 10: 'p10', 5: 'p5' } },
+    lb: { sizes: [45, 35, 25, 15, 10, 5, 2.5], bars: [45, 35, 10], bar: 45, cls: { 45: 'p45', 35: 'p35', 25: 'p25', 15: 'p15', 10: 'p10', 5: 'p5', 2.5: 'p5' } },
     kg: { sizes: [25, 20, 15, 10, 5, 2.5, 1.25], bars: [20, 15, 10], bar: 20, cls: { 25: 'p45', 20: 'p35', 15: 'p25', 10: 'p15', 5: 'p10', 2.5: 'p5', 1.25: 'p5' } }
   };
-  function plateSet() { return PLATE_SETS[wUnit()]; }
+  function plateSet() {
+    const all = PLATE_SETS[wUnit()];
+    const min = smallestPlate();
+    return Object.assign({}, all, { sizes: all.sizes.filter(p => p >= min - 1e-9) });
+  }
 
   // Opens loaded to the number in the weight box (v0.36), which is last time's
   // weight on the first set. Plates go heaviest first. With no 2.5s, a weight
@@ -5031,14 +5499,40 @@ Store.saveActiveWorkout({
     showPanel('plate-panel');
   }
 
+  // v0.55 (Neon review): an exact load first, fewest plates, heaviest
+  // first. Greedy alone missed some once small plates could be left out
+  // (30 a side with no 5s is 15 + 15, not 25 + nothing). Otherwise the
+  // closest load below, as before.
   function solvePlates() {
     const pc = state.plateCalc;
-    let left = (pc.target - pc.bar) / 2;
+    const sizes = plateSet().sizes;
+    const left = (pc.target - pc.bar) / 2;
+    const exact = exactPlates(left, sizes);
+    if (exact) { pc.plates = exact; return; }
+    let rest = left;
     const plates = [];
-    for (const p of plateSet().sizes) {
-      while (left >= p - 1e-9) { plates.push(p); left -= p; }
+    for (const p of sizes) {
+      while (rest >= p - 1e-9) { plates.push(p); rest -= p; }
     }
     pc.plates = plates;
+  }
+  // Plates (heaviest first) that make exactly perSide, fewest of them; null if none.
+  function exactPlates(perSide, sizes) {
+    const n = Math.round(perSide * 100);
+    if (!(n > 0) || Math.abs(n - perSide * 100) > 1e-6 || n > 100000) return null;
+    const units = sizes.map(p => Math.round(p * 100));
+    const best = new Array(n + 1).fill(Infinity), pick = new Array(n + 1).fill(-1);
+    best[0] = 0;
+    for (let a = 1; a <= n; a++) {
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i];
+        if (u <= a && best[a - u] + 1 < best[a]) { best[a] = best[a - u] + 1; pick[a] = i; }
+      }
+    }
+    if (!isFinite(best[n])) return null;
+    const out = [];
+    for (let a = n; a > 0; a -= units[pick[a]]) out.push(sizes[pick[a]]);
+    return out.sort((x, y) => y - x);
   }
 
   // The line under the bar when the plates can't hit the weight box exactly.
@@ -5219,7 +5713,9 @@ Store.saveActiveWorkout({
 
   // ===== DISCLAIMER AND PRIVACY (v0.54) =====
   // A working draft; an attorney reviews it before the store launch. The
-  // privacy half must say only what the code does. If you add anything that
+  // privacy half must say only what the code does, with no promise about
+  // later releases either way (Jonny, Dec 20: the "No tracking" line came out
+  // in v0.55, as analytics may come later). If you add anything that
   // talks to the network (analytics, a font or script from another site, a
   // sync), this text has to change in the same release. So does the move to
   // a store app (Capacitor): the hosting and storage lines describe the PWA.
@@ -5239,8 +5735,7 @@ Store.saveActiveWorkout({
         </ul>
         <div class="sheet-section-label">Privacy</div>
         <ul class="release-list legal-list">
-          ${item('Your data stays on your device', 'Your workouts, records, calendar and settings, including your body weight if you enter it, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
-          ${item('No tracking', 'FORGE has no ads, no analytics and no tracking. Its fonts and icons come with the app, so it doesn\u2019t load anything from other sites while you use it.')}
+          ${item('Your data stays on your device', 'Your workouts, records, calendar and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
           ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them.')}
           ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
           ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
@@ -5442,6 +5937,8 @@ Store.saveActiveWorkout({
         <div class="warmup-card settings-field">
           <label for="settings-bw">Body weight (${state.weightUnit})</label>
           <input type="number" class="weight-input" id="settings-bw" value="${shownW(settings.bodyWeight)}" inputmode="decimal">
+          <label for="settings-age">Age</label>
+          <input type="number" class="weight-input" id="settings-age" value="${settings.age > 0 ? settings.age : ''}" inputmode="numeric" placeholder="Not set">
         </div>
         ${renderProgramCard(settings)}
         ${renderUnitsCard()}
@@ -5563,6 +6060,14 @@ Store.saveActiveWorkout({
       return;
     }
     const bw = typed === null ? cur : typed;
+    // v0.55: age, blank to leave it unset.
+    const ageBox = document.getElementById('settings-age');
+    const ageText = ageBox ? ageBox.value.trim() : '';
+    const age = ageText === '' ? null : parseInt(ageText, 10);
+    if (ageText !== '' && !(age >= AGE_MIN && age <= AGE_MAX && String(age) === ageText)) {
+      alert(`Enter your age, ${AGE_MIN} to ${AGE_MAX}, or leave it blank.`);
+      return;
+    }
     state.bodyWeight = bw;
 
     // Merge into the saved settings. The old version wrote only these two
@@ -5570,6 +6075,7 @@ Store.saveActiveWorkout({
     const settings = Store.getSettings();
     settings.bodyWeight = bw;
     settings.weightUnit = state.weightUnit;
+    if (age === null) delete settings.age; else settings.age = age;
     Store.saveSettings(settings);
 
     alert('Settings saved.');
@@ -5667,7 +6173,7 @@ Store.saveActiveWorkout({
     return `<div class="settings-help backup-status${b.overdue ? ' overdue' : ''}">
       ${text}. Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.
     </div>
-    <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, and settings, including body weight and units.</div>`;
+    <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, and settings, including age, body weight and units.</div>`;
   }
 
   // Home nudge: only for copies with no Google Sheet behind them (the sheet
@@ -5735,7 +6241,7 @@ Store.saveActiveWorkout({
           if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
           // v0.51: one without body weight or units keeps this phone's, rather
           // than falling back to 180 lb.
-          ['bodyWeight', 'weightUnit', 'distUnit'].forEach(k => {
+          ['bodyWeight', 'weightUnit', 'distUnit', 'age', 'smallestPlate'].forEach(k => {   // v0.55: age and smallest plate too
             if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
           });
           ok.push(Store.saveSettings(data.settings));
@@ -5939,6 +6445,12 @@ Store.saveActiveWorkout({
     showInfo,
     showWarmupInfo,
     ackRelease,
+    quizAbout,
+    quizUnit,
+    ackWelcome,
+    coachAnswer,
+    coachDownAnswer,
+    setSmallestPlate,
     openHistory,
     openRecap,
     histMetric,

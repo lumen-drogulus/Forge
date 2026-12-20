@@ -30,7 +30,7 @@ test('Settings has one Disclaimer and privacy link, between Advanced and the ver
     return after(adv, link) && after(link, ver) && !adv.contains(link);
   });
   expect(order).toBe(true);
-  await expect(page.locator('#app-version')).toHaveText('FORGE v0.54');
+  await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[4-9]|[6-9]\d)/);   // v0.54 or later
 });
 
 test('the sheet opens with both halves and the draft note, fits the phone, and closes', async ({ page }) => {
@@ -44,7 +44,9 @@ test('the sheet opens with both halves and the draft note, fits the phone, and c
   await expect(sheet).toContainText('Stop if something feels wrong');
   await expect(sheet).toContainText('at your own risk');
   await expect(sheet).toContainText('Your data stays on your device');
-  await expect(sheet).toContainText('No tracking');
+  // v0.55 (Jonny, Dec 20): no promise of no tracking; the page states only what the app does today.
+  await expect(sheet).not.toContainText('No tracking');
+  await expect(sheet).not.toContainText(/no analytics/i);
   await expect(sheet).toContainText('Demo videos');
   await expect(page.locator('#legal-draft')).toContainText('working draft');
   // No em dashes anywhere in it.
@@ -83,7 +85,8 @@ test('What\'s new for v0.54 names the page, and it opens in the sandbox', async 
   await seeded(page, { seen: 'v0.53', url: '/index.html?sandbox' });
   const card = page.locator('.release-card');
   await expect(card).toBeVisible();
-  await expect(card.locator('.release-tag')).toHaveText(/v0\.54/i);
+  // v0.55 sits above it with its own heading since the coaching release.
+  await expect(card.locator('.release-ver', { hasText: /^v0\.54$/ })).toBeVisible();
   await expect(card).toContainText('Disclaimer and privacy');
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
