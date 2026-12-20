@@ -1282,6 +1282,9 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.54', items: [
+      ['Disclaimer and privacy', 'New at the bottom of Settings: what FORGE is and isn\u2019t, when to stop and see a doctor, and where your data lives. Nothing about your workouts changed.'],
+    ] },
     { id: 'v0.53', items: [
       ['Wider rep ranges on small lifts', 'Curls, raises, flyes, face pulls and tricep work now run 12 to 15 reps, and dumbbell presses and rows 8 to 12. The weight still goes up 5 lb (2.5 kg) at a time, but only once every set reaches the top of the range, so you earn each jump with reps first.'],
       ['Deload after a stall', 'If you do the same weight three sessions in a row and none of them beats the one before it on reps, FORGE takes about 10% off, rounded to a weight you can load, and you build back up from there. Lifts with a set rep count, like 5, now do this too instead of holding forever.'],
@@ -1407,7 +1410,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.53';
+  const APP_VERSION = 'v0.54';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -5214,6 +5217,39 @@ Store.saveActiveWorkout({
     dismissPanel();
   }
 
+  // ===== DISCLAIMER AND PRIVACY (v0.54) =====
+  // A working draft; an attorney reviews it before the store launch. The
+  // privacy half must say only what the code does. If you add anything that
+  // talks to the network (analytics, a font or script from another site, a
+  // sync), this text has to change in the same release.
+  const LEGAL_UPDATED = 'December 20, 2026';
+  function openLegal() {
+    const item = (h, t) => `<li><b>${h}</b><span>${t}</span></li>`;
+    document.getElementById('info-panel-content').innerHTML = `
+      <div class="legal" id="legal-sheet">
+        <div class="info-panel-title">Disclaimer and privacy</div>
+        <div class="sheet-section-label">Disclaimer</div>
+        <ul class="release-list legal-list">
+          ${item('Not medical advice', 'FORGE gives general fitness information. It does not replace a doctor, physical therapist or qualified coach, and it knows nothing about your health beyond the numbers you type in.')}
+          ${item('See your doctor first', 'Check with your doctor before you start a strength program, especially if you are over 40, haven\u2019t trained in a while, are pregnant, or have a heart condition, high blood pressure, diabetes, a joint problem or an injury.')}
+          ${item('Stop if something feels wrong', 'Stop at once if you feel chest pain or pressure, dizziness or faintness, unusual shortness of breath, or sharp pain. If chest pain doesn\u2019t ease with rest, call emergency services.')}
+          ${item('The weights are suggestions', 'The weights FORGE suggests come from your own log. Use a weight you can control with good form, and use a spotter or safety bars on heavy barbell lifts.')}
+          ${item('Your call', 'You use FORGE at your own risk.')}
+        </ul>
+        <div class="sheet-section-label">Privacy</div>
+        <ul class="release-list legal-list">
+          ${item('Your data stays on this phone', 'Your workouts, records, calendar and settings, including your body weight if you enter it, are saved in this browser\u2019s storage on this phone. FORGE has no accounts and no server of its own that keeps them.')}
+          ${item('No tracking', 'FORGE has no ads, no analytics and no tracking. Its fonts and icons come with the app, so it doesn\u2019t load anything from other sites while you use it.')}
+          ${item('Loading the app', 'FORGE\u2019s own files come from the site that hosts it. When your phone is online, FORGE loads its latest files from there each time it opens. Like any website, the host can see basic details of those requests, such as your IP address. Your workout data is never part of them.')}
+          ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
+          ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
+          ${item('Deleting your data', 'Clear all data in Settings deletes it from this phone. Uninstalling FORGE or clearing your browser\u2019s data for its site deletes it too, so back up first if you want to keep it.')}
+        </ul>
+        <div class="sheet-note" id="legal-draft">Last updated ${LEGAL_UPDATED}. This is a working draft. An attorney will review it before FORGE goes into the app stores.</div>
+      </div>`;
+    showPanel('info-panel');
+  }
+
   // ===== TRACKER TAB =====
   function renderTracker(el) {
     // Opening Tracker from the nav snaps the calendar to this month; paging
@@ -5460,6 +5496,10 @@ Store.saveActiveWorkout({
           </button>
           <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(Store.get('preRestore').takenAt))}.</div>` : ''}
         </details>
+        <!-- v0.54: the one link to the disclaimer and privacy sheet. -->
+        <button class="action-btn legal-link" id="legal-link" onclick="FORGE.openLegal()">
+          <i class="ti ti-info-circle"></i> Disclaimer and privacy
+        </button>
         <div class="app-version" id="app-version">FORGE ${APP_VERSION}</div>
       </div>
     `;
@@ -5922,6 +5962,7 @@ Store.saveActiveWorkout({
     addExercise,
     removeAdded,
     exportData,
+    openLegal,
     clearData,
     clearToday,
     toggleWorkoutDetail,
