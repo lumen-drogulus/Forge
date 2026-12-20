@@ -238,11 +238,11 @@ test('arm fix: Heavy Pull opens incline curls on what Heavy Push logged', async 
   expect(logs['push-a'][0].exercises[0].id).toBe('incline-db-curl');
 });
 
-test('version line says v0.55, and What\'s new still carries v0.53', async ({ page }) => {
+test('version line says v0.53 or later, and What\'s new from v0.52.1 shows the newest five releases', async ({ page }) => {
   const logs = history('push-a', ...BENCH, [[2, '5', [[185, 5]]]]);
   await seeded(page, { logs, raw: { forge_seenRelease: JSON.stringify('v0.52.1') } });
-  await expect(page.locator('body')).toContainText('Deload after a stall');
-  await expect(page.locator('body')).toContainText('Arm work on the right days');
+  // v0.53's notes ("Deload after a stall") fell out of the five-release window at v0.56.1.
+  await expect(page.locator('.release-card .release-ver')).toHaveCount(5);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
   await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[3-9]|[6-9]\d)/);   // v0.53 or later
