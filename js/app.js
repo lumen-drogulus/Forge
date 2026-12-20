@@ -1439,6 +1439,9 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.57.1', items: [
+      ['Cancel puts it back', 'Tapping Cancel on the Save settings pop-up now also puts your body weight and age back to what was saved, so nothing you typed is left showing.'],
+    ] },
     { id: 'v0.57', items: [
       ['Finish banner', 'Every finished workout opens with a banner: FORGED stamps in with the one number worth knowing, like the weight you moved or how many lifts went up.'],
       ['PR days', 'Set a record and the banner plays the hammer strike, with sound, and names each record and what it beat.'],
@@ -1596,7 +1599,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.57';
+  const APP_VERSION = 'v0.57.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -6428,7 +6431,15 @@ Store.saveActiveWorkout({
     }
     // v0.57: ask first, so a stray tap on Save settings changes nothing.
     // Cancel closes the pop-up and leaves you on Settings, nothing saved.
-    if (!confirm('Save your settings?')) return;
+    if (!confirm('Save your settings?')) {
+      // v0.57.1 (Jonny's phone check): Cancel also puts the boxes back to
+      // what's saved, so nothing typed lingers looking as if it was kept.
+      const saved = Store.getSettings();
+      const bwBox = document.getElementById('settings-bw');
+      if (bwBox) bwBox.value = shownW(saved.bodyWeight);
+      if (ageBox) ageBox.value = saved.age > 0 ? saved.age : '';
+      return;
+    }
     state.bodyWeight = bw;
 
     // Merge into the saved settings. The old version wrote only these two
