@@ -988,7 +988,7 @@ Store.saveActiveWorkout({
   function showQuiz() {
     if (document.getElementById('quiz-overlay')) return;
     // v0.55: a retake starts from the age and body weight already saved.
-    const saved = Store.getSettings();
+    const saved = Store.get('settings') || {};   // not getSettings(): its 180 lb default would prefill a fresh phone
     state.quiz = { step: 0, answers: { unit: saved.weightUnit === 'kg' ? 'kg' : 'lb', age: saved.age > 0 ? saved.age : undefined, bodyWeight: saved.bodyWeight > 0 ? saved.bodyWeight : undefined } };
     const el = document.createElement('div');
     el.className = 'release-overlay quiz-overlay';
@@ -1031,7 +1031,7 @@ Store.saveActiveWorkout({
       const a = q.answers;
       const u = a.unit === 'kg' ? 'kg' : 'lb';
       const ub = (k, label) => `<button class="action-btn vol-test vib-toggle${u === k ? ' on' : ''}" onclick="FORGE.quizUnit('${k}')" aria-pressed="${u === k}">${label}</button>`;
-      const bwShown = a.bwTyped !== undefined ? a.bwTyped : a.bodyWeight ? fmtLoad(u === 'kg' ? a.bodyWeight / LB_PER_KG : a.bodyWeight) : '';
+      const bwShown = a.bwTyped !== undefined ? a.bwTyped : a.bodyWeight ? quizBwShown(a.bodyWeight, u) : '';
       body = `
         <h2 class="release-title" id="quiz-title">${st.title}</h2>
         <p class="quiz-sub">${st.sub}</p>
@@ -1097,6 +1097,7 @@ Store.saveActiveWorkout({
   // v0.55: the About you step. Ages AGE_MIN to AGE_MAX; body weight in the
   // unit picked here, which also becomes the app's weight unit.
   const AGE_MIN = 13, AGE_MAX = 100;
+  function quizBwShown(lb, unit) { return fmtLoad(unit === 'kg' ? lb / LB_PER_KG : lb); }
   function quizKeepTyped() {
     const q = state.quiz;
     const age = document.getElementById('quiz-age'), bw = document.getElementById('quiz-bw');
@@ -1110,8 +1111,10 @@ Store.saveActiveWorkout({
     quizKeepTyped();
     const to = u === 'kg' ? 'kg' : 'lb', from = q.answers.unit === 'kg' ? 'kg' : 'lb';
     const n = parseFloat(q.answers.bwTyped);
-    // A number already typed keeps its weight: 190 lb reads 86.2 kg.
-    if (to !== from && isFinite(n)) q.answers.bwTyped = fmtLoad(to === 'kg' ? n / LB_PER_KG : n * LB_PER_KG);
+    // A number already typed keeps its weight: 190 lb reads 86.2 kg. The saved
+    // weight, untouched, shows again from its exact number.
+    if (to !== from && q.answers.bodyWeight > 0 && q.answers.bwTyped === quizBwShown(q.answers.bodyWeight, from)) delete q.answers.bwTyped;
+    else if (to !== from && isFinite(n)) q.answers.bwTyped = fmtLoad(to === 'kg' ? n / LB_PER_KG : n * LB_PER_KG);
     q.answers.unit = to;
     renderQuiz();
   }
@@ -1123,7 +1126,8 @@ Store.saveActiveWorkout({
     const age = parseInt(a.ageTyped, 10);
     const bw = parseFloat(a.bwTyped);
     const kg = a.unit === 'kg';
-    const lb = kg ? bw * LB_PER_KG : bw;
+    // The saved weight, untouched, still reads as it was shown: keep it exact (no kg drift).
+    const lb = a.bodyWeight > 0 && a.bwTyped === quizBwShown(a.bodyWeight, a.unit) ? a.bodyWeight : kg ? bw * LB_PER_KG : bw;
     let err = '';
     if (!(age >= AGE_MIN && age <= AGE_MAX)) err = `Enter your age, ${AGE_MIN} to ${AGE_MAX}.`;
     else if (!isFinite(lb) || lb < BW_MIN_LB - 0.5 || lb > BW_MAX_LB + 0.5) err = kg
@@ -2574,7 +2578,7 @@ Store.saveActiveWorkout({
     const numSets = slotCount(ex, log);
     const currentSet = state.currentSetIndex;
     // An extra slot that is open and empty can be cancelled (v0.39)
-    const openExtra = (log.moreSets || 0) > 0 && log.sets.length >= ex.sets && log.sets.length < numSets;
+    const openExtra = (log.moreSets || 0) > 0 && log.sets.length >= numSets - log.moreSets && log.sets.length < numSets;
 
     // Build set indicators (the latest MAX_SET_TILES, v0.39)
     let setIndicators = '';
@@ -2901,7 +2905,7 @@ Store.saveActiveWorkout({
       let note = '';
       if (isBarbell(ex)) {
         const per = (Math.round(shownW(s.to) * 100) / 100 - PLATE_SETS[wUnit()].bar) / 2;
-        if (per > 0) note = T.barNote(to, fmtLoad(per), wUnit());
+        if (per > 0) note = T.barNote(to, String(Math.round(per * 100) / 100), wUnit());
       }
       body = s.bwStrength ? `
       <div class="release-tag">${T.tag}</div>
@@ -2979,9 +2983,9 @@ Store.saveActiveWorkout({
     if (added) { if (gotW > 0.01) lighter = Math.max(0, signedDown(shownGot)); }
     else if (!bwOnly && gotW > 0) lighter = loadDown(ex, shownGot);
     const aim = Math.max(got + 1, range.lo);
+    if (lighter === null && !(aim < wantReps) && total < 3) return;   // nothing to offer (v0.55, Neon review)
     const T = COACH_TEXT.down;
     const showW = !bwOnly && !(added && Math.abs(gotW) < 0.01) ? coachW(ex, gotW) : null;
-    const planW = !bwOnly && wantW !== null && !(added && Math.abs(wantW) < 0.01) ? coachW(ex, wantW) : null;
     const kind = isBarbell(ex) ? 'bar' : isPaired(ex) || ((MOVES[ex.id] || {}).equip || []).indexOf('dumbbell') >= 0 ? 'dumbbells' : added ? 'added' : 'other';
     state.coachDownOffer = { ex: state.currentExerciseIndex, id: ex.id, w: lighter !== null ? storedW(lighter) : null, reps: aim };
     const opt = (choice, label, sub) => `<button class="quiz-opt" id="coach-down-${choice}" onclick="FORGE.coachDownAnswer('${choice}')"><span class="quiz-opt-label">${label}</span><span class="quiz-opt-sub">${sub}</span></button>`;
@@ -2995,7 +2999,7 @@ Store.saveActiveWorkout({
         ${total >= 3 ? opt('sets', T.fewerSets(total - 1, total), T.fewerSetsSub) : ''}
       </div>
       ${coachWhy(T.why)}
-      <button class="action-btn quiz-own" id="coach-down-keep" onclick="FORGE.coachDownAnswer('keep')">${T.keep(planW, wantReps)}</button>`);
+      <button class="action-btn quiz-own" id="coach-down-keep" onclick="FORGE.coachDownAnswer('keep')">${T.keep(showW, wantReps)}</button>`);
   }
 
   function coachDownAnswer(choice) {
@@ -3032,7 +3036,7 @@ Store.saveActiveWorkout({
     return best;
   }
   function maybeShowWelcome() {
-    if (state.needsQuiz || document.getElementById('quiz-overlay') || document.getElementById('release-overlay') || document.getElementById('welcome-overlay')) return;
+    if (state.needsQuiz || state.workoutActive || ['quiz-overlay', 'release-overlay', 'welcome-overlay', 'coach-overlay', 'coach-down-overlay'].some(id => document.getElementById(id))) return;
     const last = lastWorkoutAt();
     if (!isFinite(last) || Date.now() - last < WELCOME_DAYS * 864e5) return;
     const key = new Date(last).toISOString();
@@ -3154,25 +3158,28 @@ Store.saveActiveWorkout({
     }
 
     // Check for PR
+    let celebrated = false;
     if (ex.trackMode === 'time') {
       const seconds = parseInt(reps) || 0;
       if (seconds > 0) {
         const isPR = checkAndUpdateTimePR(ex.id, ex.name, seconds);
-        if (isPR) showPRCelebration(ex, isPR);
+        if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
       }
     } else if (secs !== null) {
       if (secs > 0 && weight > 0) {
         const isPR = checkAndUpdatePR(ex.id, ex.name, weight, 0, entered, ex, secs);
-        if (isPR) showPRCelebration(ex, isPR);
+        if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
       }
     } else if (repsNum > 0 && (weight > 0 || ex.weightMode === 'bw')) {
       const isPR = checkAndUpdatePR(ex.id, ex.name, weight, repsNum, entered, ex);
-      if (isPR) showPRCelebration(ex, isPR);
+      if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
     }
 
     renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
-    coachAfterFirstSet(ex, log, day.id);   // v0.55: suggest-down, after the render
+    // v0.55: suggest-down, after the render. Not over a PR celebration: a
+    // record set is no time to suggest easing off (Neon review).
+    if (!celebrated) coachAfterFirstSet(ex, log, day.id);
   }
 
   function editSet(setIndex) {
@@ -4131,7 +4138,7 @@ Store.saveActiveWorkout({
   function loadFloor(ex, v) {
     const g = loadGrid(ex);
     const k = Math.floor((v - g.base) / g.step + 1e-9);
-    if (k < 0) return g.base > 0 ? g.base : Math.round(v * 2) / 2;
+    if (k < 0) return Math.round(v * 2) / 2;   // under the bar: never rounds up (v0.55, Neon review)
     const to = r2(g.base + k * g.step);
     return to > 0 ? to : Math.round(v * 2) / 2;
   }
@@ -4149,10 +4156,11 @@ Store.saveActiveWorkout({
   // Dips and pull-ups: bodyweight moves that start on BW+ and take added weight.
   function isAddedMove(ex) { return isBwMove(ex) && bwZeroMode(ex) === 'bw-plus'; }
   // A set's added weight in lb: + added, - assist, 0 body weight.
+  // An old Free-mode set (v0.49 dropped Free on these moves) is on another
+  // scale: NaN, so readSession() leaves it out.
   function signedLoadOf(set) {
     const x = readSetLb(set);
-    if (x.form === 'signed' || x.form === 'bw') return x.add;
-    return Number(x.load) || 0;   // an old Free-mode set: its number, as added
+    return x.form === 'signed' || x.form === 'bw' ? x.add : NaN;
   }
   // How a coaching weight reads: "195 lb", "BW+25 lb", "Body weight".
   function coachW(ex, lb) {
@@ -4208,7 +4216,7 @@ Store.saveActiveWorkout({
   //   inRange  for the 2-for-2 and stall checks: the logged target matches, or
   //            on old logs every set at the working weight fits the range
   function readSession(exLog, range, load) {
-    const sets = ((exLog && exLog.sets) || []).filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
+    const sets = ((exLog && exLog.sets) || []).filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0 && isFinite(load(x)));
     if (!sets.length) return null;
     const w = workingLoad(sets, load);
     const work = sets.filter(x => Math.abs(load(x) - w) < 0.25).map(x => parseInt(x.reps) || 0);
@@ -4254,22 +4262,26 @@ Store.saveActiveWorkout({
         : `New rep range: worked out from ${fmtLoad(shown(top))} ${unit} \u00d7 ${s.best} last time`;
       return plan;
     }
-    plan.reps = clamp(s.work[0]);
+    const atBw = added && Math.abs(top) < 0.01;
+    const day = dayById(dayId);
+    // Jonny, Dec 19: dips and pull-ups at body weight add a rep, "unless it's
+    // on a split day where added weight makes more sense": a power-goal day
+    // with a low rep target.
+    const strength = !!day && day.type === 'power' && range.hi <= PROGRESSION.bwAddMaxReps;
+    const repClimb = atBw && !strength;
+    // Climbing reps past the range (accepted "one more rep") isn't clamped back down.
+    plan.reps = repClimb ? Math.max(range.lo, s.work[0]) : clamp(s.work[0]);
     // The same weight keeps last time's exact stored number, so kg rounding can't drift it.
     if (!bwLoad && !added && top > 0) plan.weight = top;
     plan.note = bwLoad ? `Last time ${s.work[0]} reps. Beat it`
       : `Last time ${added ? coachW(ex, top) : fmtLoad(shown(top)) + ' ' + unit} \u00d7 ${s.work[0]}. Beat it`;
     if (bwLoad || (!added && !(top > 0))) return plan;
 
-    if (upReady(ex, range, load, top)) {
-      const atBw = added && Math.abs(top) < 0.01;
-      const day = dayById(dayId);
-      // Jonny, Dec 19: one more rep, "unless it's on a split day where added
-      // weight makes more sense": a power-goal day with a low rep target.
-      const strength = !!day && day.type === 'power' && range.hi <= PROGRESSION.bwAddMaxReps;
-      if (atBw && !strength) {
+    const need = repClimb ? Math.max(range.hi, plan.reps) : range.hi;
+    if (upReady(ex, range, load, top, need)) {
+      if (repClimb) {
         // Dips and pull-ups at body weight: one more rep, not added weight (approved copy).
-        plan.up = { to: 0, reps: range.hi + 1, hi: range.hi, lo: range.lo, bwReps: true };
+        plan.up = { to: 0, reps: need + 1, hi: need, lo: range.lo, bwReps: true };
       } else if (atBw) {
         plan.up = { to: storedW(signedUp(0)), reps: range.lo, hi: range.hi, lo: range.lo, bwStrength: true };
       } else {
@@ -4285,13 +4297,13 @@ Store.saveActiveWorkout({
 
   // v0.55, rule 2: the last two sessions of the move, anywhere, each at this
   // working weight and range, with at least today's sets, all at the top.
-  function upReady(ex, range, load, top) {
+  function upReady(ex, range, load, top, need) {
     const n = PROGRESSION.upSessions;
     const last = moveSessions(ex.id).slice(-n);
     if (last.length < n) return false;
     return last.every(x => {
       const s = readSession(x.exLog, range, load);
-      return !!s && s.inRange && Math.abs(s.w - top) < 0.25 && s.work.length >= ex.sets && s.work.every(r => r >= range.hi);
+      return !!s && s.inRange && Math.abs(s.w - top) < 0.25 && s.work.length >= ex.sets && s.work.every(r => r >= need);
     });
   }
 
@@ -4313,6 +4325,10 @@ Store.saveActiveWorkout({
       perSet.push(s.work.reduce((a, r) => a + r, 0) / s.work.length);
     }
     for (let i = 1; i < perSet.length; i++) if (perSet[i] > perSet[i - 1] + 1e-9) return null;   // a gain: keep going
+    // Every set at the top of the range last time is no plateau, even short of
+    // the program's sets (v0.55, Neon review).
+    const lastS = readSession(last[last.length - 1].exLog, range, load);
+    if (lastS && lastS.work.every(r => r >= range.hi)) return null;
     const now = shown(top);
     let to = loadNearest(ex, now * PROGRESSION.deload);
     if (to >= now - 1e-9) to = loadDown(ex, now);   // the loadable weight just below
@@ -4348,7 +4364,10 @@ Store.saveActiveWorkout({
     const exLog = lastExLog(exerciseId, dayId);
     if (!exLog) return null;
     const loadOf = set => { const r = readSetLb(set); return r.form === 'signed' || r.form === 'bw' ? r.add : (Number(r.load) || 0); };
-    const rep = exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
+    let rep = exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
+    // A bodyweight move's old Free sets are on another scale: read the BW ones (v0.49).
+    const bwScale = rep.filter(x => { const f = readSetLb(x).form; return f === 'signed' || f === 'bw'; });
+    if (bwScale.length) rep = bwScale;
     const pool = rep.length ? rep : exLog.sets;
     const w = workingLoad(pool, loadOf);
     const work = pool.filter(x => Math.abs(loadOf(x) - w) < 0.25);
@@ -4360,7 +4379,7 @@ Store.saveActiveWorkout({
     const add = x && x.form === 'signed' ? x.add : null;   // lb, like weight
     const firstWork = pool.indexOf(top);
     const drops = pool.filter((d, i) => i > firstWork && loadOf(d) < w - 0.25);
-    const dropW = d => { const r = readSetLb(d); return r.form === 'signed' ? (r.add < 0 ? 'BW-' + fmtLoad(shownW(-r.add)) : 'BW+' + fmtLoad(shownW(r.add))) : r.form === 'bw' ? 'BW' : fmtLoad(shownW(Number(r.load) || 0)); };
+    const dropW = d => { const r = readSetLb(d); return r.form === 'signed' ? (r.add < 0 ? 'BW-' + fmtLoad(shownW(-r.add)) : 'BW+' + fmtLoad(shownW(r.add))) : r.form === 'bw' ? 'BW' : (r.form === 'pair' ? '2\u00d7' : '') + fmtLoad(shownW(Number(r.load) || 0)); };
     return {
       weight: top ? top.weight : 0,
       add: add,
@@ -5477,14 +5496,40 @@ Store.saveActiveWorkout({
     showPanel('plate-panel');
   }
 
+  // v0.55 (Neon review): an exact load first, fewest plates, heaviest
+  // first. Greedy alone missed some once small plates could be left out
+  // (30 a side with no 5s is 15 + 15, not 25 + nothing). Otherwise the
+  // closest load below, as before.
   function solvePlates() {
     const pc = state.plateCalc;
-    let left = (pc.target - pc.bar) / 2;
+    const sizes = plateSet().sizes;
+    const left = (pc.target - pc.bar) / 2;
+    const exact = exactPlates(left, sizes);
+    if (exact) { pc.plates = exact; return; }
+    let rest = left;
     const plates = [];
-    for (const p of plateSet().sizes) {
-      while (left >= p - 1e-9) { plates.push(p); left -= p; }
+    for (const p of sizes) {
+      while (rest >= p - 1e-9) { plates.push(p); rest -= p; }
     }
     pc.plates = plates;
+  }
+  // Plates (heaviest first) that make exactly perSide, fewest of them; null if none.
+  function exactPlates(perSide, sizes) {
+    const n = Math.round(perSide * 100);
+    if (!(n > 0) || Math.abs(n - perSide * 100) > 1e-6 || n > 100000) return null;
+    const units = sizes.map(p => Math.round(p * 100));
+    const best = new Array(n + 1).fill(Infinity), pick = new Array(n + 1).fill(-1);
+    best[0] = 0;
+    for (let a = 1; a <= n; a++) {
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i];
+        if (u <= a && best[a - u] + 1 < best[a]) { best[a] = best[a - u] + 1; pick[a] = i; }
+      }
+    }
+    if (!isFinite(best[n])) return null;
+    const out = [];
+    for (let a = n; a > 0; a -= units[pick[a]]) out.push(sizes[pick[a]]);
+    return out.sort((x, y) => y - x);
   }
 
   // The line under the bar when the plates can't hit the weight box exactly.
@@ -6154,7 +6199,7 @@ Store.saveActiveWorkout({
           if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
           // v0.51: one without body weight or units keeps this phone's, rather
           // than falling back to 180 lb.
-          ['bodyWeight', 'weightUnit', 'distUnit', 'age'].forEach(k => {   // v0.55: age too
+          ['bodyWeight', 'weightUnit', 'distUnit', 'age', 'smallestPlate'].forEach(k => {   // v0.55: age and smallest plate too
             if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
           });
           ok.push(Store.saveSettings(data.settings));

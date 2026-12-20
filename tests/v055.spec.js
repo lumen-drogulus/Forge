@@ -98,7 +98,7 @@ test('17: 15, 15, 15 then a drop to 10 opens on 15, and the card reads 3×12 wit
   await expect(page.locator('#weight-input')).toHaveValue('15');
   const card = page.locator('.stat-card').first();
   await expect(card).toContainText('3×12');
-  await expect(page.locator('#last-drop')).toHaveText('+ drop: 10 × 12');
+  await expect(page.locator('#last-drop')).toHaveText('+ drop: 2×10 × 12');   // hammer curls are a dumbbell pair
 });
 
 test('17: warm-ups before the working sets are not drops', async ({ page }) => {
@@ -135,6 +135,10 @@ test('16: an accepted step up survives a reload, and the choice is not saved int
   await expect(page.locator('#weight-input')).toHaveValue('195');
   await page.reload();
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await page.locator('.resume-card').click();
+  await page.waitForSelector('#weight-input, .workout-overview-list');
+  if (!(await page.locator('#weight-input').count())) await page.locator('.wo-item', { hasText: BENCH[1] }).click();
+  await expect(page.locator('#coach-overlay')).toHaveCount(0);   // answered: not asked again
   await expect(page.locator('#weight-input')).toHaveValue('195');
   await saveSet(page, 5);
   await page.evaluate(() => FORGE.completeWorkout());
@@ -287,6 +291,45 @@ test('8: a short first set of weighted dips offers less added weight', async ({ 
   await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW+20 lb');
   await page.locator('#coach-down-lighter').click();
   await expect(page.locator('#weight-input')).toHaveValue('20');
+});
+
+// ---- Found by the Neon code review ----
+test('Neon: every set at the top of the range is no plateau, even short of the program\'s sets', async ({ page }) => {
+  const three = sets(185, [5, 5, 5]);
+  await seeded(page, { logs: history('push-a', ...BENCH, [[7, '5', three], [5, '5', three], [2, '5', three]]) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+});
+
+test('Neon: with 10 lb as the smallest plate, the calculator loads 105 as 45 + 15 + 15', async ({ page }) => {
+  const top = sets(95, [5, 5, 5, 5]);
+  await seeded(page, { logs: history('push-a', ...BENCH, [[5, '5', top], [2, '5', top]]), settings: Object.assign({}, PPL, { smallestPlate: { lb: 10 } }) });
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#coach-yes')).toContainText('Go to 105 lb');   // the bar plus pairs of 10: 85, 105
+  await page.locator('#coach-yes').click();
+  await page.locator('.action-btn', { hasText: 'Plates' }).click();
+  await expect(page.locator('.plate-total')).toContainText('105');
+  await expect(page.locator('.plate-miss')).toHaveCount(0);
+});
+
+test('Neon: a fresh phone\'s About you opens with body weight empty, not 180', async ({ page }) => {
+  await page.goto('/seed.html');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/index.html');
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+  await page.locator('.quiz-opt', { hasText: 'Male' }).click();
+  await expect(page.locator('#quiz-bw')).toHaveValue('');
+});
+
+test('Neon: dips at body weight keep climbing reps (13 after 13, 13 offers 14)', async ({ page }) => {
+  const at = r => [dip(0, r), dip(0, r), dip(0, r)];
+  await seeded(page, { logs: history('push-a', ...DIPS, [[7, '10-12', at(12)], [5, '10-12', at(13)], [2, '10-12', at(13)]]) });
+  await page.evaluate(() => { FORGE_DATA.workouts['push-a'].exercises.find(e => e.id === 'weighted-dips-a').reps = '10-12'; });
+  await open(page, 'push-a', DIPS[1]);
+  await expect(page.locator('#coach-yes')).toContainText('Aim for 14 reps');
+  await page.locator('#coach-no').click();
+  await expect(page.locator('#reps-input')).toHaveValue('13');   // not clamped back to 12
 });
 
 // ---- Wording rules ----
