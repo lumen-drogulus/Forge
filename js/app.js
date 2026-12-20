@@ -1397,6 +1397,12 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.57', items: [
+      ['Finish banner', 'Every finished workout opens with a banner: FORGED stamps in with the one number worth knowing, like the weight you moved or how many lifts went up.'],
+      ['PR days', 'Set a record and the banner plays the hammer strike, with sound, and names each record and what it beat.'],
+      ['Calories burned', 'The recap shows about how many calories the workout burned, from the research tables for lifting, your body weight and the time. It\u2019s an estimate, so it says about.'],
+      ['PR sounds switch', 'Settings, under the vibration switch: turn the record sounds off. On iPhone the silent switch mutes them too.'],
+    ] },
     { id: 'v0.55.1', items: [
       ['Warm-up sets', 'Lighter sets before your planned weight count as warm-ups. FORGE only asks whether you want to ease in when your first set at the planned weight falls short.'],
       ['Settings stays put', 'Picking a smallest plate, a unit or a figure in Settings no longer jumps the page back to the top.'],
@@ -1537,7 +1543,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.55.1';
+  const APP_VERSION = 'v0.57';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3434,7 +3440,7 @@ Store.saveActiveWorkout({
       .sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt))
       .pop() || null;
 
-    const rows = [], notDone = [];
+    const rows = [], notDone = [], prRows = [];
     let up = 0, level = 0, down = 0, prs = 0, sets = 0;
     let loadNow = 0, loadCmpNow = 0, loadCmpThen = 0;
 
@@ -3458,6 +3464,13 @@ Store.saveActiveWorkout({
       if (weighted) loadNow += cur.vol;
 
       const before = h.sessions.filter(x => x.t < curT);
+      // v0.57: the banner names each PR against the record it beat.
+      if (row.pr) {
+        const best = before.reduce((b, x) => (!b || histBetter(x.top, b.top) ? x : b), null);
+        const g = best ? histDelta(h, 'top', best, cur) : null;
+        prRows.push({ name: exLog.name, now: row.now,
+          gain: g && g.dir === 'up' ? `${g.short.replace(/^\u2191 /, '+')} over ${histTopLabel(h.kind, best)}` : 'New record' });
+      }
       const prev = before.filter(x => x.dayId === entry.dayId).pop() || before[before.length - 1];
       if (!prev) { row.last = 'first log'; return; }
       row.last = 'last ' + histTopLabel(h.kind, prev);
@@ -3470,14 +3483,168 @@ Store.saveActiveWorkout({
 
     const loadPct = loadCmpThen > 0 ? Math.round((loadCmpNow - loadCmpThen) / loadCmpThen * 100) : null;
     const planned = (entry.exercises || []).filter(e => !e.added || e.sets.length).length;
-    return { day, metric, prevSame, rows, notDone, up, level, down, prs, sets,
+    return { day, metric, prevSame, rows, notDone, prRows, up, level, down, prs, sets,
              moves: rows.length, planned, early: notDone.length > 0, loadNow, loadPct };
+  }
+
+  // v0.57: the banner's one stat, first that fits. A drop is never celebrated.
+  function recapStat(r, entry) {
+    const vs = r.prevSame ? 'last ' + r.day.name : 'last time';
+    const compared = r.up + r.level + r.down;
+    if (r.metric === 'volume' && r.loadNow > 0 && r.loadPct > 0) {
+      return { v: `${r.loadNow.toLocaleString('en-US')} ${wUnit()} moved`, d: `\u2191 ${r.loadPct}% more than ${vs}` };
+    }
+    if (r.up > 0) {
+      return { v: `${r.up} of ${compared} ${r.metric === 'top' ? 'lifts' : 'moves'} up`,
+               d: `${r.metric === 'top' ? 'On best set' : 'By volume'} vs ${vs}` };
+    }
+    if (!r.prevSame && !r.early) return { v: `First ${r.day.name} logged`, d: `${r.sets} sets \u00b7 ${r.moves} ${r.moves === 1 ? 'move' : 'moves'}` };
+    return { v: `${r.sets} ${r.sets === 1 ? 'set' : 'sets'} done`,
+             d: `${r.moves} ${r.moves === 1 ? 'move' : 'moves'}${entry.durationMin > 0 ? ` \u00b7 ${entry.durationMin} min` : ''}` };
+  }
+
+  // v0.57: calories burned, an estimate. Active calories (what the workout
+  // added on top of sitting still): (MET - 1) x kg x hours. METs are the 2024
+  // Adult Compendium of Physical Activities codes for each kind of day:
+  // 02052 heavy lifting 5.0, 02054 multiple exercises 8-15 reps 3.5, 02022
+  // calisthenics 3.8, 02035 circuit (closest to a kettlebell day) 5.0, 02024
+  // light calisthenics 2.8. Minutes are capped at the planned length plus 30,
+  // so a phone left open on the bench doesn't add any. The body weight saved
+  // with the workout is used, so the number doesn't move when weight changes.
+  const RECAP_MET = { power: 5.0, hypertrophy: 3.5, calisthenics: 3.8, kettlebell: 5.0, core: 2.8 };
+  function recapCalories(entry, day) {
+    const saved = Store.getSettings().bodyWeight;
+    const lb = entry.bw > 0 ? entry.bw : saved > 0 ? saved : 0;
+    let min = entry.durationMin;
+    if (!(lb > 0) || !(min > 0)) return 0;
+    const planned = minutesFor(FORGE_DATA.workouts[entry.dayId], entry.size || 'normal');
+    if (planned > 0) min = Math.min(min, planned + 30);
+    const met = RECAP_MET[toneClass(day)] || 3.5;
+    return Math.round((met - 1) * (lb / LB_PER_KG) * (min / 60) / 10) * 10;
+  }
+
+  // v0.57: the finish banner at the top of every recap. Every finish: the
+  // day-colour bar fills, FORGED stamps in, one stat rises. PR days: the
+  // hammer strike from the PR screen, inside the banner, naming each record.
+  // Past recaps (the calendar) show the finished banner, no motion, no sound.
+  // The markup is the finished look; recapFx animates into it.
+  function recapBanner(r, entry, sub, past) {
+    const live = !past;
+    const pr = r.prRows.length > 0;
+    const id = live ? 'rc-clip-live' : 'rc-clip-past';
+    const mark = `
+          <div class="fx-mark rc-mark"${live ? ' id="rc-mark"' : ''}>
+            <div class="fx-glow"></div>
+            <svg viewBox="0 0 100 100" role="img" aria-label="FORGE">
+              <defs><clipPath id="${id}"><rect width="100" height="100"></rect></clipPath></defs>
+              <g class="fx-shake"><g clip-path="url(#${id})">
+                <polygon points="0,0 100,0 100,48 0,72" fill="#F5A524"></polygon>
+                <polygon class="fx-cold" points="0,0 100,0 100,48 0,72" fill="#0E0F11"></polygon>
+                <polygon points="0,76 100,52 100,100 0,100" fill="#22C3E6"></polygon>
+                <polygon class="fx-seam" points="0,72 100,48 100,52 0,76" fill="#FFF6E0"></polygon>
+                <g class="fx-swing"><g transform="rotate(-43.5 38 66.88)" fill="#0E0F11">
+                  <path d="M46.5 40.38 L156.5 39.38 L156.5 48.38 L46.5 47.38 Z"></path>
+                  <path d="M39.5 66.88 L53.5 66.88 L55 65.38 L55 35.88 L48 20.88 L45 20.88 L38 35.88 L38 65.38 Z"></path>
+                </g></g>
+              </g></g>
+            </svg>
+          </div>`;
+    let body;
+    if (pr) {
+      const shown = r.prRows.slice(0, 3), more = r.prRows.length - shown.length;
+      body = `
+        <div class="rc-prlist">
+          <div class="rc-label rc-prhead">${r.prRows.length} new personal ${r.prRows.length === 1 ? 'record' : 'records'}</div>
+          ${shown.map(p => `
+          <div class="rc-prrow">
+            <div class="rc-move"><div class="rc-prrow-name">${p.name}</div><div class="rc-prrow-gain">${p.gain}</div></div>
+            <div class="rc-prrow-v">${p.now}</div>
+          </div>`).join('')}
+          ${more > 0 ? `<div class="rc-prmore">+${more} more below</div>` : ''}
+        </div>`;
+    } else {
+      const st = recapStat(r, entry);
+      body = `
+        <div class="rc-stat">
+          <div class="rc-stat-v">${st.v}</div>
+          <div class="rc-stat-d">${st.d}</div>
+        </div>
+        ${r.early ? '' : '<div class="rc-fill" aria-hidden="true"></div>'}`;
+    }
+    return `
+        <div class="rc-banner${pr ? ' pr' : ''}"${live ? ' id="rc-banner"' : ''}>
+          <div class="rc-head">
+            ${mark}
+            <div class="rc-title-wrap">
+              <div class="rc-title">${r.early ? 'Logged' : 'Forged'}</div>
+              <div class="rc-sub">${sub}</div>
+            </div>
+          </div>
+          ${body}
+          ${live && pr ? '<canvas class="fx-sparks" id="rc-sparks"></canvas>' : ''}
+        </div>`;
+  }
+
+  // Plays the banner once per finished workout. Reduce Motion shows the
+  // finished banner at once; the PR sound still follows the Sound switch.
+  function recapFx() {
+    const bn = document.getElementById('rc-banner');
+    const mark = document.getElementById('rc-mark');
+    if (!bn || !mark) return;
+    const q = s => bn.querySelector(s);
+    const pr = bn.classList.contains('pr');
+    const snd = celebrationSoundOn();
+    fxTimers.forEach(clearTimeout); fxTimers = [];
+    if (!pr) {
+      if (REDUCE_MOTION) return;   // silent on normal days
+      fxAnim(q('.rc-fill'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 0, 650, 'cubic-bezier(.3,0,.2,1)');
+      fxFlash(fxParts(mark).seam, 650, 900);
+      fxAnim(q('.rc-title'), [{ opacity: 0, transform: 'scale(1.18)', filter: 'blur(3px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }], 620, 330, 'cubic-bezier(.2,.9,.3,1.15)');
+      fxAnim(q('.rc-stat'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 800, 300, 'ease-out');
+      return;
+    }
+    if (snd) {
+      fxLater(200, soundTap); fxLater(380, soundTap);
+      fxLater(700, () => { soundClang(1.35); soundBoom(); });
+      fxLater(1050, () => soundHiss(1.3, 1));
+    }
+    if (REDUCE_MOTION) return;
+    const p = fxParts(mark);
+    fxAnim(p.cold, [{ opacity: 0.5 }, { opacity: 0.5, offset: 700 / 980 }, { opacity: 0 }], 0, 980);
+    // Blacksmith rhythm, as on the PR screen: tap, tap, wind up, strike.
+    fxAnim(p.swing, [
+      { transform: 'rotate(26deg)', easing: 'cubic-bezier(.55,0,1,.45)' },
+      { transform: 'rotate(0deg)', offset: 200 / 980, easing: 'cubic-bezier(.2,.7,.4,1)' },
+      { transform: 'rotate(14deg)', offset: 290 / 980, easing: 'cubic-bezier(.55,0,1,.45)' },
+      { transform: 'rotate(0deg)', offset: 380 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
+      { transform: 'rotate(66deg)', offset: 560 / 980, easing: 'cubic-bezier(.6,0,1,.3)' },
+      { transform: 'rotate(0deg)', offset: 700 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
+      { transform: 'rotate(8deg)', offset: 830 / 980, easing: 'cubic-bezier(.5,0,.8,.4)' },
+      { transform: 'rotate(0deg)' }], 0, 980);
+    fxAnim(p.seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.02 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }], 200, 1000);
+    fxAnim(p.seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.02 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }], 380, 1000);
+    fxFlash(p.seam, 700, 1200);
+    fxJolt(p.shake, 700, 3.4);
+    fxAnim(p.glow, [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 0 }], 700, 1300, 'ease-out');
+    fxAnim(q('.rc-title'), [{ opacity: 0, transform: 'scale(1.4)', filter: 'blur(4px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }], 720, 380, 'cubic-bezier(.2,.9,.3,1.15)');
+    fxAnim(q('.rc-prhead'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 880, 300, 'ease-out');
+    bn.querySelectorAll('.rc-prrow, .rc-prmore').forEach((el, i) =>
+      fxAnim(el, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 900 + 150 * i, 300, 'cubic-bezier(.2,.8,.2,1)'));
+    const sparks = document.getElementById('rc-sparks');
+    fxLater(200, () => fxBurst(sparks, mark, 4, 0.45));
+    fxLater(380, () => fxBurst(sparks, mark, 5, 0.5));
+    fxLater(700, () => fxBurst(sparks, mark, 30, 1));
   }
 
   function renderComplete(el) {
     const entry = state.recapEntry;
     if (!entry) { finishAndGoHome(); return; }
     el.innerHTML = recapHtml(entry, false);
+    // Once per finished workout: going back to this screen doesn't replay it.
+    if (state.recapFxFor !== entry.completedAt) {
+      state.recapFxFor = entry.completedAt;
+      recapFx();
+    }
   }
 
   // past = opened from the calendar: no Next up, no Done (the sheet closes it),
@@ -3511,16 +3678,11 @@ Store.saveActiveWorkout({
       timeLine = diff > 0 ? `${diff} faster` : diff < 0 ? `${-diff} slower` : 'same as last';
     }
     const next = nextDay();
+    const kcal = recapCalories(entry, r.day);
 
     return `
       <div class="recap ${typeClass}${past ? ' past' : ''}">
-        <div class="rc-head">
-          <div class="rc-icon"><i class="ti ti-check"></i></div>
-          <div class="rc-title-wrap">
-            <div class="rc-title">${r.early ? 'Logged' : 'Forged'}</div>
-            <div class="rc-sub">${sub}</div>
-          </div>
-        </div>
+        ${recapBanner(r, entry, sub, past)}
 
         <div class="rc-stats">
           <div><span class="cs-v">${mins}</span><span class="cs-l">Min</span></div>
@@ -3552,6 +3714,7 @@ Store.saveActiveWorkout({
 
         <div class="rc-foot">
           ${r.loadNow > 0 && r.metric === 'volume' ? `<div><span>Load moved</span><span class="rc-fv">${r.loadNow.toLocaleString('en-US')} ${wUnit()}${r.loadPct ? ` <b class="${r.loadPct > 0 ? 'up' : 'down'}">${r.loadPct > 0 ? '↑' : '↓'} ${Math.abs(r.loadPct)}%</b>` : ''}</span></div>` : ''}
+          ${kcal > 0 ? `<div class="rc-kcal"><span>Calories burned</span><span class="rc-fv">about ${kcal} cal <i class="rc-dim">· estimate</i></span></div>` : ''}
           <div><span>Time</span><span class="rc-fv">${mins} min${timeLine ? ` <i class="rc-dim">${timeLine}</i>` : ''}</span></div>
           ${past ? '' : `<div><span>Next up</span><span class="rc-fv">${next.name} · ${next.label}</span></div>`}
         </div>
@@ -3584,6 +3747,9 @@ Store.saveActiveWorkout({
   }
 
   function finishAndGoHome() {
+    if (!document.getElementById('pr-overlay') || !document.getElementById('pr-overlay').classList.contains('active')) {
+      fxTimers.forEach(clearTimeout); fxTimers = [];   // v0.57: no hiss after Done
+    }
     resetWorkoutState();
     renderTab('home');
   }
@@ -3623,6 +3789,9 @@ Store.saveActiveWorkout({
       completedAt: completedAt,
       durationMin: durationMin
     };
+    // v0.57: the body weight on the day, for the calories estimate.
+    const bwNow = Store.getSettings().bodyWeight;
+    if (bwNow > 0) logEntry.bw = bwNow;
 
     // The session's start time is its identity (v0.52): a workout already in
     // the log is never added twice, whatever tapped Complete.
@@ -5485,10 +5654,11 @@ Store.saveActiveWorkout({
     fxAnim(document.getElementById('pr-cont'), [{ opacity: 0 }, { opacity: 1 }], 1700, 400, 'ease-out');
 
     const sparks = document.getElementById('pr-sparks');
-    fxLater(200, () => { soundTap(); fxBurst(sparks, mark, 4, 0.5); });
-    fxLater(380, () => { soundTap(); fxBurst(sparks, mark, 5, 0.55); });
-    fxLater(700, () => { soundClang(1.35); soundBoom(); fxBurst(sparks, mark, 34, 1.25); });
-    fxLater(1050, () => soundHiss(1.3, 1));
+    const snd = celebrationSoundOn();   // v0.57: the PR sounds switch
+    fxLater(200, () => { if (snd) soundTap(); fxBurst(sparks, mark, 4, 0.5); });
+    fxLater(380, () => { if (snd) soundTap(); fxBurst(sparks, mark, 5, 0.55); });
+    fxLater(700, () => { if (snd) { soundClang(1.35); soundBoom(); } fxBurst(sparks, mark, 34, 1.25); });
+    fxLater(1050, () => { if (snd) soundHiss(1.3, 1); });
     prTimer = setTimeout(dismissPR, 3400);
   }
 
@@ -6010,8 +6180,13 @@ Store.saveActiveWorkout({
             <button class="action-btn vol-test vib-toggle${restVibrateOn() ? ' on' : ''}" id="settings-vib" onclick="FORGE.toggleRestVibrate()"
               aria-pressed="${restVibrateOn()}" aria-label="Vibrate when rest ends"><i class="ti ti-device-mobile-vibration"></i> <span id="settings-vib-val">${restVibrateOn() ? 'On' : 'Off'}</span></button>
           </div>
+          <div class="settings-row">
+            <span class="settings-k">PR sounds</span>
+            <button class="action-btn vol-test vib-toggle${celebrationSoundOn() ? ' on' : ''}" id="settings-prsnd" onclick="FORGE.toggleCelebrationSound()"
+              aria-pressed="${celebrationSoundOn()}" aria-label="PR sounds"><i class="ti ti-volume"></i> <span id="settings-prsnd-val">${celebrationSoundOn() ? 'On' : 'Off'}</span></button>
+          </div>
           <div class="settings-help" id="settings-restvol-help">
-            Both save as you change them. 0 turns the sound off. Vibration is its own switch, and only buzzes while the screen is on.
+            All three save as you change them. 0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner; on iPhone the silent switch mutes them too.
           </div>
         </div>
         <button class="start-btn" onclick="FORGE.saveSettings()">Save settings</button>
@@ -6075,6 +6250,20 @@ Store.saveActiveWorkout({
     if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); }
     if (val) val.textContent = on ? 'On' : 'Off';
   }
+  // v0.57: the hammer sounds on PRs have their own switch. Absent = on.
+  function celebrationSoundOn() { return Store.getSettings().celebrationSound !== false; }
+  function toggleCelebrationSound() {
+    const settings = Store.getSettings();
+    const on = settings.celebrationSound === false;
+    settings.celebrationSound = on;
+    Store.saveSettings(settings);
+    if (on) soundTap();   // a sample, so you hear it's back
+    const btn = document.getElementById('settings-prsnd');
+    const val = document.getElementById('settings-prsnd-val');
+    if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); }
+    if (val) val.textContent = on ? 'On' : 'Off';
+  }
+
   // The zero beeps at the current level, so the slider can be set by ear.
   function testRestAlert() {
     try {
@@ -6515,6 +6704,7 @@ Store.saveActiveWorkout({
     setRestVolume,
     testRestAlert,
     toggleRestVibrate,
+    toggleCelebrationSound,
     openAddSheet,
     filterAdd,
     setAddFilter,
