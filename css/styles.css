@@ -95,7 +95,9 @@ html, body {
 }
 /* v0.61.2: fast taps on + and - zoomed the page on iPhone (double-tap zoom, which
    Safari allows whatever the viewport tag says). "manipulation" turns off only
-   that; scrolling and pinch zoom work as before. */
+   that; scrolling and pinch zoom work. Pinch zoom was off on Android until
+   v0.61.3 took user-scalable=no out of index.html. Text boxes must stay at 16px
+   or more, or Safari zooms in on them by itself. */
 html, body, button, input, select, textarea, label, summary, a, [onclick] { touch-action: manipulation; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--acc-line); outline-offset: 2px; }
@@ -107,6 +109,11 @@ button { font: inherit; color: inherit; }
   max-width: 480px;
   margin: 0 auto;
 }
+
+/* v0.61.3: the phone's storage is full and something didn't save. */
+.full-warning { flex-shrink: 0; display: flex; align-items: center; gap: 12px; margin: 8px 16px 0; padding: 10px 12px; background: var(--bg-surface); border: 2px solid var(--red-ink); border-radius: var(--radius); font-size: 14px; line-height: 1.4; color: var(--text-primary); }
+.full-warning b { color: var(--red-ink); }
+.full-warning .action-btn { flex-shrink: 0; width: auto; padding: 0 12px; }
 
 /* ===== HEADER ===== */
 .header {
@@ -978,7 +985,8 @@ button { font: inherit; color: inherit; }
 .stat-card:last-child { border-right: none; }
 .stat-label { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.3px; text-transform: uppercase; color: var(--text-muted); }
 .stat-value { font-family: var(--font-mono); font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stat-value.pr { color: var(--acc-ink); }
+.stat-value.pr { color: var(--acc-ink); white-space: normal; line-height: 1.25; }
+.stat-value .nowrap { white-space: nowrap; }
 .stat-value.trend-up { color: var(--green-ink); }
 .stat-value.trend-down { color: var(--red-ink); }
 .stat-detail { font-family: var(--font-body); font-size: 13px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1043,6 +1051,7 @@ button { font: inherit; color: inherit; }
 .load-total b { color: var(--acc-ink); font-weight: 700; font-size: 15px; }
 /* v0.61.1: an empty weight box, asked for at Save. */
 .load-need { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--red-ink); }
+.reps-need { text-align: center; }
 /* Bodyweight moves (v0.49): one signed number. The readout says which side of zero. */
 .bw-readout { margin-top: 4px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 1px; color: var(--acc-ink); white-space: nowrap; }
 .bw-readout.need { color: var(--text-secondary); font-weight: 500; font-size: 13px; }
@@ -1163,7 +1172,10 @@ button { font: inherit; color: inherit; }
 .up-next-label { flex-shrink: 0; }
 .up-next-name { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: 0.2px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .up-next-detail { flex-shrink: 0; }
-.cancel-edit-btn { width: 100%; margin-top: -6px; }
+/* v0.61.3: Cancel edit and Delete set, side by side under Update set. */
+.edit-row { display: flex; gap: 8px; }
+.edit-row .skip-btn { flex: 1; min-width: 0; }
+.delete-set-btn { color: var(--red-ink); }
 .add-set-btn { width: 100%; margin-top: 10px; }
 
 /* the generic number input (Settings still uses it) */
@@ -1860,7 +1872,7 @@ body.sandbox .header-date { display: none; }
   outline: none;
   color: var(--text-primary);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 16px;
   text-overflow: ellipsis;
 }
 .add-select:focus { border-color: var(--border-light); }
