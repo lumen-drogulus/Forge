@@ -271,6 +271,7 @@ test('68: the planned weight saves exactly on every set, even on kg', async ({ p
   await expect(page.locator('.set-indicator.done')).toHaveCount(1);
   await page.locator('#weight-input').waitFor();
   await expect(page.locator('#weight-input')).toHaveValue('83.9');
+  await page.waitForTimeout(600);   // v0.61.1: a second save within half a second is a double tap
   await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
   await expect(page.locator('.set-indicator.done')).toHaveCount(2);
   const saved = await read(page, 'activeWorkout');

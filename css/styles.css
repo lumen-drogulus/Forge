@@ -1031,6 +1031,8 @@ button { font: inherit; color: inherit; }
 .load-input:focus { color: var(--acc-ink); }
 .load-total { margin-top: 4px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; color: var(--text-muted); white-space: nowrap; }
 .load-total b { color: var(--acc-ink); font-weight: 700; }
+/* v0.61.1: an empty weight box, asked for at Save. */
+.load-need { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--red-ink); }
 /* Bodyweight moves (v0.49): one signed number. The readout says which side of zero. */
 .bw-readout { margin-top: 4px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 1px; color: var(--acc-ink); white-space: nowrap; }
 .bw-readout.need { color: var(--text-secondary); font-weight: 500; font-size: 12px; }

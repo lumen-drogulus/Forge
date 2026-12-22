@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 21, 2026 · this PR is v0.61, cache v69 (main was v0.60)
+Last updated: December 21, 2026 · this PR is v0.61.1, cache v70 (main was v0.61)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -51,6 +51,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - PH-PPL keeps curls on pull days and tricep work on push days (Dec 18; the uncle approved). Other presets had no crossover.
 - No dead bugs on any PH-PPL day (Dec 21): "Definitely plank." Plank on Heavy Pull and Back & Core, Side Plank on Calisthenics Push. Dead Bug stays in Add exercise.
 - Arnold Split and Bro Split (Dec 21, v0.61, backlog 45): both under Pick my own, never suggested by the quiz. How many days a week is "users choice". Bro always runs muscle reps ("Lock"). The name Arnold Split stays ("Keep it"); raise it at the attorney hour. This replaces the earlier no-body-part-split ruling.
+- Fix release (Dec 21, v0.61.1, from the full review): a move opens on the newest session at the same reps, on any day or program. A No to a step up or a rebuild holds for that move and weight for the next 3 workouts of it (`PROGRESSION.noSessions`). A quiz retake has Cancel in place of Skip. An empty weight box on a loaded move asks; a typed 0 saves.
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 
@@ -58,7 +59,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 
 - Main is protected. Every change is a pull request on a `claude/` branch; Jonny merges it himself. The `smoke` check must pass.
 - Two-release cap: no more than two feature releases out before Jonny checks one on his phone. Fixes are exempt.
-- Each release bumps `CACHE_VERSION` in `sw.js` and `APP_VERSION` in `js/app.js`, adds a What's new entry when a user would notice, and updates this page and `FORGE_STATE.md`.
+- Each release bumps `CACHE_VERSION` in `sw.js`, the matching `?v=` on every css and js line of `index.html`, and `APP_VERSION` in `js/app.js`, adds a What's new entry when a user would notice, and updates this page and `FORGE_STATE.md`.
 - Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. They are built from `claude/figures-src/`.
 - The uncle's copy (repo Forge-Uncle) gets a release only after Jonny's phone check and his go.
 - Neon spend cap: $15 a month through Dec 31, 2026, then $8.50. Every consult is reported to Jonny, even one that changed nothing.
@@ -86,12 +87,12 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 | `js/figures.js`, `js/moves.js`, `css/figures.css` | Animated form figures. Built output, never hand-edited |
 | `claude/figures-src/` | Figure source and generator (`build.py`) |
 | `css/styles.css`, `css/icons.css` | Look and icons |
-| `sw.js` | Service worker: network first for app code, cache first for the rest |
+| `sw.js` | Service worker (v0.61.1): the app opens from the copy on the phone, a new release downloads whole behind it and shows on the second open. Phones update only when `CACHE_VERSION` changes |
 | `manifest.json`, icons, `fonts/` | Install details and bundled fonts |
 | `tests/*.spec.js` | Playwright tests: smoke, backup, program, quiz, calendar, units, bodyweight, carry, v052 fixes, v053 progression and arm moves, one file per release since |
 | `.github/workflows/smoke.yml` | Runs the tests on every pull request |
 
-Storage keys (`forge_` prefix): `logs` (source of truth), `prs`, `settings`, `completedDays` (rebuilt from logs each boot), `activeWorkout`, `lastBackup`, `seenRelease`. Weights are stored in lb and converted for display. Full shapes are in `FORGE_STATE.md`, State shape.
+Storage keys (`forge_` prefix): `logs` (source of truth), `prs`, `settings`, `completedDays` (rebuilt from logs each boot), `activeWorkout`, `lastBackup`, `seenRelease`, `coachNo` (weight suggestions turned down, v0.61.1; not in backups). Weights are stored in lb and converted for display. Full shapes are in `FORGE_STATE.md`, State shape.
 
 ## For a Neon consult
 

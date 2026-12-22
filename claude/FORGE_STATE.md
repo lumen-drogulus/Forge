@@ -75,7 +75,7 @@ Two-release cap: no more than two releases may be out without Jonny confirming t
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
-Bump `CACHE_VERSION` in `sw.js` and `APP_VERSION` in `app.js` (the version line at the bottom of Settings, v0.51) on every release. Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
+Bump `CACHE_VERSION` in `sw.js`, the `?v=` on every css and js line of `index.html` to the same number (since v0.61.1), and `APP_VERSION` in `app.js` (the version line at the bottom of Settings, v0.51) on every release. Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
 
 Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. Change `claude/figures-src/src/`, rebuild, ship (see `claude/figures-src/README.md` and `FIGURE_GUIDE.md`).
 
@@ -103,7 +103,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
-| `sw.js` | Service worker, cache v49. Network first for app code, cache first for the rest |
+| `sw.js` | Service worker. Opens the app from the release's own cache; see v0.61.1 |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
 | Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
@@ -643,6 +643,14 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.61.1 (fix release, full review of December 21)
+
+- `sw.js` no longer asks the network first. The app's own files come from the release's cache; the network is used only for a file that isn't saved. Install fetches every file with `cache: 'reload'` and fails if `index.html` is from another release. No `skipWaiting()` on install: `registerSW()` sends `SKIP_WAITING` once the page has loaded, so a deploy shows on the second open. `index.html` asks for css and js as `?v=<cache number>` and the worker serves each number from its own cache, so releases can't mix; activate keeps the previous cache for a page still loading. `tests/v0611-sw.spec.js` fails if the numbers differ or if an app file changed without a new `CACHE_VERSION`.
+- `skipExercise()`, `goToExercise()`, `goToWarmup()` and `warmupDone()` clear `editingSetIndex`; `updateSet()` refuses an index with no set. `dropEmptySets()` runs at boot and after a restore, before the migrations; `rebuildRecords(ids, true)` then only raises the records of the moves it fixed.
+- `lastExLog()` returns the newest session at the move's rep range today, on any day (`ranSameReps()`); with none, the day's own last session, then the newest anywhere, as before. `loadReader(ex)` is the load function `progressionPlan()` used inline. Known limit: with no newer session at the same reps, an old one still wins over a newer one at other reps.
+- `forge_coachNo`: `{ [moveId]: { kind, w, reps, at } }`, written by `keepNo()`, read by `saidNo()`. `PROGRESSION.noSessions` (3) is how many workouts of the move it holds.
+- `renderTab()` ends a finished workout (`leaveRecap()`). `state.quiz.retake` turns Skip into Cancel (`quizCancel()`). `sameTap()` drops a second Save within `SAVE_TAP_MS` (500) unless a number changed. `needsWeight()` shows `#load-need`.
 
 ### v0.61 (Arnold and Bro splits)
 
