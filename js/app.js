@@ -1588,6 +1588,13 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.61.2', items: [
+      ['Everything moves', 'The demo figures, the opening logo and the PR hammer strike now play on every phone. On some iPhones they stood still.'],
+      ['Swipe to close', 'Swipe down on Tips, the plate calculator or any sheet to close it. Tapping above it and Back still work.'],
+      ['Fast taps', 'Tapping + or \u2212 quickly no longer zooms the page on iPhone.'],
+      ['Easier to read', 'Bigger small print during a workout, and the camera angles on a figure are now real buttons.'],
+      ['Demo videos', 'Six moves had a video that was gone, Explosive Push-Ups among them. They have new ones.'],
+    ] },
     { id: 'v0.61.1', items: [
       ['Opens on a weak signal', 'FORGE now opens straight from the copy on your phone, so one bar at the gym can\u2019t hold it up. A new version downloads in the background and shows the next time you open FORGE.'],
       ['Skip during an edit', 'Tapping Skip while you were changing a set could break the next move, Tracker and PRs. That\u2019s fixed, and a phone it already happened to repairs itself.'],
@@ -1779,7 +1786,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.1';
+  const APP_VERSION = 'v0.61.2';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1898,7 +1905,7 @@ Store.saveActiveWorkout({
     location.reload();
   }
 
-  // v0.57 (Jonny, for his uncle): the same new-user view in one tap from
+  // v0.57 (Jonny): the same new-user view in one tap from
   // normal Settings. Opens an empty sandbox, so the first-run screens show
   // and real localStorage is never read or written by it. Exit from the header.
   function seeAsNewUser() {
@@ -1946,12 +1953,80 @@ Store.saveActiveWorkout({
   function hidePanels() {
     const info = document.getElementById('info-panel');
     const plate = document.getElementById('plate-panel');
-    if (info) info.classList.remove('open');
-    if (plate) plate.classList.remove('open');
+    [info, plate].forEach(p => {
+      if (!p) return;
+      p.classList.remove('open');
+      settleSheet(p);          // from where a swipe left it, it slides the rest of the way out
+    });
     const bd = document.getElementById('info-backdrop');
     if (bd) bd.classList.remove('open');
     if (window.ForgeFigures) window.ForgeFigures.stopAll();
     state._sheetDate = null;
+  }
+
+  // ----- Swipe a sheet down to close it (v0.61.2) -----
+  // Works from anywhere on a sheet that is scrolled to its top. It stays out of
+  // the way of a scrolled sheet, a sideways or upward drag, sliders, and the
+  // boxes and list under an open keyboard (there, only the strip with the
+  // handle closes it). It ends in dismissPanel(), the same as Back or a tap
+  // above the sheet.
+  const SWIPE = { slop: 6, strip: 40, far: 110, part: 0.3, flick: 0.5, flickMin: 24 };
+  function settleSheet(panel) {
+    panel.style.transition = '';
+    panel.style.transform = '';
+  }
+  function swipeMayStart(panel, e) {
+    if (e.touches.length !== 1 || !panel.classList.contains('open') || panel.scrollTop > 0) return false;
+    const el = e.target;
+    if (el.closest('input[type="range"]')) return false;
+    for (let n = el; n && n !== panel; n = n.parentElement) if (n.scrollTop > 0) return false;
+    if (e.touches[0].clientY - panel.getBoundingClientRect().top < SWIPE.strip) return true;
+    if (el.closest('input, textarea, select')) return false;
+    const typing = document.activeElement && panel.contains(document.activeElement)
+      && document.activeElement.matches('input, textarea')
+      && (!window.visualViewport || parseFloat(document.documentElement.style.getPropertyValue('--kb')) > 0);
+    return !typing;
+  }
+  function setupSheetSwipe(panel) {
+    let g = null;
+    const drop = () => { if (g && g.on) settleSheet(panel); g = null; };
+    panel.addEventListener('touchstart', e => {
+      drop();
+      if (!swipeMayStart(panel, e)) return;
+      const t = e.touches[0];
+      g = { x: t.clientX, y: t.clientY, dy: 0, v: 0, at: e.timeStamp, on: false };
+    }, { passive: true });
+    // Not passive: once it is a swipe, the browser must not scroll or bounce too.
+    panel.addEventListener('touchmove', e => {
+      if (!g) return;
+      if (e.touches.length !== 1) { drop(); return; }
+      const t = e.touches[0];
+      if (!g.on) {
+        const dx = Math.abs(t.clientX - g.x), dy = t.clientY - g.y;
+        if (dx < SWIPE.slop && Math.abs(dy) < SWIPE.slop) return;   // still a tap
+        if (dy <= dx || !e.cancelable) { g = null; return; }        // up, sideways, or already scrolling
+        g.on = true;
+        g.y = t.clientY;
+        panel.style.transition = 'none';
+      }
+      if (e.cancelable) e.preventDefault();
+      const dy = Math.max(0, t.clientY - g.y), dt = e.timeStamp - g.at;
+      if (dt > 0) g.v = (dy - g.dy) / dt;
+      g.dy = dy;
+      g.at = e.timeStamp;
+      panel.style.transform = 'translateY(' + dy + 'px)';
+    }, { passive: false });
+    panel.addEventListener('touchend', e => {
+      if (!g || !g.on) { g = null; return; }
+      const far = g.dy > Math.min(SWIPE.far, (panel.offsetHeight || 400) * SWIPE.part);
+      const flick = g.v > SWIPE.flick && g.dy > SWIPE.flickMin && e.timeStamp - g.at < 80;
+      if (!far && !flick) { drop(); return; }
+      g = null;
+      panel.style.transition = '';
+      if (document.activeElement && panel.contains(document.activeElement)) document.activeElement.blur();
+      dismissPanel();
+    });
+    panel.addEventListener('touchcancel', drop);
   }
 
   function dismissPanel() {
@@ -1994,6 +2069,7 @@ Store.saveActiveWorkout({
     });
 
     trackKeyboard();
+    document.querySelectorAll('.info-panel').forEach(setupSheetSwipe);
   }
 
   // Android's keyboard slides over the page without shrinking it, so a sheet
@@ -6080,6 +6156,9 @@ Store.saveActiveWorkout({
   }
 
   // --- animation helpers
+  // v0.61.2: the opening logo, the PR celebration and the demo figures play even
+  // with Reduce Motion on (each is short, and without them the app looked
+  // broken). The setting still calms the recap banner and the What's new card.
   const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   let fxTimers = [];
   function fxLater(ms, fn) { fxTimers.push(setTimeout(fn, ms)); }
@@ -6102,7 +6181,6 @@ Store.saveActiveWorkout({
       { delay: delay, duration: dur, easing: 'linear', fill: 'forwards' });
   }
   function fxJolt(el, delay, amp) {
-    if (REDUCE_MOTION) return;
     fxAnim(el, [
       { transform: 'translate(0,0)' }, { transform: 'translate(0,' + amp + 'px)', offset: 0.18 },
       { transform: 'translate(0,' + (-amp * 0.45) + 'px)', offset: 0.45 },
@@ -6115,7 +6193,7 @@ Store.saveActiveWorkout({
   const fxSystems = [];
   let fxRaf = null, fxLast = 0;
   function fxBurst(canvas, mark, n, power) {
-    if (REDUCE_MOTION || !canvas || !mark) return;
+    if (!canvas || !mark) return;
     const host = canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const w = Math.round(host.width * dpr), h = Math.round(host.height * dpr);
@@ -6166,23 +6244,21 @@ Store.saveActiveWorkout({
     const p = fxParts(mark);
     const T = 740;   // the strike, in ms from launch
     // Open Android's launch circle into the full square, growing to full size.
-    const open = REDUCE_MOTION ? 300 : 420, ease = 'cubic-bezier(.3,0,.15,1)';
+    const open = 420, ease = 'cubic-bezier(.3,0,.15,1)';
     const svg = mark.querySelector('svg');
     fxAnim(mark, [{ transform: 'scale(.9375)' }, { transform: 'scale(1)' }], 0, open, ease);
     const morph = fxAnim(svg, [{ clipPath: 'inset(13.22% round 50%)' }, { clipPath: 'inset(0% round 0%)' }], 0, open, ease);
     // Then drop the clip, so the strike's jolt never shaves an edge.
     fxLater(open + 20, () => { if (svg) svg.style.clipPath = 'none'; if (morph) morph.cancel(); });
-    if (!REDUCE_MOTION) {
-      // Wind up while it grows: hammer lifts out of frame, the metal cools to half heat.
-      fxAnim(p.cold, [{ opacity: 0 }, { opacity: 0.45, offset: 360 / 1020 }, { opacity: 0.45, offset: T / 1020 }, { opacity: 0 }], 0, 1020);
-      fxAnim(p.swing, [
-        { transform: 'rotate(0deg)', easing: 'cubic-bezier(.45,0,.35,1)' },
-        { transform: 'rotate(58deg)', offset: 360 / 1120 },
-        { transform: 'rotate(58deg)', offset: 420 / 1120, easing: 'cubic-bezier(.55,0,.95,.35)' },
-        { transform: 'rotate(0deg)', offset: T / 1120, easing: 'cubic-bezier(.2,.7,.3,1)' },
-        { transform: 'rotate(7deg)', offset: 870 / 1120, easing: 'cubic-bezier(.5,0,.8,.4)' },
-        { transform: 'rotate(0deg)' }], 0, 1120);
-    }
+    // Wind up while it grows: hammer lifts out of frame, the metal cools to half heat.
+    fxAnim(p.cold, [{ opacity: 0 }, { opacity: 0.45, offset: 360 / 1020 }, { opacity: 0.45, offset: T / 1020 }, { opacity: 0 }], 0, 1020);
+    fxAnim(p.swing, [
+      { transform: 'rotate(0deg)', easing: 'cubic-bezier(.45,0,.35,1)' },
+      { transform: 'rotate(58deg)', offset: 360 / 1120 },
+      { transform: 'rotate(58deg)', offset: 420 / 1120, easing: 'cubic-bezier(.55,0,.95,.35)' },
+      { transform: 'rotate(0deg)', offset: T / 1120, easing: 'cubic-bezier(.2,.7,.3,1)' },
+      { transform: 'rotate(7deg)', offset: 870 / 1120, easing: 'cubic-bezier(.5,0,.8,.4)' },
+      { transform: 'rotate(0deg)' }], 0, 1120);
     // The seam stays dark until the hammer lands, then flashes white-hot and cools.
     const o = T / (T + 900);
     fxAnim(p.seam, [{ opacity: 0, fill: '#FFF8E6' }, { opacity: 0, fill: '#FFF8E6', offset: o },
@@ -6190,10 +6266,9 @@ Store.saveActiveWorkout({
       { opacity: 0.6, fill: '#FF7A1F', offset: o + 0.55 * (1 - o) }, { opacity: 0, fill: '#FF5A1F' }], 0, T + 900);
     fxJolt(p.shake, T, 2.2);
     fxAnim(p.glow, [{ opacity: 0 }, { opacity: 0.9, offset: 0.08 }, { opacity: 0 }], T, 1000, 'ease-out');
-    fxAnim(document.getElementById('splash-word'), REDUCE_MOTION
-      ? [{ opacity: 0 }, { opacity: 1 }]
-      : [{ opacity: 0, letterSpacing: '40px', paddingLeft: '40px', filter: 'blur(6px)' },
-         { opacity: 1, letterSpacing: '16px', paddingLeft: '16px', filter: 'blur(0px)' }],
+    fxAnim(document.getElementById('splash-word'), [
+      { opacity: 0, letterSpacing: '40px', paddingLeft: '40px', filter: 'blur(6px)' },
+      { opacity: 1, letterSpacing: '16px', paddingLeft: '16px', filter: 'blur(0px)' }],
       900, 520, 'cubic-bezier(.2,.8,.2,1)');
     fxAnim(document.getElementById('splash-tag'), [{ opacity: 0 }, { opacity: 1 }], 1370, 400, 'ease-out');
     fxLater(T, () => fxBurst(document.getElementById('splash-sparks'), mark, 18, 1));
@@ -6244,7 +6319,7 @@ Store.saveActiveWorkout({
     fxAnim(mark, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }], 40, 200, 'ease-out');
     fxAnim(p.cold, [{ opacity: 0.5 }, { opacity: 0.5, offset: 700 / 980 }, { opacity: 0 }], 0, 980);
     // Blacksmith rhythm: tap, tap, wind up, strike.
-    fxAnim(p.swing, REDUCE_MOTION ? [{ transform: 'rotate(0deg)' }, { transform: 'rotate(0deg)' }] : [
+    fxAnim(p.swing, [
       { transform: 'rotate(26deg)', easing: 'cubic-bezier(.55,0,1,.45)' },
       { transform: 'rotate(0deg)', offset: 200 / 980, easing: 'cubic-bezier(.2,.7,.4,1)' },
       { transform: 'rotate(14deg)', offset: 290 / 980, easing: 'cubic-bezier(.55,0,1,.45)' },
@@ -6252,13 +6327,13 @@ Store.saveActiveWorkout({
       { transform: 'rotate(66deg)', offset: 560 / 980, easing: 'cubic-bezier(.6,0,1,.3)' },
       { transform: 'rotate(0deg)', offset: 700 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
       { transform: 'rotate(8deg)', offset: 830 / 980, easing: 'cubic-bezier(.5,0,.8,.4)' },
-      { transform: 'rotate(0deg)' }], 0, REDUCE_MOTION ? 1 : 980);
+      { transform: 'rotate(0deg)' }], 0, 980);
     fxAnim(p.seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.02 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }], 200, 1000);
     fxAnim(p.seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.02 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }], 380, 1000);
     fxFlash(p.seam, 700, 1200);
     fxJolt(p.shake, 700, 3.4);
     fxAnim(p.glow, [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 0 }], 700, 1300, 'ease-out');
-    fxAnim(document.getElementById('pr-title'), REDUCE_MOTION ? [{ opacity: 0 }, { opacity: 1 }] :
+    fxAnim(document.getElementById('pr-title'),
       [{ opacity: 0, transform: 'scale(1.4)', filter: 'blur(4px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }],
       720, 380, 'cubic-bezier(.2,.9,.3,1.15)');
     fxAnim(document.getElementById('pr-lift'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 880, 300, 'ease-out');
@@ -6484,7 +6559,7 @@ Store.saveActiveWorkout({
     const backdrop = document.getElementById('info-backdrop');
 
     content.innerHTML = `
-      <div class="info-panel-title">${ex.name}</div>
+      <div class="info-panel-title">${ex.fullName || ex.name}</div>
       <div id="info-figure"></div>
       ${attachmentHTML(ex.id)}
       <div class="info-panel-tip">${ex.tip}</div>
@@ -6501,7 +6576,7 @@ Store.saveActiveWorkout({
     const slot = document.getElementById('info-figure');
     const Figs = window.ForgeFigures;
     if (Figs) Figs.stopAll();
-    const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, { name: ex.name }) : null;
+    const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, { name: ex.fullName || ex.name }) : null;
     if (!fig && slot) slot.remove();   // no figure: the tip stands alone
 
     showPanel('info-panel');

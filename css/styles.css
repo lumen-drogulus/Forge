@@ -93,6 +93,10 @@ html, body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
+/* v0.61.2: fast taps on + and - zoomed the page on iPhone (double-tap zoom, which
+   Safari allows whatever the viewport tag says). "manipulation" turns off only
+   that; scrolling and pinch zoom work as before. */
+html, body, button, input, select, textarea, label, summary, a, [onclick] { touch-action: manipulation; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--acc-line); outline-offset: 2px; }
 
@@ -419,6 +423,7 @@ button { font: inherit; color: inherit; }
   vertical-align: middle;
 }
 .mt-name .primer-tag, .mt-name .finisher-tag { margin-left: 0; }
+.wo-item-name .primer-tag, .wo-item-name .finisher-tag { font-size: 11px; letter-spacing: 0; }
 
 .size-picker {
   display: grid;
@@ -860,14 +865,14 @@ button { font: inherit; color: inherit; }
   border: var(--box-w) solid var(--border);
   border-radius: var(--radius);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 .wo-num.warmup { color: var(--acc-ink); border-color: var(--acc-line); }
 .wo-num.done { background: var(--acc); border-color: var(--acc-line); color: #0E0F11; }
 .wo-item-info { flex: 1; min-width: 0; }
 .wo-item-name { font-size: 16px; font-weight: 600; }
-.wo-item-detail { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+.wo-item-detail { font-family: var(--font-mono); font-size: 13px; color: var(--text-secondary); }
 .wo-item-status { color: var(--text-muted); font-size: 16px; }
 .wo-item.completed .wo-item-name { color: var(--text-muted); }
 .wo-item.skipped { opacity: 0.45; }
@@ -886,7 +891,7 @@ button { font: inherit; color: inherit; }
   line-height: 1;
   text-transform: uppercase;
 }
-.warmup-duration { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1.5px; color: var(--acc-ink); margin: 6px 0 10px; text-transform: uppercase; }
+.warmup-duration { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.3px; color: var(--acc-ink); margin: 6px 0 10px; text-transform: uppercase; }
 .warmup-movement { padding: 9px 0; border-top: var(--line-w) solid var(--rule); font-size: 15px; color: var(--text-soft); }
 /* v0.26: warm-up lines open their demo figure */
 .warmup-movement.tappable { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: none; border-top: var(--line-w) solid var(--rule); border-radius: 0; text-align: left; font-family: inherit; line-height: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -912,13 +917,16 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .warmup-done-btn:active, .save-set-btn:active, .complete-btn:active { filter: brightness(0.92); }
-.save-sub { font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.save-sub { font-family: var(--font-mono); font-size: 14px; font-weight: 700; letter-spacing: 0; }
 
-/* ===== EXERCISE SCREEN ===== */
+/* ===== EXERCISE SCREEN =====
+   v0.61.2: nothing a lifter reads here is under 12px on a 360px phone. Where a line was already
+   as wide as a small phone allows, the letters grew and the tracking shrank, so
+   lines break where they did before. */
 .exercise-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .exercise-header-mid { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; min-width: 0; }
-.exercise-day-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--acc-ink); }
-.exercise-position { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-secondary); }
+.exercise-day-label { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1px; text-transform: uppercase; color: var(--acc-ink); }
+.exercise-position { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.3px; text-transform: uppercase; color: var(--text-secondary); }
 .back-btn, .skip-btn {
   height: 44px;
   min-width: 44px;
@@ -954,7 +962,7 @@ button { font: inherit; color: inherit; }
   text-transform: uppercase;
   text-wrap: balance;
 }
-.exercise-params { font-family: var(--font-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); margin-top: 4px; }
+.exercise-params { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: 0.1px; text-transform: uppercase; color: var(--text-secondary); margin-top: 4px; }
 .main > .exercise-params { margin-top: 4px; }
 .exercise-actions { display: flex; gap: 6px; }
 .exercise-actions .action-btn { flex: 1; height: 40px; font-size: 14px; }
@@ -965,15 +973,17 @@ button { font: inherit; color: inherit; }
   border-top: var(--line-w) solid var(--border);
   border-bottom: var(--line-w) solid var(--border);
 }
-.stat-card { padding: 7px 0 7px 12px; border-right: var(--line-w) solid var(--border); min-width: 0; }
+.stat-card { padding: 7px 0 7px 10px; border-right: var(--line-w) solid var(--border); min-width: 0; }
 .stat-card:first-child { padding-left: 0; }
 .stat-card:last-child { border-right: none; }
-.stat-label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-muted); }
+.stat-label { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.3px; text-transform: uppercase; color: var(--text-muted); }
 .stat-value { font-family: var(--font-mono); font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat-value.pr { color: var(--acc-ink); }
 .stat-value.trend-up { color: var(--green-ink); }
 .stat-value.trend-down { color: var(--red-ink); }
-.stat-detail { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-detail { font-family: var(--font-body); font-size: 13px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 340px) { .stat-detail { font-size: 11px; } }
 
 .set-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); }
 .bw-btn {
@@ -992,9 +1002,9 @@ button { font: inherit; color: inherit; }
 .load-block { display: flex; flex-direction: column; gap: 8px; }
 .load-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* v0.52: why the first set opens where it does */
-.prog-note { font-size: 12px; line-height: 1.35; color: var(--text-secondary); text-align: center; }
+.prog-note { font-size: 13px; line-height: 1.35; color: var(--text-secondary); text-align: center; }
 .load-center { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.load-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); }
+.load-label { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-muted); }
 .load-adj, .reps-adj {
   flex-shrink: 0;
   display: flex;
@@ -1029,13 +1039,13 @@ button { font: inherit; color: inherit; }
   padding: 0;
 }
 .load-input:focus { color: var(--acc-ink); }
-.load-total { margin-top: 4px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; color: var(--text-muted); white-space: nowrap; }
-.load-total b { color: var(--acc-ink); font-weight: 700; }
+.load-total { margin-top: 4px; font-family: var(--font-mono); font-size: 14px; letter-spacing: 0; color: var(--text-secondary); white-space: nowrap; }
+.load-total b { color: var(--acc-ink); font-weight: 700; font-size: 15px; }
 /* v0.61.1: an empty weight box, asked for at Save. */
 .load-need { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--red-ink); }
 /* Bodyweight moves (v0.49): one signed number. The readout says which side of zero. */
 .bw-readout { margin-top: 4px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 1px; color: var(--acc-ink); white-space: nowrap; }
-.bw-readout.need { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+.bw-readout.need { color: var(--text-secondary); font-weight: 500; font-size: 13px; }
 .bw-readout.flash { color: var(--red-ink); animation: bw-shake .3s; }
 @keyframes bw-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 /* v0.49.1: a full-width row right under the weight box, big and lit, so it's
@@ -1054,7 +1064,7 @@ button { font: inherit; color: inherit; }
 .angle-pick { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .angle-btn { height: 48px; background: none; border: var(--box-w, 1px) solid var(--border); border-radius: var(--radius); color: var(--text-secondary); font-family: var(--font-mono); font-size: 14px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; touch-action: manipulation; }
 .angle-btn.on { background: var(--acc-tint); border-color: var(--acc-line); color: var(--acc-ink); }
-.angle-help { margin-top: 6px; font-size: 12px; line-height: 1.35; color: var(--text-secondary); }
+.angle-help { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--text-secondary); }
 .hist-row.incline .hist-row-top { color: var(--text-secondary); }
 .load-bw { font-family: var(--font-mono); font-weight: 800; font-size: 56px; line-height: 1.15; color: var(--text-secondary); }
 .reps-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
@@ -1104,22 +1114,22 @@ button { font: inherit; color: inherit; }
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0 8px;
+  padding: 0 5px;
   background: var(--bg-surface);
 }
 .set-indicator.done { background: var(--bg-card); }
 .set-indicator.current { background: var(--bg-elevated); box-shadow: inset 0 -2px 0 var(--acc-line); }
 .set-indicator.editing { box-shadow: inset 0 0 0 1px var(--acc-line); }
-.si-label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+.si-label { font-family: var(--font-display); font-weight: 600; font-size: 14px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
 .set-indicator.done .si-label { color: var(--text-soft); }
 .set-indicator.current .si-label { color: var(--acc-ink); }
-.si-data { font-family: var(--font-mono); font-size: 12px; color: var(--border-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si-data { font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: 0.2px; color: var(--border-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-indicator.done .si-data { color: var(--text-secondary); }
 .set-indicator.current .si-data { color: var(--text-primary); }
 
 .rest-timer { display: flex; flex-direction: column; gap: 6px; }
 .rest-timer-top { display: flex; align-items: center; gap: 8px; }
-.rest-timer-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); }
+.rest-timer-label { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-muted); }
 .rest-timer-display { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--text-secondary); }
 .rest-timer.active .rest-timer-display { color: var(--acc-ink); }
 .rest-spacer { flex: 1; }
@@ -1130,7 +1140,7 @@ button { font: inherit; color: inherit; }
   border: var(--box-w) solid var(--border);
   border-radius: var(--radius);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-soft);
   cursor: pointer;
@@ -1145,13 +1155,13 @@ button { font: inherit; color: inherit; }
   align-items: baseline;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 1px;
+  font-size: 12px;
+  letter-spacing: 0;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 .up-next-label { flex-shrink: 0; }
-.up-next-name { flex: 1; min-width: 0; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.up-next-name { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: 0.2px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .up-next-detail { flex-shrink: 0; }
 .cancel-edit-btn { width: 100%; margin-top: -6px; }
 .add-set-btn { width: 100%; margin-top: 10px; }
@@ -1733,7 +1743,7 @@ body.sandbox .header-date { display: none; }
 
 /* ===== v0.55: coaching pop-ups and welcome back (reuse the What's new overlay and card) ===== */
 .coach-card { display: flex; flex-direction: column; }
-.stat-drop { color: var(--acc-ink); font-size: 11px; }
+.stat-drop { color: var(--acc-ink); font-size: 13px; }
 .coach-card .quiz-opt-label { font-size: 18px; }
 .coach-why { margin: 0 0 14px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--text-soft); background: var(--bg-elevated, #1D2025); border: var(--box-w) solid var(--rule); border-radius: var(--radius); }
 .coach-why-k { display: block; margin-bottom: 3px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--amber-ink); }
@@ -1866,7 +1876,7 @@ body.sandbox .header-date { display: none; }
 .cardio-row { display: grid; grid-template-columns: 1fr 132px 1fr; align-items: baseline; gap: 12px; }
 .cardio-row .load-label { text-align: right; }
 .cardio-input { width: 100%; }
-.cardio-unit { font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); }
+.cardio-unit { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-muted); }
 
 .vib-toggle { color: var(--text-muted); min-width: 92px; justify-content: center; }
 .vib-toggle.on { color: var(--text-primary); border-color: var(--border-light); }
