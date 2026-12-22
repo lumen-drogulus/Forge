@@ -649,7 +649,7 @@ Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTe
 
 ### v0.61.5 (one question reworded)
 
-- Question 1 of the feedback email says where the phone type came from: "FORGE detected that your phone is an Android. Is that correct, and which model is it?" (Jonny, Dec 22). When it can't tell, it asks which phone. No What's new note.
+- Question 1 of the feedback email says where the phone type came from: "FORGE detected that your phone is an Android. Is that correct, and which model is it?" (Jonny, Dec 22). When it can't tell, it asks which phone. Every version needs a What's new entry (tests/backup.spec.js checks it).
 
 ### v0.61.4 (feedback from web testers)
 
