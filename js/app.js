@@ -1439,6 +1439,11 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.58', items: [
+      ['Set 1 opens on your top set', 'If you open heavy and back off, set 1 now opens on the heaviest weight you hit for your target reps in at least 2 of your last 3 sessions. One rough day or one lucky set doesn\u2019t change it. Straight sets work as before.'],
+      ['Your top set can move up', 'Hit the top of the rep range at that weight two sessions in a row and you get the offer to go up, even if your other sets are lighter.'],
+      ['Back off when you need it', 'Set 2 stays at your top weight. If you miss your target reps, you get the option to drop to your usual back-off weight.'],
+    ] },
     { id: 'v0.57.3', items: [
       ['Planks in, dead bugs out', 'Plank replaces Dead Bug on Heavy Pull and Back & Core. Side Plank replaces it on Calisthenics Push. Both are timed.'],
       ['Dead Bug is still here', 'Find it in Add exercise, under More moves. Your past dead bug sets and records are kept.'],
@@ -1608,7 +1613,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.57.3';
+  const APP_VERSION = 'v0.58';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3044,20 +3049,20 @@ Store.saveActiveWorkout({
       body = s.bwStrength ? `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
-      <p class="quiz-sub coach-body">${T.bodyStrength(s.hi)}</p>
+      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTopStrength(s.hi) : T.bodyStrength(s.hi)}</p>
       ${coachWhy(T.why)}
       <p class="coach-note" id="coach-note">${T.noteStrength}</p>
       <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yesStrength(`${fmtLoad(shownW(s.to))} ${wUnit()}`)} <i class="ti ti-check"></i></button>
       <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.noStrength}</button>` : s.bwReps ? `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-overlay-title">${T.titleBw}</h2>
-      <p class="quiz-sub coach-body">${T.bodyBw(s.hi)}</p>
+      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTop(s.hi, from) : T.bodyBw(s.hi)}</p>
       ${coachWhy(T.why)}
       <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yesBw(s.reps)} <i class="ti ti-check"></i></button>
       <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.noBw(s.hi)}</button>` : `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
-      <p class="quiz-sub coach-body">${s.hi > s.lo ? T.bodyRange(s.hi, from) : T.body(s.hi, from)}</p>
+      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTop(s.hi, from) : s.hi > s.lo ? T.bodyRange(s.hi, from) : T.body(s.hi, from)}</p>
       ${coachWhy(T.why)}
       ${note ? `<p class="coach-note" id="coach-note">${note}</p>` : ''}
       <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yes(to)} <i class="ti ti-check"></i></button>
@@ -3102,18 +3107,23 @@ Store.saveActiveWorkout({
     const taken = log.coach && log.coach.take ? log.coach : null;
     const added = isAddedMove(ex);
     const bwOnly = !added && (ex.weightMode === 'bw' || isBwMove(ex));
-    const wantReps = taken ? taken.reps : prog.reps;
+    let wantReps = taken ? taken.reps : prog.reps;
     const wantW = bwOnly ? null : taken ? taken.w : added ? prog.signed : prog.weight;
     // v0.55.1: the check is on the first working set. Warm-ups before it
     // (warmUpLighter) don't count, so a light set then a short set at the
     // planned weight still asks; once a working set has passed, nothing does.
     const loadOf = x => bwOnly ? 0 : added ? signedLoadOf(x) : (Number(enteredOf(x, ex)) || 0);
-    if (wantW !== null && log.sets.slice(0, -1).some(x => !warmUpLighter(ex, loadOf(x), wantW, added))) return;
+    // v0.58: with a usual back-off weight, later sets that stay at the top
+    // weight are checked too, against the bottom of the range: the back-off is
+    // offered once the target reps are missed.
+    const later = wantW !== null && log.sets.slice(0, -1).some(x => !warmUpLighter(ex, loadOf(x), wantW, added));
+    if (later && prog.backOff === null) return;
     if (wantW === null && log.sets.length !== 1) return;
     const set = log.sets[log.sets.length - 1];
     // v0.57.2: an incline or decline set is only weighed against a plan on the same angle.
     if (angleOf(set) !== (prog.angle || '')) return;
     const got = parseInt(set.reps) || 0;
+    if (later) wantReps = Math.min(wantReps, (repRange(ex.reps) || { lo: 1 }).lo);
     if (!(got > 0) || !(wantReps > 0) || got >= wantReps) return;
     const gotW = loadOf(set);
     if (wantW !== null && gotW > wantW + 0.25) return;
@@ -3128,19 +3138,22 @@ Store.saveActiveWorkout({
     let lighter = null;
     if (added) { if (gotW > 0.01) lighter = Math.max(0, signedDown(shownGot)); }
     else if (!bwOnly && gotW > 0) lighter = loadDown(ex, shownGot);
+    // v0.58: their own back-off weight beats one step down, assist included.
+    let toW = lighter !== null ? storedW(lighter) : null;
+    if (prog.backOff !== null && warmUpLighter(ex, prog.backOff, gotW, added)) toW = prog.backOff;
     const aim = Math.max(got + 1, range.lo);
-    if (lighter === null && !(aim < wantReps) && total < 3) return;   // nothing to offer (v0.55, Neon review)
+    if (toW === null && !(aim < wantReps) && total < 3) return;   // nothing to offer (v0.55, Neon review)
     const T = COACH_TEXT.down;
     const showW = !bwOnly && !(added && Math.abs(gotW) < 0.01) ? coachW(ex, gotW) : null;
-    const kind = isBarbell(ex) ? 'bar' : isPaired(ex) || ((MOVES[ex.id] || {}).equip || []).indexOf('dumbbell') >= 0 ? 'dumbbells' : added ? 'added' : 'other';
-    state.coachDownOffer = { ex: state.currentExerciseIndex, id: ex.id, w: lighter !== null ? storedW(lighter) : null, reps: aim, at: log.sets.length };
+    const kind = isBarbell(ex) ? 'bar' : isPaired(ex) || ((MOVES[ex.id] || {}).equip || []).indexOf('dumbbell') >= 0 ? 'dumbbells' : added ? (toW !== null && toW < -0.01 ? 'assist' : 'added') : 'other';
+    state.coachDownOffer = { ex: state.currentExerciseIndex, id: ex.id, w: toW, reps: aim, at: log.sets.length };
     const opt = (choice, label, sub) => `<button class="quiz-opt" id="coach-down-${choice}" onclick="FORGE.coachDownAnswer('${choice}')"><span class="quiz-opt-label">${label}</span><span class="quiz-opt-sub">${sub}</span></button>`;
     coachOverlay('coach-down-overlay', `
-      <div class="release-tag">${T.tag}</div>
+      <div class="release-tag">${later ? T.tagLater(log.sets.length) : T.tag}</div>
       <h2 class="release-title" id="coach-down-overlay-title">${T.title}</h2>
       <p class="quiz-sub coach-body">${showW ? T.body(got, wantReps, showW) : T.bodyBw(got, wantReps)}</p>
       <div class="quiz-opts">
-        ${lighter !== null ? opt('lighter', T.lighter(coachW(ex, storedW(lighter))), T.lighterSub(wantReps, kind)) : ''}
+        ${toW !== null ? opt('lighter', T.lighter(coachW(ex, toW)), T.lighterSub(wantReps, kind)) : ''}
         ${aim < wantReps ? opt('reps', T.fewerReps(aim), T.fewerRepsSub(showW)) : ''}
         ${total >= 3 ? opt('sets', T.fewerSets(total - 1, total), T.fewerSetsSub) : ''}
       </div>
@@ -3922,7 +3935,9 @@ Store.saveActiveWorkout({
     const logEntry = {
       ...state.activeWorkoutLog,
       // v0.55: the coaching choices (coach, coachDown, fewerSets) are session-only too.
-      exercises: state.activeWorkoutLog.exercises.map(({ moreSets, fewerSets, coach, coachDown, ...rest }) => rest),
+      exercises: state.activeWorkoutLog.exercises.map(({ moreSets, fewerSets, coach, coachDown, ...rest }) =>
+        // v0.58: only an accepted new weight is kept, so the next opening weight can follow it.
+        (coach && coach.take && !coach.bwReps && rest.sets && rest.sets.length ? { ...rest, coached: { kind: coach.kind, w: coach.w } } : rest)),
       completedAt: completedAt,
       durationMin: durationMin
     };
@@ -4458,8 +4473,12 @@ Store.saveActiveWorkout({
   // Dips and pull-ups (moves that start on BW+) get the same rules on the
   // added weight, assist counting as negative. No deload, and no lighter
   // suggestion below body weight. Other bodyweight moves get reps only.
+  // v0.58, the top set (Jonny, Dec 21): someone who opens heavy and backs off
+  // (one pull-up set at 40 assist, three at 60) opens on the 40, not on the
+  // weight most sets used. See topSetPlan(). Straight sets read as before.
   // Every number the rule uses is in PROGRESSION, so it can change in one place.
   const PROGRESSION = {
+    topWindow: 3, topHits: 2,        // v0.58: the heaviest weight hit in 2 of the last 3 sessions
     stepLb: 5, stepKg: 2.5,          // dumbbells, machines, cables, added weight
     inferSlack: 2,                   // old logs have no range: reps this far outside it mean it changed
     epleyCap: 12,
@@ -4618,6 +4637,64 @@ Store.saveActiveWorkout({
              inRange: same !== null ? same : !work.some(out) };
   }
 
+  // ----- The top set (v0.58) -----
+  // One session's standard sets with their loads (lb, signed on dips and
+  // pull-ups), read for the opening weight. null = none, or it ran another
+  // rep range (the logged target; on logs from before v0.52, no set near it).
+  //   top     the heaviest weight that got the target reps (the bottom of the
+  //           range or more), or null
+  //   varied  not straight sets: it backed off after its heaviest set, or most
+  //           sets were lighter than the heaviest
+  function readTopSet(ex, exLog, range, load, added) {
+    const sets = ((exLog && exLog.sets) || [])
+      .filter(x => x && !x.cardio && !angleOf(x) && (parseInt(x.reps) || 0) > 0 && isFinite(load(x)))
+      .map(x => ({ w: load(x), reps: parseInt(x.reps) || 0 }));
+    if (!sets.length) return null;
+    const was = repRange(exLog.target);
+    if (was && (was.lo !== range.lo || was.hi !== range.hi)) return null;
+    const near = r => !!was || r <= range.hi + PROGRESSION.inferSlack;
+    if (!sets.some(x => x.reps >= range.lo - PROGRESSION.inferSlack && near(x.reps))) return null;
+    const hits = sets.filter(x => x.reps >= range.lo && near(x.reps)).map(x => x.w);
+    const max = Math.max(...sets.map(x => x.w));
+    return { sets: sets, top: hits.length ? Math.max(...hits) : null, coached: exLog.coached || null,
+             varied: backOffSets(ex, sets, max, added).length > 0 || workingLoad(sets, x => x.w) < max - 0.25 };
+  }
+  // The sets after the first one at `top` that were a loadable step or more
+  // lighter. Lighter sets before it are warm-ups and never count.
+  function backOffSets(ex, sets, top, added) {
+    const first = sets.findIndex(x => x.w >= top - 0.25);
+    return first < 0 ? [] : sets.slice(first + 1).filter(x => warmUpLighter(ex, x.w, top, added));
+  }
+  const atTop = (sets, top) => sets.filter(x => x.w >= top - 0.25);
+
+  // Where set 1 opens for a lifter whose sets vary, or null for straight sets
+  // (and with too little history), where last time's working weight stands.
+  //   w        the heaviest weight that got the target reps in at least 2 of
+  //            the last 3 sessions, so one bad day or one lucky set changes
+  //            nothing. A new weight accepted last time and hit counts at once.
+  //            Never lighter than what most of last time's sets used.
+  //   reps     the first set at w, the last time it was used
+  //   backOff  the weight they drop to after it, when at least 2 of those
+  //            sessions put as many sets there as at the top; else null
+  // s is last time as readSession() read it.
+  function topSetPlan(ex, range, load, added, s) {
+    let win = moveSessions(ex.id).map(x => readTopSet(ex, x.exLog, range, load, added)).filter(Boolean).slice(-PROGRESSION.topWindow);
+    // An accepted rebuild starts the count again, so it isn't undone next time.
+    const reb = win.map(x => !!x.coached && x.coached.kind === 'deload').lastIndexOf(true);
+    if (reb > 0) win = win.slice(reb);
+    if (!win.some(x => x.varied)) return null;
+    const hits = win.map(x => x.top).filter(w => w !== null).sort((a, b) => b - a);
+    const last = win[win.length - 1];
+    let w = hits.length >= PROGRESSION.topHits ? hits[PROGRESSION.topHits - 1] : null;
+    if (last.coached && last.top !== null && last.top >= last.coached.w - 0.25) w = w === null ? last.coached.w : Math.max(w, last.coached.w);
+    if (w === null) return null;
+    if (s.w > w && !(last.varied && s.work.length < 2)) w = s.w;
+    const used = win.filter(x => atTop(x.sets, w).length);
+    const backs = used.map(x => ({ n: atTop(x.sets, w).length, off: backOffSets(ex, x.sets, w, added) })).filter(b => b.off.length >= b.n);
+    return { w: w, reps: used.length ? atTop(used[used.length - 1].sets, w)[0].reps : range.lo,
+             backOff: backs.length >= PROGRESSION.topHits ? workingLoad(backs[backs.length - 1].off, x => x.w) : null };
+  }
+
   // null = no plan (no history, no range, cardio, holds, carries): the old
   // prefill stands. Otherwise:
   //   weight   lb for the weight box, or null to leave it alone
@@ -4625,7 +4702,9 @@ Store.saveActiveWorkout({
   //   reps, note
   //   up       { to, reps } a 2-for-2 step up to offer, or null
   //   deload   { to, reps } a stall deload to offer, or null
-  //   work     last time's working weight (lb, signed on dips and pull-ups)
+  //   work     the weight set 1 opens on (lb, signed on dips and pull-ups):
+  //            last time's working weight, or the top set's (v0.58)
+  //   backOff  the usual back-off weight after a top set, or null (v0.58)
   function progressionPlan(ex, dayId) {
     if (!ex || isCardio(ex) || ex.trackMode === 'time' || ex.timed) return null;
     const range = repRange(ex.reps);
@@ -4641,14 +4720,20 @@ Store.saveActiveWorkout({
     const on = angle === 'incline' ? ' on an incline' : angle === 'decline' ? ' on a decline' : '';
     const s = readSession(exLog, range, load, angle);
     if (!s) return null;
-    const top = s.w;
+    const varied = bwLoad || angle ? null : topSetPlan(ex, range, load, added, s);
+    const top = varied ? varied.w : s.w;
+    const firstReps = varied ? varied.reps : s.work[0];
     const clamp = r => Math.min(range.hi, Math.max(range.lo, r));
     const unit = wUnit();
     const shown = lb => Math.round(shownW(lb) * 10) / 10;
-    const plan = { weight: null, signed: added ? top : null, reps: range.lo, note: '', up: null, deload: null, work: top };
+    const plan = { weight: null, signed: added ? top : null, reps: range.lo, note: '', up: null, deload: null, work: top, backOff: varied ? varied.backOff : null };
     if (angle) plan.angle = angle;
 
-    if (s.changed) {
+    // A logged target decides. On older logs a top set in range does too.
+    if (s.changed && !(varied && !repRange(exLog.target))) {
+      const top = s.w;   // worked out from last time, as before
+      if (added) plan.signed = top;
+      plan.work = top; plan.backOff = null;
       // Epley, capped at 12 reps either side: past that it overstates badly (see E1RM_REP_LIMIT).
       const e = r => 1 + Math.min(r, PROGRESSION.epleyCap) / 30;
       if (!bwLoad && !added && top > 0) plan.weight = storedW(loadFloor(ex, shown(top) * e(s.best) / e(range.lo)));
@@ -4664,15 +4749,18 @@ Store.saveActiveWorkout({
     const strength = !!day && day.type === 'power' && range.hi <= PROGRESSION.bwAddMaxReps;
     const repClimb = atBw && !strength;
     // Climbing reps past the range (accepted "one more rep") isn't clamped back down.
-    plan.reps = repClimb ? Math.max(range.lo, s.work[0]) : clamp(s.work[0]);
+    plan.reps = repClimb ? Math.max(range.lo, firstReps) : clamp(firstReps);
     // The same weight keeps last time's exact stored number, so kg rounding can't drift it.
     if (!bwLoad && !added && top > 0) plan.weight = top;
-    plan.note = bwLoad ? `Last time ${s.work[0]} reps${on}. Beat it`
-      : `Last time ${added ? coachW(ex, top) : fmtLoad(shown(top)) + ' ' + unit} \u00d7 ${s.work[0]}${on}. Beat it`;
+    // Opening on another weight than the Last time card shows says why (v0.58).
+    plan.note = varied && Math.abs(top - s.w) >= 0.25 ? COACH_TEXT.note.topSet(coachW(ex, top), firstReps)
+      : bwLoad ? `Last time ${s.work[0]} reps${on}. Beat it`
+      : `Last time ${added ? coachW(ex, top) : fmtLoad(shown(top)) + ' ' + unit} \u00d7 ${firstReps}${on}. Beat it`;
     if (bwLoad || angle || (!added && !(top > 0))) return plan;
 
     const need = repClimb ? Math.max(range.hi, plan.reps) : range.hi;
-    if (upReady(ex, range, load, top, need)) {
+    const up = upReady(ex, range, load, top, need, added);
+    if (up) {
       if (repClimb) {
         // Dips and pull-ups at body weight: one more rep, not added weight (approved copy).
         plan.up = { to: 0, reps: need + 1, hi: need, lo: range.lo, bwReps: true };
@@ -4682,8 +4770,9 @@ Store.saveActiveWorkout({
         const to = added ? signedUp(shown(top)) : loadUp(ex, shown(top));
         plan.up = { to: storedW(to), reps: range.lo, hi: range.hi, lo: range.lo };
       }
+      if (up === 'top') plan.up.topSet = true;
     } else if (!added) {
-      const d = stallDeload(ex, range, load, top, shown);
+      const d = stallDeload(ex, range, load, top, shown, !!varied);
       if (d) plan.deload = { to: storedW(d.to), reps: range.lo, hi: range.hi, lo: range.lo };
     }
     return plan;
@@ -4691,14 +4780,24 @@ Store.saveActiveWorkout({
 
   // v0.55, rule 2: the last two sessions of the move, anywhere, each at this
   // working weight and range, with at least today's sets, all at the top.
-  function upReady(ex, range, load, top, need) {
+  // v0.58: a session that opens on this weight and backs off counts on its top
+  // sets alone: all of them at the top of the range, or any one of them when
+  // it did as many back-off sets. Returns false, 'all' (every set) or 'top'.
+  function upReady(ex, range, load, top, need, added) {
     const n = PROGRESSION.upSessions;
     const last = moveSessions(ex.id).slice(-n);
     if (last.length < n) return false;
-    return last.every(x => {
+    let how = 'all';
+    const ok = last.every(x => {
       const s = readSession(x.exLog, range, load);
-      return !!s && s.inRange && Math.abs(s.w - top) < 0.25 && s.work.length >= ex.sets && s.work.every(r => r >= need);
+      if (s && s.inRange && Math.abs(s.w - top) < 0.25 && s.work.length >= ex.sets && s.work.every(r => r >= need)) return true;
+      const t = readTopSet(ex, x.exLog, range, load, added);
+      if (!t) return false;
+      const at = atTop(t.sets, top), off = backOffSets(ex, t.sets, top, added);
+      how = 'top';
+      return at.length > 0 && off.length > 0 && (at.every(y => y.reps >= need) || (at.length <= off.length && at.some(y => y.reps >= need)));
     });
+    return ok && how;
   }
 
   // v0.53, rule 4: a stall, and where it would drop to. null = no stall (or no
@@ -4708,12 +4807,21 @@ Store.saveActiveWorkout({
   // drop sets don't count) and per set, so a 3-set day and a 4-set day of the
   // same move compare fairly. A stall is no gain from one session to the next,
   // twice running: a bad day that you bounce back from is not a stall.
-  function stallDeload(ex, range, load, top, shown) {
+  // v0.58: for a lifter who opens heavy and backs off, the reps counted are all
+  // those at the top weight, so adding a second set there is a gain.
+  function stallDeload(ex, range, load, top, shown, varied) {
     const n = PROGRESSION.stallSessions;
     const last = moveSessions(ex.id).slice(-n);
     if (last.length < n) return null;
     const perSet = [];
     for (const x of last) {
+      if (varied) {
+        const t = readTopSet(ex, x.exLog, range, load, false);
+        const at = t ? atTop(t.sets, top) : [];
+        if (!at.length || at.some(y => y.w > top + 0.25)) return null;   // the weight or the range moved
+        perSet.push(at.reduce((a, y) => a + y.reps, 0));
+        continue;
+      }
       const s = readSession(x.exLog, range, load);
       if (!s || !s.inRange || Math.abs(s.w - top) >= 0.25) return null;   // the weight or the range moved
       perSet.push(s.work.reduce((a, r) => a + r, 0) / s.work.length);
@@ -4721,8 +4829,9 @@ Store.saveActiveWorkout({
     for (let i = 1; i < perSet.length; i++) if (perSet[i] > perSet[i - 1] + 1e-9) return null;   // a gain: keep going
     // Every set at the top of the range last time is no plateau, even short of
     // the program's sets (v0.55, Neon review).
-    const lastS = readSession(last[last.length - 1].exLog, range, load);
-    if (lastS && lastS.work.every(r => r >= range.hi)) return null;
+    const lastAt = varied ? atTop(readTopSet(ex, last[last.length - 1].exLog, range, load, false).sets, top).map(y => y.reps)
+      : (readSession(last[last.length - 1].exLog, range, load) || { work: [0] }).work;
+    if (lastAt.every(r => r >= range.hi)) return null;
     const now = shown(top);
     let to = loadNearest(ex, now * PROGRESSION.deload);
     if (to >= now - 1e-9) to = loadDown(ex, now);   // the loadable weight just below
