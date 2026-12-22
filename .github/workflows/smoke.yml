@@ -6,7 +6,7 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 20   # the suite runs ~10 min since v0.57 (171 tests, one worker)
+    timeout-minutes: 40   # the suite took 16 min at v0.60 (one worker)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 21, 2026 · this PR is v0.61, cache v69, built on v0.59 (PR #53). The opening-weight rule (PR #54) goes in between
+Last updated: December 21, 2026 · this PR is v0.61, cache v69 (main was v0.60)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -45,6 +45,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - "Each side" reps become a property of the move before any custom program builder.
 - Progression (Dec 18, ledger 87 to 89): small lifts earn the jump with reps: isolations 12-15, dumbbell presses and rows 8-12. A stall is 3 sessions at the same weight with no gain in reps per set; the fix is about 10% off, loadable. Typed weights are kept as typed.
 - Suggest-only (Dec 19, backlog 13 and 16): the app never changes a number for the lifter. It opens on last time's working weight and reps and suggests on a pop-up: up after two sessions at the top (ACSM 2-for-2), a rebuild after a stall, an ease-in when a first set at the planned weight falls short (a lighter first set is a warm-up and asks nothing, Dec 20). No time-off cut: "the best way for this app to react is giving praise for coming back." Welcome back on opening the app after time away, never a count of days. Pop-up wording approved Dec 19 (js/coach-text.js).
+- Opening weight (Dec 21, backlog 44): "the issue with the pull-ups today would expand across any exercise." A lifter who opens heavy and backs off opens on the top set: the heaviest weight that got the target reps in at least 2 of the last 3 sessions. One bad day or one lucky set changes nothing. The step up reads the top set; set 2 stays there, and the back-off weight is offered only once reps are missed. Straight sets are unchanged. The Last time card still shows the weight most sets used (backlog 17 needs a mockup first).
 - Plate math (Dec 19, backlog 3): barbell suggestions are the bar plus real plate pairs; Settings has a smallest plate, default 5 lb (2.5 kg). Dumbbells keep 5 lb steps.
 - Dips and pull-ups at body weight (Dec 19): suggest one more rep, "unless it's on a split day where added weight makes more sense" (power day, low rep target). Session-length nudge (next release): no pop-up when already on Light.
 - PH-PPL keeps curls on pull days and tricep work on push days (Dec 18; the uncle approved). Other presets had no crossover.
