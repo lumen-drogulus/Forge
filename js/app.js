@@ -1839,7 +1839,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.4';
+  const APP_VERSION = 'v0.61.5';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.

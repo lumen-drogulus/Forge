@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 22, 2026 · this PR is v0.61.4, cache v73 (main was v0.61.3)
+Last updated: December 22, 2026 · this PR is v0.61.5, cache v74 (main was v0.61.4)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 

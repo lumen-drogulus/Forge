@@ -119,8 +119,8 @@ const COACH_TEXT = {
     intro: 'One line each is plenty, and "nothing" is a fine answer.',
     // phone: 'iPhone', 'iPad', 'Android', or '' when the app can't tell.
     questions: (phone) => [
-      phone ? `Your phone: ${phone}. Which model, if you know it?`
-            : 'Your phone: iPhone or Android? And the model, if you know it:',
+      phone ? `FORGE detected that your phone is an ${phone}. Is that correct, and which model is it?`
+            : 'Which phone do you have, iPhone or Android, and which model is it?',
       'How long have you been lifting?',
       'Setting it up: was anything unclear before you got to your first workout?',
       'During the workout: where did you get stuck or confused? Which screen, what did you tap, and what did you expect?',

@@ -61,16 +61,16 @@ test('the button opens an email to FORGE with the subject and every question in 
   await finish(page, { ua: UA.iPhone, touch: 5 });
   const m = await mail(page);
   expect(m.to).toBe(TO);
-  expect(m.subject).toBe('FORGE feedback: Heavy Push (v0.61.4)');
+  expect(m.subject).toMatch(/^FORGE feedback: Heavy Push \(v[\d.]+\)$/);
   const lines = m.body.split('\r\n');
   expect(m.body.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);   // every line break is CR LF
   const asked = lines.filter(l => /^\d\. /.test(l));
   expect(asked.map(l => l[0])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
   asked.forEach(q => expect(lines[lines.indexOf(q) + 1]).toBe(''));   // a line to type on
-  expect(asked[0]).toBe('1. Your phone: iPhone. Which model, if you know it?');
+  expect(asked[0]).toBe('1. FORGE detected that your phone is an iPhone. Is that correct, and which model is it?');
   // What the app fills in, and nothing else about the person.
   expect(lines[lines.length - 2]).toBe('Filled in by the app:');
-  expect(lines[lines.length - 1]).toBe('FORGE v0.61.4, Heavy Push, 3 moves, 3 sets, 60 min');
+  expect(lines[lines.length - 1]).toMatch(/^FORGE v[\d.]+, Heavy Push, 3 moves, 3 sets, 60 min$/);
   expect(m.body).not.toMatch(/190|120|Mozilla/);   // no body weight, no lifts, no browser string
 });
 
@@ -85,9 +85,9 @@ test('the link stays short enough for any mail app, with the longest day name th
 
 test('it knows Android, iPad and an unknown phone, and always asks for the model', async ({ page }) => {
   const first = async o => { await finish(page, o); return (await mail(page)).body.split('\r\n').find(l => l.startsWith('1. ')); };
-  expect(await first({ ua: UA.Android, touch: 5 })).toBe('1. Your phone: Android. Which model, if you know it?');
-  expect(await first({ ua: UA.Mac, touch: 5 })).toBe('1. Your phone: iPad. Which model, if you know it?');
-  expect(await first({ ua: UA.Mac, touch: 0 })).toBe('1. Your phone: iPhone or Android? And the model, if you know it:');
+  expect(await first({ ua: UA.Android, touch: 5 })).toBe('1. FORGE detected that your phone is an Android. Is that correct, and which model is it?');
+  expect(await first({ ua: UA.Mac, touch: 5 })).toBe('1. FORGE detected that your phone is an iPad. Is that correct, and which model is it?');
+  expect(await first({ ua: UA.Mac, touch: 0 })).toBe('1. Which phone do you have, iPhone or Android, and which model is it?');
 });
 
 test('the reminder sits between the recap and Done, and Done still goes home', async ({ page }) => {
