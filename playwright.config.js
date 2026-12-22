@@ -3,7 +3,9 @@ const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: 'tests',
-  timeout: 30000,
+  // Some tests open the app five or six times, about 5 s each on GitHub's machine.
+  // At 30 s one of them ran out of time on a slow day with nothing wrong (v0.61.2).
+  timeout: 60000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
