@@ -81,7 +81,7 @@ test('light: every piece of text on Home, Settings and an exercise reads at 4.5:
 test('Settings reads v0.56.1 and What\'s new has the softer light mode note, with no em dashes', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.5[6-9]/);
+  await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[6-9]|[6-9]\d)/);
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
   const notes = src.slice(src.indexOf("{ id: 'v0.56.1'"), src.indexOf("{ id: 'v0.56'"));
   expect(notes).toContain('Softer light mode');
