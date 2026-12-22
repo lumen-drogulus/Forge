@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 21, 2026 · this PR is v0.61.1, cache v70 (main was v0.61)
+Last updated: December 22, 2026 · this PR is v0.61.2, cache v71 (main was v0.61.1)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -28,7 +28,7 @@ Today it is a vanilla JS web app (no framework, no build step except the figures
 | 4. Public launch | Play production first, then the App Store |
 | 5. FORGE Pro | Build-your-own only if testers ask for it |
 
-Exit test for Phase 1: two people who have never used FORGE each set up and finish a workout on the web version while Jonny watches and says nothing. Beta success: 15 to 25 testers, 5 or more still logging in week 4, counted from the day the beta opens.
+Exit test for Phase 1: two people who have never used FORGE each set up and finish a workout on the web version alone, then write down where they got stuck (written feedback only, Dec 21). A first outside run on an iPhone (Dec 21, setup and one pretend workout, Jonny in the room) led to v0.61.2; it doesn't count toward the two. Beta success: 15 to 25 testers, 5 or more still logging in week 4, counted from the day the beta opens.
 
 ## Standing decisions (Jonny's own words or rulings)
 
@@ -55,6 +55,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - No dead bugs on any PH-PPL day (Dec 21): "Definitely plank." Plank on Heavy Pull and Back & Core, Side Plank on Calisthenics Push. Dead Bug stays in Add exercise.
 - Arnold Split and Bro Split (Dec 21, v0.61, backlog 45): both under Pick my own, never suggested by the quiz. How many days a week is "users choice". Bro always runs muscle reps ("Lock"). The name Arnold Split stays ("Keep it"); raise it at the attorney hour. This replaces the earlier no-body-part-split ruling.
 - Fix release (Dec 21, v0.61.1, from the full review): a move opens on the newest session at the same reps, on any day or program. A No to a step up or a rebuild holds for that move and weight for the next 3 workouts of it (`PROGRESSION.noSessions`). A quiz retake has Cancel in place of Skip. An empty weight box on a loaded move asks; a typed 0 saves.
+- First iPhone test (Dec 22, v0.61.2): figures, the opening logo and the PR celebration play even with Reduce Motion on. Swipe down closes every sheet. The workout page keeps short names like OHP ("I don't want to shrink the letters"); Tips spells them out. Demo videos from a small pool of channels is a later round of its own.
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 

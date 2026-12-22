@@ -163,3 +163,18 @@ Source: REVIEW mode on the PR's commit (brief, ledger, programs.js, app.js, both
 | 101 | The rule also hits heavy lifts: leg curls and extensions on machine stacks, barbell curls 8 to 12-15 on Heavy Pull, dumbbell main presses 8-12 on Get stronger | Agree on leg machines (taken off). Barbell curls and dumbbell presses stay as Jonny's rule names them; his call | Your call | awaiting ruling | |
 | 102 | Volume Push has no tier 3 moves now: Extended is the same as Normal | Agree; needs a push move added or leave it | Your call | done (v0.57.2, PR #51) | Extended has two more push moves. Checked in the code Dec 21 |
 | 103 | Weighted dips and pull-ups never step up, deload or take the time-off cut on their added load | Agree, from v0.52 (bodyweight moves get the reps part only) | Before testers | done (v0.55) | Step-ups follow the added weight. No deload on it by design, and the time-off cut is gone for every move. Checked in the code Dec 21 |
+
+## Outside test 1: an iPhone tester (Dec 21, 2026)
+
+Source: someone who works out often and had never used FORGE set it up as a new user on an iPhone and clicked through one whole workout, no real lifting. Jonny was in the room, so it doesn't count as one of the two stranger tests. His rulings are from the call that night and his "Yes, start building" (Dec 22).
+
+| # | Point (short) | Claude's take | Weight | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 104 | Figures stood still until tapped; the opening logo and the PR screen lit the bar with no hammer and no sparks | The code does exactly this with the phone's Reduce Motion setting on. Not confirmed on that phone | Before the next tester | done (v0.61.2) | Dec 22: they play no matter what. "It just looks bad" without |
+| 105 | Fast taps on + zoomed the page | Safari's double-tap zoom, never seen on Android | Before the next tester | done (v0.61.2) | Dec 22: fix it |
+| 106 | Swiped down on Tips to close it; nothing happened | Every iPhone app does this | Before the next tester | done (v0.61.2) | Dec 22: yes, every sheet |
+| 107 | Didn't know what OHP means | The full name doesn't fit the workout page at that size | Small | done (v0.61.2) | Dec 22: spell it out in Tips only, "I don't want to shrink the letters" |
+| 108 | The Explosive Push-Ups video opened with an error | The video is gone; five others were too. All six replaced | Before the next tester | done (v0.61.2) | Dec 22: also wants a small pool of channels, as its own round |
+| 109 | Didn't notice a figure has more than one angle | 9px faint text | Small | done (v0.61.2) | Dec 22: bigger, with a button look |
+| 110 | Small print too small, like the two-hands total | 12px and under in a dozen places on the workout screen | Small | done (v0.61.2) | Dec 22: raise it |
+| 111 | Wanted push, pull, legs plus upper and lower | Already approved for after the stranger test | Later | accepted | Dec 22: good data, no change to the plan |
