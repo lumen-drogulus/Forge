@@ -208,3 +208,34 @@ test('kg: 85 then 75s opens on 85 kg', async ({ page }) => {
   if (await page.locator('#coach-no').count()) await page.locator('#coach-no').click();
   await expect(page.locator('#weight-input')).toHaveValue('85');
 });
+
+// ---- Found by the Neon code review ----
+test('Neon: set 1 inside the range asks nothing, so a miss on set 2 still gets the back-off', async ({ page }) => {
+  const day = rows(pull, [[-40, 8], [-60, 8], [-60, 8], [-60, 8]]);
+  await seeded(page, pullups([6, '6-10', day], [3, '6-10', day]));
+  await page.evaluate(() => { FORGE_DATA.workouts['pull-a'].exercises.find(e => e.id === 'weighted-pullup').reps = '6-10'; });
+  await open(page, 'pull-a', PULL[1]);
+  await expect(page.locator('#reps-input')).toHaveValue('8');
+  await saveSet(page, 7);
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+  await saveSet(page, 4);
+  await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW\u221260 lb');
+});
+
+test('Neon: a heavier try that failed neither moves the opener nor hides the step up', async ({ page }) => {
+  const good = rows(set, [[185, 5], [165, 5], [165, 5], [165, 5]]);
+  await seeded(page, bench([9, '5', good], [6, '5', good], [3, '5', rows(set, [[205, 3], [205, 3], [165, 5], [165, 5]])]));
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#weight-input')).toHaveValue('185');
+  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+  await seeded(page, bench([6, '5', good], [3, '5', rows(set, [[205, 3], [185, 5], [165, 5]])]));
+  await open(page, 'push-a', BENCH[1]);
+  await expect(page.locator('#coach-yes')).toContainText('Go to 195 lb');
+});
+
+test('Neon: right after a step up, a miss still offers the usual back-off weight', async ({ page }) => {
+  await seeded(page, pullups([9, '5-6', jonny(6)], [6, '5-6', jonny(6)], [3, '5-6', rows(pull, [[-35, 5], [-60, 5], [-60, 5], [-60, 5]]), { coached: { kind: 'up', w: -35 } }]));
+  await open(page, 'pull-a', PULL[1]);
+  await saveSet(page, 3);
+  await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW\u221260 lb');
+});

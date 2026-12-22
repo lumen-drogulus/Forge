@@ -3114,8 +3114,8 @@ Store.saveActiveWorkout({
     // planned weight still asks; once a working set has passed, nothing does.
     const loadOf = x => bwOnly ? 0 : added ? signedLoadOf(x) : (Number(enteredOf(x, ex)) || 0);
     // v0.58: with a usual back-off weight, later sets that stay at the top
-    // weight are checked too, against the bottom of the range: the back-off is
-    // offered once the target reps are missed.
+    // weight are checked too, and every set against the bottom of the range:
+    // the back-off is offered only once the target reps are missed.
     const later = wantW !== null && log.sets.slice(0, -1).some(x => !warmUpLighter(ex, loadOf(x), wantW, added));
     if (later && prog.backOff === null) return;
     if (wantW === null && log.sets.length !== 1) return;
@@ -3123,7 +3123,7 @@ Store.saveActiveWorkout({
     // v0.57.2: an incline or decline set is only weighed against a plan on the same angle.
     if (angleOf(set) !== (prog.angle || '')) return;
     const got = parseInt(set.reps) || 0;
-    if (later) wantReps = Math.min(wantReps, (repRange(ex.reps) || { lo: 1 }).lo);
+    if (prog.backOff !== null) wantReps = Math.min(wantReps, (repRange(ex.reps) || { lo: 1 }).lo);
     if (!(got > 0) || !(wantReps > 0) || got >= wantReps) return;
     const gotW = loadOf(set);
     if (wantW !== null && gotW > wantW + 0.25) return;
@@ -4665,19 +4665,23 @@ Store.saveActiveWorkout({
     const first = sets.findIndex(x => x.w >= top - 0.25);
     return first < 0 ? [] : sets.slice(first + 1).filter(x => warmUpLighter(ex, x.w, top, added));
   }
-  const atTop = (sets, top) => sets.filter(x => x.w >= top - 0.25);
+  // The sets at `top`. A heavier try that came up short isn't one of them; only
+  // a session with nothing at `top` itself is read by its heavier sets.
+  function atTop(sets, top) {
+    const at = sets.filter(x => Math.abs(x.w - top) < 0.25);
+    return at.length ? at : sets.filter(x => x.w > top);
+  }
 
   // Where set 1 opens for a lifter whose sets vary, or null for straight sets
   // (and with too little history), where last time's working weight stands.
   //   w        the heaviest weight that got the target reps in at least 2 of
   //            the last 3 sessions, so one bad day or one lucky set changes
   //            nothing. A new weight accepted last time and hit counts at once.
-  //            Never lighter than what most of last time's sets used.
+  //            Never lighter than what most of last time's sets held for reps.
   //   reps     the first set at w, the last time it was used
   //   backOff  the weight they drop to after it, when at least 2 of those
   //            sessions put as many sets there as at the top; else null
-  // s is last time as readSession() read it.
-  function topSetPlan(ex, range, load, added, s) {
+  function topSetPlan(ex, range, load, added) {
     let win = moveSessions(ex.id).map(x => readTopSet(ex, x.exLog, range, load, added)).filter(Boolean).slice(-PROGRESSION.topWindow);
     // An accepted rebuild starts the count again, so it isn't undone next time.
     const reb = win.map(x => !!x.coached && x.coached.kind === 'deload').lastIndexOf(true);
@@ -4688,9 +4692,11 @@ Store.saveActiveWorkout({
     let w = hits.length >= PROGRESSION.topHits ? hits[PROGRESSION.topHits - 1] : null;
     if (last.coached && last.top !== null && last.top >= last.coached.w - 0.25) w = w === null ? last.coached.w : Math.max(w, last.coached.w);
     if (w === null) return null;
-    if (s.w > w && !(last.varied && s.work.length < 2)) w = s.w;
+    const most = workingLoad(last.sets, x => x.w), held = atTop(last.sets, most);
+    if (most > w && held.length * 2 > last.sets.length && held.filter(x => x.reps >= range.lo).length >= 2) w = most;
     const used = win.filter(x => atTop(x.sets, w).length);
-    const backs = used.map(x => ({ n: atTop(x.sets, w).length, off: backOffSets(ex, x.sets, w, added) })).filter(b => b.off.length >= b.n);
+    // Read from each session's own top, so a step up keeps the back-off weight.
+    const backs = win.filter(x => x.top !== null).map(x => ({ n: atTop(x.sets, x.top).length, off: backOffSets(ex, x.sets, x.top, added) })).filter(b => b.off.length >= b.n);
     return { w: w, reps: used.length ? atTop(used[used.length - 1].sets, w)[0].reps : range.lo,
              backOff: backs.length >= PROGRESSION.topHits ? workingLoad(backs[backs.length - 1].off, x => x.w) : null };
   }
@@ -4720,7 +4726,7 @@ Store.saveActiveWorkout({
     const on = angle === 'incline' ? ' on an incline' : angle === 'decline' ? ' on a decline' : '';
     const s = readSession(exLog, range, load, angle);
     if (!s) return null;
-    const varied = bwLoad || angle ? null : topSetPlan(ex, range, load, added, s);
+    const varied = bwLoad || angle ? null : topSetPlan(ex, range, load, added);
     const top = varied ? varied.w : s.w;
     const firstReps = varied ? varied.reps : s.work[0];
     const clamp = r => Math.min(range.hi, Math.max(range.lo, r));
