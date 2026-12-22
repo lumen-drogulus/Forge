@@ -1,8 +1,8 @@
-# FORGE: current state (v0.61.2)
+# FORGE: current state (v0.61.3)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 22, 2026 (v0.61.2, cache v71). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 22, 2026 (v0.61.3, cache v72). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.61.2 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.61.3 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -396,13 +396,14 @@ What's new card: a phone shows one card listing every release newer than its `se
 ## State shape (localStorage, forge_ prefix)
 
 ```
-logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name, sets, completed, added? } ], completedAt, durationMin, extras? } ] }
+logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name, sets, completed, added?, skipped? (v0.61.3) } ], completedAt, durationMin, extras? } ] }
 prs            { [id]: { name, mode: 'weight', weight, entered, weightMode, reps, e1rm, date, prVersion: 3, perHand? }
                      | { name, mode: 'reps', bestReps, date, prVersion: 3 }
                      | { name, mode: 'time', bestTime, isTime, date, prVersion: 2 } }
+               push-ups and other plain body weight moves may also carry other: the record of the other kind, weight or reps (v0.61.3)
 settings       { bodyWeight (lb), weightUnit ('lbs' | 'kg', v0.45 switchable), distUnit? ('mi' | 'km', v0.45), workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure? }   (program, figure v0.43)
 completedDays  [ { date, type, dayId, size, completedAt, slotId, manual? } ]   rebuilt every boot
-activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, skippedExercises, activeWorkoutLog, workoutStartTime } | null   cleared on the recap screen (v0.34)
+activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, skippedExercises, activeWorkoutLog (away: [[from, to]] = hours left open, v0.61.3), workoutStartTime } | null   cleared on the recap screen (v0.34)
 lastBackup     ISO time of the last share or download
 seenRelease    "v0.43"   (v0.38.1, v0.38.2 and v0.42 had no card)
 ```
@@ -646,12 +647,25 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.61.3 (fix release, the rest of the full review's workout bugs)
+
+- `readyToComplete()`: every move completed or in `skippedExercises`, and at least one set. `findNextExercise()` no longer returns a skipped move (two of them used to send you back and forth). A skipped move with no sets is saved with `skipped: true` on its log entry; `recapData()` calls a workout `early` only for moves with no sets and no such mark. Older logs have no mark, so their recaps read as before.
+- A workout left open: `askStale()` runs from `maybeShowWelcome()` (launch, after What's new, back from the background), Resume, Complete and End. `STALE_MS` is 3 hours since the last set or the last Keep going. `finishStale()` calls `completeWorkout(at)`, which stamps `completedAt`, the calendar date and the minutes with that time. `keepStale()` adds to `activeWorkoutLog.away`; `workoutMs()` takes those hours out, and `away` is dropped when the workout is saved. Nothing logged yet: no question, the hours are just left out. Words: `COACH_TEXT.stale`.
+- Two records: `twoRecords(ex)` is true for moves that start on plain body weight. `prs[id]` is the kind set last and the other kind sits in `prs[id].other`. Read with `recIn(pr, mode)` or `recsOf(pr)`, write with `putRec(prs, ex, rec)`, never `prs[id] = ...` for a move. `rebuildRecords()` works out both kinds whatever the move is set to now. `restoreSecondRecords()` (launch, restore) puts back a kind that is in the logs but missing, only ever adding. Dips and pull-ups stay on one scale. The recap still judges a PR on one scale (`exerciseHistory()`), so a plain-reps record on a move that also has weighted sets celebrates in the workout but isn't counted on the recap.
+- `applyBwModes()` runs after `setProgram()` too, and puts a move with no saved pick back to `baseMode`.
+- `needsNumber()` replaces `needsWeight()`: blank or negative weight, reps or seconds ask (`#load-need`, `#reps-need`). A typed 0 saves. On signed moves a typed minus means assist; it used to save as "BW+-20".
+- `deleteSet()`: from an open set, with a confirm. Rebuilds the move's records and reopens a finished move that is now short.
+- `Store.set()` keeps failed keys in `Store.unsaved`; `showFull()` holds `#full-warning` on every screen until they save, `retryFull()` tries again.
+- `clearToday()` lists each workout with its sets, the one in progress included. `clearData()` resets units, size, theme and modes on screen.
+- Viewport: `user-scalable=no` is gone, `minimum-scale=1.0` stops it zooming out. `trackKeyboard()` allows for `visualViewport.scale`, sheets don't take swipes while zoomed, and every text box and dropdown is 16px or more (Safari zooms in on smaller ones).
+- `bestSetHtml()`: a long record wraps before the reps on the Best set card.
+
 ### v0.61.2 (fix release, first outside test on an iPhone)
 
 - Reduce Motion: the figure runtime no longer reads the setting (`playing` starts true), and `playSplash()`, `showPRCelebration()`, `fxJolt()` and `fxBurst()` ignore it. `REDUCE_MOTION` stays for `recapFx()`, the What's new and welcome cards' close, and two css rules. The iPhone's setting was never confirmed; it is the one cause that fits all three symptoms (figures paused until tapped, no hammer, no sparks, seam still flashing).
 - Figures count as on screen a full screen early (`rootMargin: "100% 0px"`), so one mounted in a sheet that is still sliding up can't start asleep.
 - Camera angles (`.ffig-views`) are a row of buttons under the figure, no longer in its corner: at button size they covered cue labels and bars on 9 figures.
-- `touch-action: manipulation` on html, body and every control: no double-tap zoom in Safari, pinch zoom kept.
+- `touch-action: manipulation` on html, body and every control: no double-tap zoom in Safari. Pinch zoom still worked there; on Android it was off until v0.61.3.
 - `setupSheetSwipe(panel)` on both `.info-panel` sheets, limits in `SWIPE`. `swipeMayStart()` lists what it leaves alone: a scrolled sheet, sliders, text boxes, and the list while the keyboard is up. It ends in `dismissPanel()`, so the history entry is spent as with Back.
 - `fullName` on a move: the Tips title when `name` is short. Only the overhead press has one.
 - Six demo videos were gone (Explosive Push-Ups, Barbell Curls, Dead Hangs, Standing Calf Raises, Inverted Rows, Pike Push-Ups). Check a link with YouTube's oEmbed address: a dead one answers Not Found or Forbidden.
