@@ -637,6 +637,14 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.59 (rest presets)
+
+- `settings.restPreset`: `short` | `recommended` | `long`. Absent reads as Short. `stampRestPreset()` runs first at boot: a phone in use is stamped Short; a fresh one gets Recommended from `getSettings()`' defaults (never saved there, or the 180 lb default would look typed). A backup without it keeps this phone's.
+- `programs.js`: `REST_PRESETS`, `REST_RANGES`, `REST_COMPOUND` (the multi-joint moves: add new ones here), `restKind()`, `restSeconds()`, `restExtraMinutes()`. Slots keep their own `rest`; it is the Short value. `app.js` reads rest only through `restOf(ex)` and `restLabelOf(ex)`.
+- `minutesFor(workout, size, rest?)` adds the preset's extra time. A recap uses the preset the workout ran on.
+- Each workout log carries `rest`: the preset, or `mixed` after a switch with sets already logged. No mark (before v0.59) = Short.
+- `stallDeload()`: all three sessions must carry the preset in use now. On Short, a first working set at the top of the range, or better than three sessions ago, is no stall. Trade-off: on Short a lift whose first set tops out while the later sets fade gets no suggestion either way.
+
 ### v0.55.1
 
 - `warmUpLighter()`: a set a loadable step or more under the plan is a warm-up and never asks (Jonny's phone check, Dec 20). `coachAfterFirstSet()` now checks the first working set: warm-ups before it are skipped, and once a working set has passed nothing asks. `coachDown.at` marks the set after which a Drop to choice prefills the next one.

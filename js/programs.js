@@ -785,6 +785,59 @@ function smallLiftReps(moveId, reps) {
   return range[0] + '-' + range[1] + (m[3] || '');
 }
 
+// ----- Rest presets (v0.59) -----
+// Settings > Rest between sets. Short is the rest written on the slots above,
+// untouched. Recommended is the bottom of the researched range for that kind of
+// lift, Long the top (Jonny, Dec 21). Seconds, [recommended, long]:
+//   heavy     weighted compound, 6 reps or fewer. ACSM 2009: 3-5 min at 1-6RM,
+//             "at least 2-3 min" on heavy core lifts; NSCA PTQ 10.1: 2-5 min.
+//   compound  every other multi-joint lift. Singer 2024: a small muscle gain
+//             past 60 s, nothing more to find past 90 s; ACSM 2009: 2-3 min on
+//             core lifts for advanced lifters.
+//   small     isolation, core, holds, carries, primers, and body-weight moves
+//             at 12 or more reps. ACSM 2009 and NSCA: 1-2 min.
+// Never less than the slot's own rest.
+const REST_PRESETS = ["short", "recommended", "long"];
+const REST_RANGES = { heavy: [120, 300], compound: [90, 180], small: [60, 120] };
+// The multi-joint moves. A new one goes on this list; anything not on it rests as small.
+const REST_COMPOUND = new Set([
+  "bb-flat-bench", "bb-overhead-press", "incline-bb-press", "weighted-dips-a", "cg-bench-press", "db-incline-press",
+  "db-bench-press", "db-shoulder-press", "machine-chest-press", "machine-shoulder-press", "explosive-pushup",
+  "pike-pushup", "pushup", "bench-dip", "diamond-pushup", "archer-pushup",
+  "bb-bent-row", "weighted-pullup", "chest-supported-row", "seated-cable-row", "wide-lat-pulldown",
+  "neutral-lat-pulldown", "tbar-row", "db-row", "inverted-row", "pullup-bw", "chinup-bw",
+  "bb-back-squat", "front-squat", "hack-squat", "leg-press", "romanian-deadlift", "conventional-deadlift", "hip-thrust",
+  "bulgarian-split-squat", "walking-lunges", "db-reverse-lunge", "assisted-pistol-squat", "bw-squat", "single-leg-rdl",
+  "bw-lunge", "step-up", "glute-bridge", "broad-jump", "burpee",
+  "kb-swings", "kb-goblet-squat", "kb-press", "kb-row", "kb-floor-press", "kb-clean", "kb-reverse-lunge", "kb-getup", "kb-windmill"
+]);
+
+function restKind(ex) {
+  if (!REST_COMPOUND.has(ex.id) || ex.isPrimer) return 'small';
+  const m = /^\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?/.exec(String(ex.reps == null ? '' : ex.reps));
+  if (!m) return 'compound';   // to failure, max
+  const lo = +m[1], hi = m[2] ? +m[2] : lo;
+  const move = MOVES[ex.id] || {};
+  if (lo >= 12) return move.weightMode === 'bw' ? 'small' : 'compound';
+  // Low reps on a bell or at body weight are skill or balance work, not a near-max load.
+  const loaded = move.weightMode !== 'bw' && (move.equip || []).indexOf('kettlebell') < 0;
+  return loaded && hi <= 6 ? 'heavy' : 'compound';
+}
+
+// Seconds of rest after a set of ex on a preset. Cardio (rest 0) has none.
+function restSeconds(ex, preset) {
+  const own = ex.rest || 0;
+  const i = REST_PRESETS.indexOf(preset) - 1;
+  if (!own || i < 0) return own;
+  return Math.max(own, REST_RANGES[restKind(ex)][i]);
+}
+
+// Minutes a preset adds to a day over its own estimate, which is built on Short.
+// The timer runs between sets, not after the last one.
+function restExtraMinutes(exercises, preset) {
+  return Math.round(exercises.reduce((t, e) => t + (e.sets - 1) * (restSeconds(e, preset) - (e.rest || 0)), 0) / 60);
+}
+
 // goal: the goal picked in the quiz, used by days whose goal is "$goal".
 function buildProgram(p, goal) {
   const goalOf = d => GOALS[d.goal === '$goal' ? (goal || 'general') : d.goal];
