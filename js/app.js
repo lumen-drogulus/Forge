@@ -1628,10 +1628,12 @@ Store.saveActiveWorkout({
   // changes how you log, like v0.28's one-dumbbell rule, can't be lost by
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
-  // v0.61.4 is about web testing only, so a copy with the feedback button off
+  // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
-    ...(feedbackTo() ? [{ id: 'v0.61.4', items: [
+    ...(feedbackTo() ? [{ id: 'v0.61.5', items: [
+      ['Clearer phone question', 'The feedback email now tells you which phone FORGE detected and asks if that\u2019s correct.'],
+    ] }, { id: 'v0.61.4', items: [
       ['Send feedback from the recap', 'Finish a workout and there\u2019s an Email feedback button above Done. It opens an email with the questions already in it. Answer what you can and send it.'],
     ] }] : []),
     { id: 'v0.61.3', items: [
@@ -1839,7 +1841,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.4';
+  const APP_VERSION = 'v0.61.5';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
