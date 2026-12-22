@@ -1,6 +1,6 @@
 // v0.54: a Disclaimer and privacy sheet, opened from one link in Settings.
 // Runs at the uncle's Moto G size (360 x 800, the config's default).
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const PPL = { bodyWeight: 180, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 

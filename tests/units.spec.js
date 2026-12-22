@@ -1,7 +1,7 @@
 // Units (v0.45): weights stored in lb and cardio distance in the machine's
 // unit, always; the setting changes only what screens show and what typing
 // means. Switching must never change a stored number.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const LB_PER_KG = 2.20462262185;
 const at = new Date(Date.now() - 86400000).toISOString();

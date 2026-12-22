@@ -2,7 +2,7 @@
 // weight that got the target reps in at least 2 of the last 3 sessions, for
 // every weighted lift. Straight sets, warm-ups and drop sets read as before.
 // Backlog 44; Jonny's pull-ups: one set at 40 assist, then three at 60.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();

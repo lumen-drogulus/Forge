@@ -1,7 +1,7 @@
 // v0.57.2: Volume Push Extended gets its own moves again, and push-ups can be
 // logged Standard, Incline or Decline (incline and decline are their own scale:
 // saved and shown, never a record, never read as standard by the coaching).
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

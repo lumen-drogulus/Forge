@@ -1,6 +1,6 @@
 // v0.61.2: a fix release from the first outside test, on an iPhone.
 // The "real touches" and "fits" tests need a browser with layout.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 
@@ -63,11 +63,14 @@ for (const motion of ['reduce', 'no-preference']) {
     });
     const saw = (page, a, b) => page.evaluate(([x, y]) => window.__fx.some(s => s.indexOf(x) === 0 && s.indexOf(y || '') !== -1), [a, b]);
 
-    test('the opening logo swings the hammer and throws sparks', async ({ page }) => {
-      await seeded(page);
-      expect(await saw(page, 'fx-swing', 'rotate(58deg)')).toBe(true);
-      expect(await saw(page, 'fx-shake')).toBe(true);
-      expect(await saw(page, 'canvas splash-sparks')).toBe(true);
+    test.describe('real splash', () => {
+      test.use({ realSplash: true });
+      test('the opening logo swings the hammer and throws sparks', async ({ page }) => {
+        await seeded(page);
+        expect(await saw(page, 'fx-swing', 'rotate(58deg)')).toBe(true);
+        expect(await saw(page, 'fx-shake')).toBe(true);
+        expect(await saw(page, 'canvas splash-sparks')).toBe(true);
+      });
     });
 
     test('a record plays the full hammer strike', async ({ page }) => {

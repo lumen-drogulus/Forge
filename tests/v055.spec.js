@@ -3,7 +3,7 @@
 // after a short first set, the stall as a suggestion, barbell plate math with
 // a smallest-plate setting, dips and pull-ups on the same rules, and the Last
 // time card's drop-set line. Backlog 1, 2, 3, 7, 8, 13, 16, 17.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 

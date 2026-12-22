@@ -1,7 +1,7 @@
 // Bodyweight moves (v0.49): one signed number replaces the BW / BW+ / BW- /
 // Free toggle. 0 is body weight; − and + step through zero into assistance
 // or added weight. A typed number needs + or − before the set saves.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const at = new Date(Date.now() - 86400000).toISOString();
 const SETTINGS = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', program: { id: 'ph-ppl' } };

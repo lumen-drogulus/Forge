@@ -7,7 +7,12 @@ module.exports = defineConfig({
   // At 30 s one of them ran out of time on a slow day with nothing wrong (v0.61.2).
   timeout: 60000,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? 'github' : 'list',
+  // Every test opens its own browser with its own storage, so all of them can
+  // run side by side, tests of one file included. GitHub's machine has 4 cores.
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
+  // On GitHub: each test's time in the log, and failures marked on the pull request.
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
     baseURL: 'http://localhost:4173',
     // The uncle's Moto G Play: the tightest screen any copy runs on.

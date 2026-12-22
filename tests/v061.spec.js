@@ -1,6 +1,6 @@
 // v0.61: Arnold Split and Bro Split (backlog 45). Pick my own only. The days
 // answer sets the pace, never the workouts; Bro keeps muscle reps on any goal.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
 const BASE = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, restPreset: 'short' };

@@ -1,5 +1,5 @@
 // v0.57: Save settings asks first. Cancel on that pop-up closes it and saves nothing.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 async function seeded(page) {

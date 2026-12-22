@@ -4,14 +4,37 @@ on:
   pull_request:
 
 jobs:
-  smoke:
+  # The suite in four parts, each on its own machine. To change how many, edit
+  # the list: the "/ 4" follows it.
+  tests:
+    name: tests (part ${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40   # the suite took 16 min at v0.60 (one worker)
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false   # one part failing never hides what else is broken
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm install
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright test --shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+  # The one check main is protected by. Keep the name "smoke". always() matters:
+  # without it a failed part would leave this job skipped, and GitHub counts a
+  # skipped check as passed.
+  smoke:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.tests.result }}
+        run: |
+          echo "tests: $RESULT"
+          [ "$RESULT" = "success" ]

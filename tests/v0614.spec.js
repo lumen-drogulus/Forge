@@ -1,7 +1,7 @@
 // v0.61.4: while FORGE is tested on the web, a finished workout's recap asks for
 // feedback and opens an email with the questions in it. FORGE sends nothing
 // itself. The switch is FORGE_CONFIG.feedbackEmail; the words are COACH_TEXT.feedback.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 

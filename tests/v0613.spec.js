@@ -1,7 +1,7 @@
 // v0.61.3: a fix release before strangers log real workouts. One block per bug;
 // the names carry the review ledger's or the full review's number where it has
 // one. The "layout" tests need a browser with layout.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 
