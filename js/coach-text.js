@@ -19,6 +19,17 @@ const COACH_TEXT = {
     go: 'Let\u2019s go'
   },
 
+  // ----- A workout left open: on coming back hours after the last set (v0.61.3) -----
+  stale: {
+    tag: 'Still open',
+    title: 'Done with this one?',
+    body: (day, date, time) => `Your last set of ${day} was ${date} at ${time}.`,
+    finish: (time) => `Finish it at ${time}`,
+    finishSub: (date) => `Saves it for ${date}, without the hours since`,
+    keep: 'Keep going',
+    keepSub: 'The time away isn\u2019t counted'
+  },
+
   // ----- 2. First set missed: suggest down -----
   down: {
     tag: 'First set',

@@ -25,7 +25,7 @@ Re-weighed the same day after Jonny's call that testers only get the store app (
 | 7 | Charter shields the agent team from blame | Partly agree: the line should say the team gets cut too if it eats his time | Same | awaiting ruling | |
 | 8 | A friend's Mac is not an iPhone build pipeline | Partly agree: fine for TestFlight, needs a plan (cloud Mac build) before the App Store | Heavier | awaiting ruling | |
 | 9 | Haptics and notifications may not clear Apple's minimum-functionality rule | Partly agree: real risk; native storage, notifications and offline help, but plan for one rejection | Heavier | awaiting ruling | |
-| 10 | No editing past workouts: one typo corrupts the proof of progress | Agree: code confirms a finished workout can't be edited | Same | awaiting ruling | |
+| 10 | No editing past workouts: one typo corrupts the proof of progress | Agree: code confirms a finished workout can't be edited | Same | awaiting ruling | v0.61.3: a set can be deleted during the workout. Editing a finished one is still open |
 | 11 | Web testers won't make Google Play's 12-tester gate | Agree, then made moot: the beta is the Play closed test | Mostly gone | awaiting ruling | |
 | 12 | One friend finishing one workout proves little | Agree: add a second, colder tester and a week-2 check | Same | awaiting ruling | |
 | 13 | Money line leaves out Apple's $99 a year and the attorney hour | Agree | Heavier | awaiting ruling | |
@@ -57,7 +57,7 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 | 30 | Brief's file map was wrong | Half right: `app.js` is 5,515 lines, not 1,560; the storage wording was wrong and is fixed | Done in PR #40 | done | |
 | 31 | Backup test's version check proves nothing | Agree | Small | awaiting ruling | |
 | 32 | Home backup nudge returns while export is hidden; in the store app a failed download still counts as backed up | Partly: the nudge waits on the Capacitor call by your choice; the false "backed up" is real | Phase 2 | awaiting ruling | |
-| 33 | Logging a plain bodyweight set after a weighted one wipes the weighted record (and the reverse) | Likely real from the code; prove with a test before the fix | Before testers | awaiting ruling | |
+| 33 | Logging a plain bodyweight set after a weighted one wipes the weighted record (and the reverse) | Likely real from the code; prove with a test before the fix | Before testers | done (v0.61.3) | Both records are kept; one already wiped comes back from the log |
 | 34 | Switching goal recolors and re-reads past workouts of other programs | Partly: plausible, needs a test; the custom-program half is about code not built yet | Before testers | awaiting ruling | |
 | 35 | Quiz skips units and body weight, so a kg lifter starts in lb at 180 lb | Agree on units and body weight. The "figure never used" claim needs a check (only one figure exists today) | Before testers | done (v0.55), except the figure | The quiz asks units, age and body weight. The female figure is a later phase. Checked in the code Dec 21 |
 | 36 | 60 to 70 second rest on heavy main lifts is too short for lifters over 40 | Partly: short for heavy 5s, "unsafe" is overstated; your call on longer rest for main lifts | Before testers | done (v0.59, Jonny Dec 21: rest presets; new phones start on Recommended) | |
@@ -68,11 +68,11 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 | 41 | Move names and links go into the page unescaped | Partly: low risk with built-in data, real once backups or custom moves carry text | Phase 2 | awaiting ruling | |
 | 42 | History says "lb moved" on kg phones | Agree, checked | Small | done (v0.52, PR #41) | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 43 | Double tap on a panel can leave the app; no Android back button handling | Agree; the back button is a must for the Android build | Phase 2 | awaiting ruling | |
-| 44 | Clear all data leaves units and size showing the old values until restart | Agree | Small | awaiting ruling | |
+| 44 | Clear all data leaves units and size showing the old values until restart | Agree | Small | done (v0.61.3) | |
 | 45 | Tests skip the fresh-install quiz, phones and iPhone, and missed 27, 33, 38, 42 | Agree | Phase 2 | awaiting ruling | |
 | 46 | No schema version on stored data; your Sheets sync and the second copy's dumbbell switch still sit in the shared code | Agree: a schema version should land with native storage | Phase 2 | awaiting ruling | |
 | 47 | Still your PH-PPL app with a quiz in front: Power/Hypertrophy splash, calendar key built for your split, tips that mention your days, the presets have no alternates | Mostly agree; whether the presets get alternates is a product call | Before testers | awaiting ruling | |
-| 48 | Pinch-to-zoom is switched off, which hurts an over-40 audience (answer cut off here) | Agree | Small | awaiting ruling | |
+| 48 | Pinch-to-zoom is switched off, which hurts an over-40 audience (answer cut off here) | Agree | Small | done (v0.61.3) | Double-tap zoom stays off (105) |
 
 ## Review 3: data layer (Neon, Dec 18, 2026), failed
 
@@ -95,7 +95,7 @@ Covers storage, backup, migrations and units. 18 points, $0.85. Raw answer: `for
 | 54 | The bodyweight test passes only because one number is bigger; an assisted set beside a free set can take over Last time | Likely; needs a test that fails today | Before testers | awaiting ruling | |
 | 55 | Added or assisted weight and per-hand sets are read back from the rounded display text, so 1.25 kg comes back as 1.3 and records lose the exact number | Agree | Phase 2 | awaiting ruling | |
 | 56 | Reading the display text as the data format breaks the day that text changes | Agree; same fix as 55 | Phase 2 | awaiting ruling | |
-| 57 | Rebuilding records uses the move's current weight mode, so switching a move back to plain bodyweight can delete its weighted record | Agree; new evidence for 33, needs a test | Before testers | awaiting ruling | |
+| 57 | Rebuilding records uses the move's current weight mode, so switching a move back to plain bodyweight can delete its weighted record | Agree; new evidence for 33, needs a test | Before testers | done (v0.61.3) | A rebuild works out both records, whatever the move is set to |
 | 58 | Workouts dated after today drop off the calendar, which can happen after flying west | Partly: checked the filter; rare, but the loss is permanent for manual entries | Phase 2 | awaiting ruling | |
 | 59 | A quick double tap on Complete can save the workout twice; sessions are matched by their finish time | Agree | Before testers | done (v0.52, PR #41) | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 60 | If the sandbox can't start, the app opens on real data with no warning | Agree, checked | Small | awaiting ruling | |
@@ -104,7 +104,7 @@ Covers storage, backup, migrations and units. 18 points, $0.85. Raw answer: `for
 | 63 | Negative body weight is accepted, and pressing Save in Settings on a kg phone drifts body weight | Agree, checked `saveSettings()`; new evidence for 27 | Before testers | done (v0.52, PR #41) | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 64 | The quiz flag is set before a restore finishes, so a restore can be followed by the quiz overwriting the program | Agree; matters once storage is async in Phase 2 | Phase 2 | awaiting ruling | |
 | 65 | Rebuilt records get today's date when a set has no time stamp; the list of per-hand moves is fixed at load | Partly | Phase 2 | awaiting ruling | |
-| 66 | The Phase 2 storage plan is missing: fail-closed load, one file with queued writes, an immediate save per set, real phone restore tests, snapshots before migrations | Mostly agree; it fairly calls "Rare on today's storage" in 49 wishful | Phase 2 | awaiting ruling | |
+| 66 | The Phase 2 storage plan is missing: fail-closed load, one file with queued writes, an immediate save per set, real phone restore tests, snapshots before migrations | Mostly agree; it fairly calls "Rare on today's storage" in 49 wishful | Phase 2 | awaiting ruling | v0.61.3: a failed save now says so at once. The storage plan itself is Phase 2 |
 | 67 | Eight testable rules for Phase 2 storage (versioned file, safe write order with a spare copy, save before the screen moves on, sets that describe themselves, migrations on a copy, all-or-nothing restore, a tested phone restore, a sandbox that never touches real data) | Mostly agree; a good checklist for the native storage work | Phase 2 | awaiting ruling | |
 
 ## Review 5: program engine (Neon, Dec 18, 2026, high thinking, 65,536 tokens of room)
@@ -125,8 +125,8 @@ Covers programs.js, data.js, the quiz, cycle order, prescriptions and prefill. 1
 | 77 | Leaving the recap through the bottom tabs leaves the finished workout showing as In progress and blocks Change program until you tap Done | Likely, checked `completeWorkout()` never clears it; needs a phone check | Before testers | done (v0.61.1, PR #56) | Dec 21, on the fix release: "start the bug fixes" |
 | 78 | Picking the scheduled day again after trying another leaves it marked Swapped in | Agree, checked the picker | Small | awaiting ruling | |
 | 79 | Retake the quiz has no cancel, and Skip replaces your program with Full Body 3 | Agree | Small | done (v0.61.1, PR #56) | Dec 21, on the fix release: "start the bug fixes" |
-| 80 | Changing program or goal resets saved assist/added modes until restart, which can wipe a weighted record | Agree; new evidence for 33 | Before testers | awaiting ruling | |
-| 81 | Smaller bugs: Last time mixes the heaviest weight with the last set's reps; skipping one move blocks Complete; "max ea" opens at 0 reps; 0-lb core moves never show progress | Agree, checked the first two | Before testers | awaiting ruling | |
+| 80 | Changing program or goal resets saved assist/added modes until restart, which can wipe a weighted record | Agree; new evidence for 33 | Before testers | done (v0.61.3) | Checked with a program change and a goal change |
+| 81 | Smaller bugs: Last time mixes the heaviest weight with the last set's reps; skipping one move blocks Complete; "max ea" opens at 0 reps; 0-lb core moves never show progress | Agree, checked the first two | Before testers | awaiting ruling | Skipping is done (v0.61.3), Last time was done in v0.55. Still open: "max ea" opens at 0 reps, 0 lb core moves never show progress |
 | 82 | Swap-a-move will break: moves matched by position, no movement patterns on moves, days named after a move, timed moves given rep counts after a swap | Agree; this is the design list for swap-a-move | Before swap-a-move | awaiting ruling | |
 | 83 | Equipment question: every stranger preset needs a full commercial gym, 17 machines share one tag, some moves mis-tagged, no dumbbell-only or bodyweight plan | Agree; the equipment question needs new presets, not just a filter | Before the equipment question | awaiting ruling | |
 | 84 | Custom builder will break: programs hard-coded, sessions dropped when a day disappears, load errors crash the app, Light can serve more moves than Normal | Agree; Phase 5 or later | Before the builder | awaiting ruling | |
