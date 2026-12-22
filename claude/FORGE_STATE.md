@@ -1,10 +1,10 @@
-# FORGE: current state (v0.61.3)
+# FORGE: current state (v0.61.4)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 22, 2026 (v0.61.3, cache v72). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 22, 2026 (v0.61.4, cache v73). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on, and the web testers' feedback button (v0.61.4) is the one exception he made. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.61.3 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.61.4 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -96,7 +96,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | File | What it is |
 |---|---|
 | `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `programs.js`, `figures.js`, `moves.js`, `app.js` |
-| `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, sheetsWebhookUrl, sheetsViewUrl, halveDumbbellHistory? }` |
+| `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, sheetsWebhookUrl, sheetsViewUrl, halveDumbbellHistory?, feedbackEmail? (main only, v0.61.4) }` |
 | `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,040 lines |
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/app.js` | Everything the app does, about 4,850 lines |
@@ -646,6 +646,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.61.4 (feedback from web testers)
+
+- `feedbackHtml(r, entry)`: a block over Done on the recap of the workout just finished, ended early included. Never on a recap opened from the calendar. `feedbackMail()` builds the mailto link; the tap is a plain link, no script. FORGE sends nothing itself.
+- Switch: `FORGE_CONFIG.feedbackEmail`, read by `feedbackTo()`. Blank or missing means no block and no What's new note. `config.js` isn't copied to the copies, so it is off there unless someone adds the line. When web testing ends, blank it and bump the cache as for any release.
+- Words and questions: `COACH_TEXT.feedback`. They match the welcome email's; change both together. Plain keyboard characters only in the email, and the whole link under 2,000 characters (tests/v0614.spec.js).
+- `phoneKind()` says iPhone, iPad, Android or nothing. The model is asked for: an iPhone never tells a page, and both systems now report a made-up version, so no version is filled in.
+- Line breaks are CR LF, the standard for mailto. Apple's forums have reports of Mail showing them as `<BR>` on iOS 14.6 to 15.6; nothing newer found. Check on a real iPhone.
+- `copyFeedbackAddress()`: Copy for a phone where the tap opens nothing. If the phone refuses, the address is left selected and the button says Hold to copy.
 
 ### v0.61.3 (fix release, the rest of the full review's workout bugs)
 

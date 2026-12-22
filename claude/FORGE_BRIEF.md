@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 22, 2026 · this PR is v0.61.3, cache v72 (main was v0.61.2)
+Last updated: December 22, 2026 · this PR is v0.61.4, cache v73 (main was v0.61.3)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -57,6 +57,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 21, v0.61.1, from the full review): a move opens on the newest session at the same reps, on any day or program. A No to a step up or a rebuild holds for that move and weight for the next 3 workouts of it (`PROGRESSION.noSessions`). A quiz retake has Cancel in place of Skip. An empty weight box on a loaded move asks; a typed 0 saves.
 - First iPhone test (Dec 22, v0.61.2): figures, the opening logo and the PR celebration play even with Reduce Motion on. Swipe down closes every sheet. The workout page keeps short names like OHP ("I don't want to shrink the letters"); Tips spells them out. Demo videos from a small pool of channels is a later round of its own.
 - Fix release (Dec 22, v0.61.3, before outside testers log real workouts): every move finished or skipped counts as a completed workout. A workout left open 3 hours or more after its last set asks to finish at that set's time and date, or to keep going; it never finishes itself. Body weight moves that start plain (push-ups and the like) keep a weighted and a plain record. A set can be deleted during the workout; a finished workout still can't be edited (ledger 10). Pinch zoom is on.
+- Feedback on the recap (Dec 22, v0.61.4): a finished workout asks web testers for feedback, and a button opens an email with the questions in it. The one exception to the freeze: "let's definitely ignore the freeze for this one because it should be part of the web app tester procedures." It goes when web testing ends (blank `feedbackEmail` in `js/config.js`); the closed beta gets its own version with a name box.
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 
@@ -85,7 +86,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 | File | What it is |
 |---|---|
 | `index.html` | Page shell: splash, panels; loads the scripts below |
-| `js/config.js` | Whose copy this is. The only app file that differs between copies |
+| `js/config.js` | Whose copy this is, and the switch for the web testers' feedback button. The only app file that differs between copies |
 | `js/data.js` | `MOVES` (each exercise once: name, tip, video, muscles, equipment), the library, cardio machines |
 | `js/programs.js` | Program format, goals, quiz goals, warmups, the six presets, `buildProgram()` and `applyProgram()` |
 | `js/app.js` | Everything the app does: state, `Store` (most storage reads and writes; `programs.js` and the sandbox read localStorage directly), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |
