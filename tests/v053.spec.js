@@ -26,6 +26,11 @@ async function seeded(page, { logs, settings, raw } = {}) {
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
 }
 const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), key);
+// v0.59: a workout is marked with the rest preset it ran on (no mark = Short).
+// On Short a first set at the top of the range is no stall, so the fixed-rep
+// stalls below run on Recommended.
+const REC = Object.assign({}, PPL, { restPreset: 'recommended' });
+const onRest = (logs, rest) => { Object.values(logs).forEach(l => l.forEach(e => { e.rest = rest; })); return logs; };
 const dialogs = page => { page.on('dialog', d => d.accept()); };
 async function open(page, dayId, name) {
   await page.evaluate(d => FORGE.pickDay(d), dayId);
@@ -119,11 +124,11 @@ test('17.5 lb: a typed weight over the suggestion is what gets saved', async ({ 
 
 // ---- Rule 2: deload after a stall ----
 test('stall: three sessions at 185 with no gain from one to the next drops to 165, fixed reps included', async ({ page }) => {
-  await seeded(page, { logs: history('push-a', ...BENCH, [
+  await seeded(page, { settings: REC, logs: onRest(history('push-a', ...BENCH, [
     [7, '5', [[185, 5], [185, 5], [185, 4], [185, 4]]],   // 18
     [5, '5', [[185, 5], [185, 5], [185, 4], [185, 3]]],   // 17
     [2, '5', [[185, 5], [185, 4], [185, 4], [185, 4]]]    // 17: no gain twice
-  ]) });
+  ]), 'recommended') });
   await open(page, 'push-a', BENCH[1]);
   await take(page, 'Rebuild from 165 lb', '185');   // 185 × 0.9 = 166.5, nearest loadable is 165
   await expect(page.locator('#weight-input')).toHaveValue('165');
@@ -182,7 +187,7 @@ test('stall: 17.5 lb drops to 15', async ({ page }) => {
 
 test('stall: on kg the drop rounds to 2.5 kg', async ({ page }) => {
   const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
-  await seeded(page, { logs: history('push-a', ...BENCH, [[7, '5', flat], [5, '5', flat], [2, '5', flat]]), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
+  await seeded(page, { logs: onRest(history('push-a', ...BENCH, [[7, '5', flat], [5, '5', flat], [2, '5', flat]]), 'recommended'), settings: Object.assign({}, REC, { weightUnit: 'kg' }) });
   await open(page, 'push-a', BENCH[1]);
   await take(page, 'Rebuild from 75 kg', '83.9');   // 83.9 kg × 0.9 = 75.5, nearest 20 kg bar + 2.5 kg pairs is 75
   await expect(page.locator('#weight-input')).toHaveValue('75');
@@ -275,7 +280,7 @@ test('stall: warm-up sets at a lighter weight don\'t count', async ({ page }) =>
 
 test('stall after time away (v0.55): a welcome, then the same rebuild offer, no time-off cut', async ({ page }) => {
   const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
-  await seeded(page, { logs: history('push-a', ...BENCH, [[30, '5', flat], [25, '5', flat], [20, '5', flat]]) });
+  await seeded(page, { settings: REC, logs: onRest(history('push-a', ...BENCH, [[30, '5', flat], [25, '5', flat], [20, '5', flat]]), 'recommended') });
   await page.locator('#welcome-go').click();
   await open(page, 'push-a', BENCH[1]);
   await take(page, 'Rebuild from 165 lb', '185');
@@ -292,7 +297,7 @@ test('stall: one session at the top after two flat ones is a gain, and not yet a
 
 test('stall: logs from before v0.52 (no range saved) still count', async ({ page }) => {
   const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
-  await seeded(page, { logs: history('push-a', ...BENCH, [[7, undefined, flat], [5, undefined, flat], [2, undefined, flat]]) });
+  await seeded(page, { settings: REC, logs: onRest(history('push-a', ...BENCH, [[7, undefined, flat], [5, undefined, flat], [2, undefined, flat]]), 'recommended') });
   await open(page, 'push-a', BENCH[1]);
   await take(page, 'Rebuild from 165 lb', '185');
 });

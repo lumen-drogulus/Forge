@@ -1,4 +1,4 @@
-// v0.58: the opening weight reads the top set. Set 1 opens on the heaviest
+// v0.60: the opening weight reads the top set. Set 1 opens on the heaviest
 // weight that got the target reps in at least 2 of the last 3 sessions, for
 // every weighted lift. Straight sets, warm-ups and drop sets read as before.
 // Backlog 44; Jonny's pull-ups: one set at 40 assist, then three at 60.

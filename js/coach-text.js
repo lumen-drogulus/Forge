@@ -22,7 +22,7 @@ const COACH_TEXT = {
   // ----- 2. First set missed: suggest down -----
   down: {
     tag: 'First set',
-    tagLater: (n) => `Set ${n}`,   // v0.58: a later set at the top weight
+    tagLater: (n) => `Set ${n}`,   // v0.60: a later set at the top weight
     title: 'Want to ease in?',
     body: (got, target, weight) => `${got} of ${target} at ${weight}. Some days the bar is just heavier. Pick one for the rest of this exercise, or keep going as planned.`,
     bodyBw: (got, target) => `${got} of ${target} reps. Some days are just heavier. Pick one for the rest of this exercise, or keep going as planned.`,
@@ -43,7 +43,7 @@ const COACH_TEXT = {
     title: 'Time to add weight',
     body: (reps, weight) => `Two sessions in a row you hit all ${reps} reps on every set at ${weight}. That\u2019s the signal.`,
     bodyRange: (top, weight) => `Two sessions in a row you hit ${top} on every set at ${weight}. That\u2019s the signal.`,
-    // v0.58: the offer came from the top set, with lighter sets after it.
+    // v0.60: the offer came from the top set, with lighter sets after it.
     bodyTop: (reps, weight) => `Two sessions in a row you hit ${reps} reps at ${weight}, your heaviest set. That\u2019s the signal.`,
     bodyTopStrength: (reps) => `Two sessions in a row you hit ${reps} reps at body weight, your heaviest set. On a strength day, the next step is a little weight, not more reps.`,
     why: 'Progressive overload: your muscles adapt to what you ask of them, so asking a little more is how strength keeps growing.',
@@ -77,7 +77,7 @@ const COACH_TEXT = {
 
   // ----- The short line over the weight box once a pop-up is answered -----
   note: {
-    topSet: (w, reps) => `Your top set: ${w} \u00d7 ${reps}. Beat it`,   // v0.58
+    topSet: (w, reps) => `Your top set: ${w} \u00d7 ${reps}. Beat it`,   // v0.60
     upTaken: (to, lo, hi) => hi > lo ? `Up to ${to}. Aim for ${lo} reps and build from there` : `Up to ${to}. Same ${lo} reps`,
     repTaken: (reps) => `Aim for ${reps} reps today`,
     deloadTaken: (to) => `Rebuilding from ${to}. Climb back one step at a time`
