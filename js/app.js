@@ -141,7 +141,8 @@
         bodyWeight: 180,
         workoutSize: 'normal',
         weightUnit: 'lbs',
-        sizeShift: 33   // a phone with no saved settings never had the old sizes
+        sizeShift: 33,  // a phone with no saved settings never had the old sizes
+        restPreset: 'recommended'   // v0.59: a new lifter's default; stampRestPreset() keeps older phones on Short
       };
     },
     saveSettings(s) { return this.set('settings', s); },
@@ -188,8 +189,10 @@
     return filtered.length ? filtered : workout.exercises;   // never serve an empty day
   }
 
-  function minutesFor(workout, size) {
-    return (workout && workout.minutesBySize && workout.minutesBySize[size]) || 0;
+  // rest: a rest preset other than the one in Settings (a past workout's).
+  function minutesFor(workout, size, rest) {
+    const base = (workout && workout.minutesBySize && workout.minutesBySize[size]) || 0;
+    return base ? base + restExtraMinutes(exercisesFor(workout, size), rest || restPreset()) : 0;
   }
 
   // The exercise list the ACTIVE session is running. Locked in at start, so
@@ -795,6 +798,7 @@
     // v0.43: a phone with history and no program choice ran PH-PPL: say so,
     // so nothing about it ever changes. A phone with nothing gets the quiz.
     state.needsQuiz = isFreshPhone();
+    stampRestPreset();
     stampLegacyProgram();
     migrateSizeShift();
     var settings = Store.getSettings();
@@ -959,6 +963,56 @@ Store.saveActiveWorkout({
     const settings = Store.getSettings();
     settings.program = { id: 'ph-ppl' };
     Store.saveSettings(settings);
+  }
+
+  // ===== REST PRESET (v0.59) =====
+  // 'short' | 'recommended' | 'long'. A set-and-forget preference, separate from
+  // the session length (Jonny, Dec 21). The numbers are in programs.js. No
+  // choice saved reads as Short: those are the timers FORGE always had.
+  function restPreset() {
+    const p = Store.getSettings().restPreset;
+    return REST_PRESETS.indexOf(p) >= 0 ? p : 'short';
+  }
+  // First boot on v0.59: a phone in use stays on Short, a new one starts on Recommended.
+  function stampRestPreset() {
+    const s = Store.get('settings');
+    if (s && s.restPreset) return;
+    // Nothing saved yet: getSettings() already hands back Recommended, and
+    // saving here would make the 180 lb default look typed in the quiz.
+    if (!s && isFreshPhone()) return;
+    const settings = Store.getSettings();
+    settings.restPreset = isFreshPhone() ? 'recommended' : 'short';
+    Store.saveSettings(settings);
+  }
+  function setRestPreset(p) {
+    if (REST_PRESETS.indexOf(p) < 0 || p === restPreset()) return;
+    const settings = Store.getSettings();
+    settings.restPreset = p;
+    Store.saveSettings(settings);
+    // A workout that ran on two presets matches neither when stalls are read.
+    if (state.workoutActive && state.activeWorkoutLog) {
+      state.activeWorkoutLog.rest = state.activeWorkoutLog.exercises.some(e => e && e.sets && e.sets.length) ? 'mixed' : p;
+      persistWorkoutState();
+    }
+    if (state.currentTab === 'settings') redrawSettingsInPlace();
+  }
+  function restOf(ex) { return restSeconds(ex, restPreset()); }
+  function restLabelOf(ex) {
+    const s = restOf(ex);
+    return s === (ex.rest || 0) ? ex.restLabel : s >= 120 && s % 60 === 0 ? s / 60 + ' min' : s + ' sec';
+  }
+  const REST_HELP = {
+    short: 'Quick timers, 30 to 70 seconds. The shortest workouts, but expect fewer reps on your later sets.',
+    recommended: 'The low end of what research recommends: 2 minutes on heavy lifts (6 reps or fewer), 90 seconds on other big lifts, 60 seconds on small ones.',
+    long: 'The top of what research recommends: 5 minutes on heavy lifts (6 reps or fewer), 3 minutes on other big lifts, 2 minutes on small ones. Workouts run a lot longer.'
+  };
+  function renderRestPreset() {
+    const now = restPreset();
+    const btn = (val, label) => `<button class="action-btn vol-test vib-toggle${now === val ? ' on' : ''}" onclick="FORGE.setRestPreset('${val}')" aria-pressed="${now === val}">${label}</button>`;
+    return `
+          <span class="settings-k">Rest between sets</span>
+          <span class="fig-pick theme-pick" id="rest-pick">${btn('short', 'Short')}${btn('recommended', 'Recommended')}${btn('long', 'Long')}</span>
+          <div class="settings-help" id="rest-pick-help">${REST_HELP[now]}</div>`;
   }
 
   // Days a week and experience pick the split; the goal picks the rep ranges.
@@ -1439,6 +1493,11 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.59', items: [
+      ['Pick your rest', 'Settings has Short, Recommended and Long rest, above the rest alert volume. You\u2019re on Short: the same timers as before, so nothing changes unless you tap another.'],
+      ['Matched to the lift', 'Recommended and Long follow the research for each kind of lift: heavy lifts rest longest, small ones least. The workout time on Home adjusts too.'],
+      ['Short rest isn\u2019t a stall', 'On Short, tired later sets no longer count against you: if your first set still hits the top of the range, FORGE won\u2019t suggest a lighter rebuild. Switching rest starts that count over.'],
+    ] },
     { id: 'v0.57.3', items: [
       ['Planks in, dead bugs out', 'Plank replaces Dead Bug on Heavy Pull and Back & Core. Side Plank replaces it on Calisthenics Push. Both are timed.'],
       ['Dead Bug is still here', 'Find it in Add exercise, under More moves. Your past dead bug sets and records are kept.'],
@@ -1608,7 +1667,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.57.3';
+  const APP_VERSION = 'v0.59';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1978,7 +2037,7 @@ Store.saveActiveWorkout({
     return s.replace(/\s*reps?/i, '').replace(/ dir x /i, 'D×').replace(/\s+/g, '');
   }
   function shortRest(label) {
-    return String(label || '').replace(/\s*sec(onds)?/i, 's');
+    return String(label || '').replace(/\s*sec(onds)?/i, 's').replace(/\s*min/i, 'm');
   }
   // "10-12" reads "10-12 reps", "12-15 ea" reads "12-15 reps each",
   // anything else as written ("to failure", "30-60s each", "30s").
@@ -2000,7 +2059,7 @@ Store.saveActiveWorkout({
           <span class="mt-n">${String(i + 1).padStart(2, '0')}</span>
           <span class="mt-name"><span class="mt-name-text">${ex.name}</span>${tag}</span>
           <span class="mt-sr">${isCardio(ex) ? 'Cardio' : ex.sets + '×' + shortReps(ex.reps)}</span>
-          <span class="mt-rest">${isCardio(ex) ? '\u2014' : shortRest(ex.restLabel)}</span>
+          <span class="mt-rest">${isCardio(ex) ? '\u2014' : shortRest(restLabelOf(ex))}</span>
         </div>`;
     }).join('');
     return `
@@ -2345,6 +2404,7 @@ Store.saveActiveWorkout({
       dayId: day.id,
       slotId: advances ? scheduled.id : null,   // cycle slot this counts as; null = bonus
       size: state.workoutSize,   // locked in here; the calendar code reads it
+      rest: restPreset(),        // v0.59: the rest preset it ran on ('mixed' after a mid-workout switch)
       date: new Date().toISOString(),
       exercises: plan.map(ex => ({
         id: ex.id,
@@ -2401,7 +2461,7 @@ Store.saveActiveWorkout({
           <div class="${numCls}">${done ? '<i class="ti ti-check" style="font-size:14px"></i>' : String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
             <div class="wo-item-name">${ex.name}${added ? `<span class="primer-tag added-tag">Added</span>` : ex.isFinisher ? `<span class="finisher-tag">Finisher</span>` : ex.isPrimer ? `<span class="primer-tag">Primer</span>` : ''}</div>
-            <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex.reps)} · rest ${shortRest(ex.restLabel)}`}</div>
+            <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex.reps)} · rest ${shortRest(restLabelOf(ex))}`}</div>
           </div>
           ${removable ? `<button class="wo-remove" onclick="event.stopPropagation();FORGE.removeAdded(${i})" aria-label="Remove ${ex.name}"><i class="ti ti-x"></i></button>` : ''}
           <div class="wo-item-status"><i class="ti ti-chevron-right"></i></div>
@@ -2866,7 +2926,7 @@ Store.saveActiveWorkout({
 
       <div class="${typeClass}">
         <h1 class="exercise-name">${ex.name}</h1>
-        <div class="exercise-params">${ex.sets} sets · ${repsText(ex.reps)}${ex.rpe !== '-' ? ` · RPE ${ex.rpe}` : ''} · Rest ${ex.restLabel}</div>
+        <div class="exercise-params">${ex.sets} sets · ${repsText(ex.reps)}${ex.rpe !== '-' ? ` · RPE ${ex.rpe}` : ''} · Rest ${restLabelOf(ex)}</div>
       </div>
 
       <div class="exercise-actions">
@@ -2971,10 +3031,10 @@ Store.saveActiveWorkout({
         <div class="rest-timer ${running ? 'active' : ''} ${typeClass}" id="rest-timer">
           <div class="rest-timer-top">
             <span class="rest-timer-label" id="timer-label">${running ? 'Resting' : 'Rest'}</span>
-            <span class="rest-timer-display" id="timer-display">${formatTime(running ? state.timerRemaining : ex.rest)}</span>
+            <span class="rest-timer-display" id="timer-display">${formatTime(running ? state.timerRemaining : restOf(ex))}</span>
             <span class="rest-spacer"></span>
             <button class="rest-extend" id="timer-extend" onclick="FORGE.extendTimer(15)" ${running ? '' : 'hidden'}>+15s</button>
-            <button class="rest-timer-badge" id="timer-badge" data-label="Start ${ex.restLabel}" onclick="FORGE.toggleTimer(${ex.rest})">${running ? 'Stop' : 'Start ' + ex.restLabel}</button>
+            <button class="rest-timer-badge" id="timer-badge" data-label="Start ${restLabelOf(ex)}" onclick="FORGE.toggleTimer(${restOf(ex)})">${running ? 'Stop' : 'Start ' + restLabelOf(ex)}</button>
           </div>
           <div class="rest-bar"><div class="rest-bar-fill" id="timer-bar" style="width:${restPct}%"></div></div>
         </div>
@@ -2983,7 +3043,7 @@ Store.saveActiveWorkout({
           <div class="up-next-preview">
             <span class="up-next-label">Up next ›</span>
             <span class="up-next-name">${nextEx.name}${nextEx.isFinisher ? ' 🔥' : ''}</span>
-            <span class="up-next-detail">${isCardio(nextEx) ? 'Cardio' : `${nextEx.sets}×${shortReps(nextEx.reps)} · ${shortRest(nextEx.restLabel)}`}</span>
+            <span class="up-next-detail">${isCardio(nextEx) ? 'Cardio' : `${nextEx.sets}×${shortReps(nextEx.reps)} · ${shortRest(restLabelOf(nextEx))}`}</span>
           </div>
         ` : ''}
 
@@ -3227,7 +3287,7 @@ Store.saveActiveWorkout({
     state.editingSetIndex = null;
     state.currentSetIndex = log.sets.length;
     renderExercise(document.getElementById('main-content'));
-    startTimer(ex.rest);   // after the render, so the timer box exists to update
+    startTimer(restOf(ex));   // after the render, so the timer box exists to update
     persistWorkoutState();
   }
 
@@ -3309,7 +3369,7 @@ Store.saveActiveWorkout({
 
     // Auto-start rest timer after saving a set (if not the last set)
     if (state.currentSetIndex < slotCount(ex, log)) {
-      startTimer(ex.rest);
+      startTimer(restOf(ex));
     }
 
     // Check for PR
@@ -3649,7 +3709,8 @@ Store.saveActiveWorkout({
     const lb = entry.bw > 0 ? entry.bw : givenBodyWeight();
     let min = entry.durationMin;
     if (!(lb > 0) || !(min > 0)) return 0;
-    const planned = minutesFor(FORGE_DATA.workouts[entry.dayId], entry.size || 'normal');
+    // On the rest it was done with, so switching presets never rewrites an old recap.
+    const planned = minutesFor(FORGE_DATA.workouts[entry.dayId], entry.size || 'normal', entry.rest === 'mixed' ? 'long' : entry.rest || 'short');
     min = Math.min(min, planned > 0 ? planned + 30 : 150);
     const met = RECAP_MET[toneClass(day)] || 3.5;
     return Math.round((met - 1) * (lb / LB_PER_KG) * (min / 60) / 10) * 10;
@@ -4576,7 +4637,7 @@ Store.saveActiveWorkout({
       const e = ((entry && entry.exercises) || []).find(x => x && x.id === exerciseId);
       if (!e || !Array.isArray(e.sets) || !e.sets.length) return;
       const t = Date.parse((entry && (entry.completedAt || entry.date)) || '');
-      if (isFinite(t)) out.push({ at: t, exLog: e });
+      if (isFinite(t)) out.push({ at: t, exLog: e, rest: entry.rest || 'short' });   // v0.59: no mark = the timers before presets
     }));
     return out.sort((a, b) => a.at - b.at);
   }
@@ -4708,17 +4769,26 @@ Store.saveActiveWorkout({
   // drop sets don't count) and per set, so a 3-set day and a 4-set day of the
   // same move compare fairly. A stall is no gain from one session to the next,
   // twice running: a bad day that you bounce back from is not a stall.
+  // v0.59, rest presets: short rest costs reps on the later sets, which isn't
+  // the weight being too heavy. So all three sessions must have run on the
+  // preset in use now (switching starts the count again), and on Short the
+  // first working set, the one rest doesn't touch, can clear it: a better
+  // first set is a gain, and a first set at the top of the range is no stall.
   function stallDeload(ex, range, load, top, shown) {
     const n = PROGRESSION.stallSessions;
     const last = moveSessions(ex.id).slice(-n);
     if (last.length < n) return null;
-    const perSet = [];
+    const rest = restPreset();
+    if (last.some(x => x.rest !== rest)) return null;
+    const perSet = [], firsts = [];
     for (const x of last) {
       const s = readSession(x.exLog, range, load);
       if (!s || !s.inRange || Math.abs(s.w - top) >= 0.25) return null;   // the weight or the range moved
       perSet.push(s.work.reduce((a, r) => a + r, 0) / s.work.length);
+      firsts.push(s.work[0]);
     }
     for (let i = 1; i < perSet.length; i++) if (perSet[i] > perSet[i - 1] + 1e-9) return null;   // a gain: keep going
+    if (rest === 'short' && (firsts[n - 1] >= range.hi || firsts[n - 1] > firsts[0])) return null;
     // Every set at the top of the range last time is no plateau, even short of
     // the program's sets (v0.55, Neon review).
     const lastS = readSession(last[last.length - 1].exLog, range, load);
@@ -6402,6 +6472,7 @@ Store.saveActiveWorkout({
           </div>
         </div>
         <div class="warmup-card settings-field">
+          ${renderRestPreset()}
           <div class="settings-row">
             <label for="settings-restvol">Rest alert volume</label>
             <span class="settings-val" id="settings-restvol-val">${volLabel(restVolume())}</span>
@@ -6422,7 +6493,7 @@ Store.saveActiveWorkout({
               aria-pressed="${celebrationSoundOn()}" aria-label="PR sounds"><i class="ti ti-volume"></i> <span id="settings-prsnd-val">${celebrationSoundOn() ? 'On' : 'Off'}</span></button>
           </div>
           <div class="settings-help" id="settings-restvol-help">
-            All three save as you change them. 0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner; on iPhone the silent switch mutes them too.
+            Everything here saves as you change it. 0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner; on iPhone the silent switch mutes them too.
           </div>
         </div>
         <button class="start-btn" onclick="FORGE.saveSettings()">Save settings</button>
@@ -6733,7 +6804,7 @@ Store.saveActiveWorkout({
           if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
           // v0.51: one without body weight or units keeps this phone's, rather
           // than falling back to 180 lb.
-          ['bodyWeight', 'weightUnit', 'distUnit', 'age', 'smallestPlate'].forEach(k => {   // v0.55: age and smallest plate too
+          ['bodyWeight', 'weightUnit', 'distUnit', 'age', 'smallestPlate', 'restPreset'].forEach(k => {   // v0.55: age and smallest plate too; v0.59: rest preset
             if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
           });
           ok.push(Store.saveSettings(data.settings));
@@ -6983,7 +7054,7 @@ Store.saveActiveWorkout({
     plateClear,
     plateApply,
     updatePairTotal,
-    exitSandbox, sandboxNewUser, seeAsNewUser, setTheme, cancelSettings, pickAngle,
+    exitSandbox, sandboxNewUser, seeAsNewUser, setTheme, setRestPreset, cancelSettings, pickAngle,
     quizAnswer, quizBack, quizFinish, quizSkip, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, retakeQuiz, setFigure, setUnits
   };
 

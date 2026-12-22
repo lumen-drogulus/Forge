@@ -1929,6 +1929,9 @@ body.sandbox .header-date { display: none; }
 
 /* v0.56: Appearance in Settings: its three buttons sit on their own line */
 .theme-pick { margin-top: 10px; }
+/* v0.59: "Recommended" is the wide one, so the buttons size to their words. */
+#rest-pick .vib-toggle { flex: 1 1 auto; width: auto; padding: 0 8px; letter-spacing: 0.04em; }
+#rest-pick-help { margin-bottom: 14px; }
 
 /* ===== v0.56: LIGHT MODE =====
    Settings > Appearance: Dark (default), Light or Match phone. app.js (and a
