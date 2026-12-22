@@ -4,7 +4,9 @@
 const { test, expect } = require('@playwright/test');
 
 const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
-const LOGS = { 'push-a': [{ dayId: 'push-a', slotId: 'push-a', size: 'normal', date: '2026-12-10T18:00:00.000Z', completedAt: '2026-12-10T19:00:00.000Z', durationMin: 60,
+// Always 2 days ago: a fixed date ages into the Welcome back pop-up, which covers the tabs.
+const DONE_AT = new Date(Date.now() - 2 * 86400000).toISOString();
+const LOGS = { 'push-a': [{ dayId: 'push-a', slotId: 'push-a', size: 'normal', date: DONE_AT, completedAt: DONE_AT, durationMin: 60,
   exercises: [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', completed: true, target: '5', sets: [{ weight: 135, entered: 135, reps: 5, repsDisplay: '5', display: '135 × 5', timestamp: 1 }] }] }] };
 
 async function seeded(page, { settings = PPL, logs = null, url = '/index.html', colorScheme = 'dark' } = {}) {

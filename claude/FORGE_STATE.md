@@ -118,6 +118,8 @@ Kettlebell Full Body: done at the gym with a full rack of bells. Light 5 moves (
 
 No neck work on any day (v0.38). Each neck slot got a move that fits its day: DB lateral raises on Push A (Overhead Tricep Extension took their old Extended slot), Cable Lateral Raise on Push B, dead bug on Pull A, Pallof press on Pull B, Tibialis Raise on Legs A, reverse crunch on Legs B, dead bug / bird dog / hollow hold on Calisthenics Push / Pull / Full, rear delt flyes and hip thrust on Back & Core. Push days are push-only by Jonny's call (face pulls were considered for Push A and turned down). The four neck moves are in the library (Add exercise, More moves).
 
+Dead bug is off every day (v0.57.3, Jonny doesn't like it): Plank 3 × 30-60s on Pull A and Back & Core, Side Plank 2 × 20-40s each on Calisthenics Push, all tier 1. Dead bug is in the library, so it stays in Add exercise.
+
 Wrist curl is a barbell move (Pull B Extended). The tip says so since v0.38.1 and the figure shows the bar across both hands.
 
 Sizes (v0.33): cumulative tiers. On the six cycle days, Light ~60 min (22 sets; Legs A 24, Legs B 27), Normal ~85 (28 / 30 / 33), Extended ~105 (34 / 36 / 39). Alternates ~30 / 55 / 80 (KB 35 / 60 / 80; Back & Core 32 / 57 / 80). The estimates read long for Jonny. The size locks at start; the last size picked becomes the default.
@@ -206,7 +208,7 @@ The library (v0.38): moves on no day's list but still in Add exercise (as More m
 
 Edit a tip or video in `MOVES` and every day follows. A day may carry its own tip where the context differs: inverted rows on Calisthenics Pull and Full, assisted pistol squats on Calisthenics Legs (no rack in a no-gym session), suitcase carry on Kettlebell Full Body (use a bell).
 
-Same id, different numbers by day is normal: lateral raises 3 sets on Push A, 4 on Push B; swings 3 × 15 primer on Legs A, 4 × 15 main work on KB; dead bug 3 sets on Pull A and Back & Core, 2 on Calisthenics Push. An added move takes the first day's numbers.
+Same id, different numbers by day is normal: lateral raises 3 sets on Push A, 4 on Push B; swings 3 × 15 primer on Legs A, 4 × 15 main work on KB; dead bug 3 sets on Pull A and Back & Core, 2 on Calisthenics Push (until v0.57.3). An added move takes the first day's numbers.
 
 Ids never change. They key records, history, figures, attachments and saved toggles.
 
