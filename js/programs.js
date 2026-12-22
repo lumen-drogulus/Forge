@@ -212,7 +212,7 @@ const PROGRAMS = {
           { move: "incline-db-curl", tier: 3, role: "accessory" },   // v0.53: was EZ-Bar Skull Crusher (triceps live on push days)
           { move: "rear-delt-flyes", tier: 3, role: "accessory", reps: "12-15" },
           { move: "hanging-leg-raise", tier: 2, role: "core" },
-          { move: "dead-bug", tier: 1, role: "core", reps: "10-12 ea", rpe: "7-8" },
+          { move: "plank", tier: 1, role: "core", reps: "30-60s", rpe: "8" },   // v0.57.3: was Dead Bug (Jonny, Dec 21)
           { move: "dead-hang", tier: 1, role: "finisher", finisherProgression: "Building toward advanced pull-up variations. Dead hangs develop grip endurance and scapular stability." }
         ]
       },
@@ -355,7 +355,7 @@ const PROGRAMS = {
           { move: "archer-pushup", tier: 3, role: "secondary", reps: "5-8 ea", rpe: "9", rest: 60 },
           { move: "superman", tier: 1, role: "core", reps: "30s", rpe: "7" },
           { move: "hollow-hold", tier: 3, role: "core", reps: "20-40s" },
-          { move: "dead-bug", tier: 1, role: "core", sets: 2, reps: "10-12 ea", rpe: "7-8", rest: 30 }
+          { move: "side-plank", tier: 1, role: "core", sets: 2, reps: "20-40s ea", rpe: "8", rest: 30 }   // v0.57.3: was Dead Bug
         ]
       },
       "cal-pull": {
@@ -454,7 +454,7 @@ const PROGRAMS = {
         exercises: [
           { move: "back-extension", tier: 1, role: "core", reps: "12-15", rpe: "7-8" },
           { move: "chest-supported-row", tier: 1, role: "secondary", reps: "10-12" },
-          { move: "dead-bug", tier: 1, role: "core", reps: "10-12 ea", rpe: "7-8" },
+          { move: "plank", tier: 1, role: "core", reps: "30-60s", rpe: "8" },   // v0.57.3: was Dead Bug (Jonny, Dec 21)
           { move: "rear-delt-flyes", tier: 1, role: "accessory", reps: "12-15" },
           { move: "face-pulls", tier: 2, role: "accessory", reps: "15", rpe: "8" },
           { move: "pallof-press", tier: 2, role: "core", reps: "12-15 ea" },

@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 20, 2026 · this PR is v0.55.1, cache v59 (main was v0.55)
+Last updated: December 21, 2026 · this PR is v0.57.3, cache v65 (main was v0.57.2)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -48,6 +48,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Plate math (Dec 19, backlog 3): barbell suggestions are the bar plus real plate pairs; Settings has a smallest plate, default 5 lb (2.5 kg). Dumbbells keep 5 lb steps.
 - Dips and pull-ups at body weight (Dec 19): suggest one more rep, "unless it's on a split day where added weight makes more sense" (power day, low rep target). Session-length nudge (next release): no pop-up when already on Light.
 - PH-PPL keeps curls on pull days and tricep work on push days (Dec 18; the uncle approved). Other presets had no crossover.
+- No dead bugs on any PH-PPL day (Dec 21): "Definitely plank." Plank on Heavy Pull and Back & Core, Side Plank on Calisthenics Push. Dead Bug stays in Add exercise.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 
 ## Working rules

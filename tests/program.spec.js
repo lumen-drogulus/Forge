@@ -89,13 +89,29 @@ function V0572(g) {
   return g;
 }
 
-test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53 and v0.57.2 changes', () => {
+// v0.57.3 on purpose (Jonny, Dec 21): Dead Bug is off every day. Plank takes its
+// slot on Heavy Pull and Back & Core, Side Plank on Calisthenics Push, and
+// Dead Bug joins the library so it stays in Add exercise.
+function V0573(g) {
+  const w = g.workouts;
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const lib = id => clone(g.library.find(e => e.id === id));
+  const bug = clone(w['pull-a'].exercises.find(e => e.id === 'dead-bug'));
+  const put = (day, ex) => { w[day].exercises[w[day].exercises.findIndex(e => e.id === 'dead-bug')] = Object.assign(ex, { tier: 1 }); };
+  put('pull-a', lib('plank'));
+  put('back-core', lib('plank'));
+  put('cal-push', lib('side-plank'));
+  g.library.push(bug);
+  return g;
+}
+
+test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2 and v0.57.3 changes', () => {
   const { FORGE_DATA } = load();
   // v0.43 added allDays and program (lookups for other programs' days), and
   // workouts carries the other programs' days after PH-PPL's own.
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
-  const golden = V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'))));
+  const golden = V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8')))));
   const built = strip(data);
   const own = Object.keys(golden.workouts);
   expect(Object.keys(built.workouts).slice(0, own.length)).toEqual(own);

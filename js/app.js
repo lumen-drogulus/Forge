@@ -1439,6 +1439,10 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.57.3', items: [
+      ['Planks in, dead bugs out', 'Plank replaces Dead Bug on Heavy Pull and Back & Core. Side Plank replaces it on Calisthenics Push. Both are timed.'],
+      ['Dead Bug is still here', 'Find it in Add exercise, under More moves. Your past dead bug sets and records are kept.'],
+    ] },
     { id: 'v0.57.2', items: [
       ['Volume Push, Extended', 'Extended now adds Machine Chest Press and Diamond Push-Ups. Before, it showed the same moves as Normal.'],
       ['Incline and decline push-ups', 'Every push-up has Standard, Incline and Decline when you log a set. Incline (hands up on a bench or box) is easier, Decline (feet up on a bench) is harder. Each set is saved and shown with its angle, and only standard sets count toward records.'],
@@ -1604,7 +1608,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.57.2';
+  const APP_VERSION = 'v0.57.3';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
