@@ -181,11 +181,13 @@ test('every preset builds under every quiz goal, and keeps reps from the goal', 
       expect(FORGE_DATA.cycleDays.map(d => d.id)).toEqual(p.cycle);
       for (const d of FORGE_DATA.cycleDays) {
         const w = FORGE_DATA.workouts[d.id];
-        expect(d.type).toBe(GOALS[q.id].type);
+        // v0.61: Bro Split keeps muscle reps whatever the goal.
+        const goal = p.days[d.id].goal === '$goal' ? q.id : p.days[d.id].goal;
+        expect(d.type).toBe(GOALS[goal].type);
         expect(w.exercises.filter(e => e.tier === 1).length, pid + ' ' + d.id + ' light').toBeGreaterThanOrEqual(3);
         for (const e of w.exercises) {
           const slot = p.days[d.id].exercises.find(s => s.move === e.id);
-          if (slot.reps === undefined && !MOVES[e.id].small) expect(e.reps).toBe(GOALS[q.id].roles[slot.role].reps);
+          if (slot.reps === undefined && !MOVES[e.id].small) expect(e.reps).toBe(GOALS[goal].roles[slot.role].reps);
           expect(MOVES[e.id].kb, pid + ' kettlebell move').toBeFalsy();
         }
         expect(w.minutesBySize.normal).toBeGreaterThan(w.minutesBySize.light);

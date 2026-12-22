@@ -158,7 +158,7 @@ EQUIPMENT = barbell, ez-bar, dumbbell, kettlebell, cable, machine, bench, rack, 
 
 ## Presets and the quiz (v0.43)
 
-Six programs, all gym only, no body-part split. Day ids are unique across every program (logs and the calendar key on them; the test checks).
+Eight programs, all gym only. Day ids are unique across every program (logs and the calendar key on them; the test checks).
 
 | Program | id | Days (code) | For |
 |---|---|---|---|
@@ -168,6 +168,8 @@ Six programs, all gym only, no body-part split. Day ids are unique across every 
 | Upper/Lower | `ul4` | Upper A, Lower A, Upper B, Lower B (UA LA UB LB) | 4 days; or 5 to 6 days and new |
 | Rolling PPL | `rppl` | Push (P), Pull (B), Legs (L) | 5 to 6 days, coming back or experienced. Rolls on, no fixed week |
 | Power/Hypertrophy PPL | `ph-ppl` | unchanged | Jonny's. Never offered by the quiz; pickable in Settings |
+| Arnold Split (v0.61) | `arnold` | Chest & Back (A1), Shoulders & Arms (A2), Legs (A3) | Pick my own only. 3 days that roll at the days answer |
+| Bro Split (v0.61) | `bro` | Chest, Back, Shoulders, Arms, Legs (S1 to S5) | Pick my own only. Muscle reps on every goal |
 
 - Preset days have `goal: "$goal"`: the goal picked in the quiz fills it (power, hypertrophy, or the new `general`: type hypertrophy, cyan, label General, 3 × 8-10 mains). Slots never set reps except holds (plank 20-40s); a few trim sets. No primers or finishers, no alternates, no kettlebell moves. Warm-ups are shared (`WARMUPS.upper / lower / full`). Minutes are estimated (`estimateMinutes()`, fitted to PH-PPL: 2.4 min a set plus half the rest).
 - The choice is `settings.program = { id, goal, days, experience }` and `settings.figure = 'male' | 'female'`, so backups carry them. `programs.js` reads settings itself before `app.js` loads (sandbox first) and builds that program; no choice = PH-PPL.
@@ -636,6 +638,12 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.61 (Arnold and Bro splits)
+
+- Program fields: `askDays` (Settings asks days a week before starting), `thinDays` (at this many days or fewer, `thinLine()` says how long each muscle waits), `note` (added to the picker line). `ownReps(p)` is true when no day follows `$goal` (PH-PPL, Bro); picker copy, `repsLabel()` and the tests read it. `daysBetween(p, perWeek)`.
+- `openProgramDays(id)`, `renderProgramDays()`, `pickProgramDays(n)`, `startProgramDays()`: the days step in the Program sheet, for `askDays` programs, in place of the confirm. `settings.program.goal` keeps the goal picked even on Bro, so the next program gets it back.
+- The days answer never changes moves or sets. It shows on the Program card and sets the thin-days line.
 
 ### v0.59 (rest presets)
 
