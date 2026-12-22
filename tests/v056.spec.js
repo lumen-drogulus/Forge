@@ -56,7 +56,7 @@ test('Light switches at once, stays put on the page, saves, and is painted befor
   await expect(page.locator('#theme-pick button', { hasText: 'Light' })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).theme)).toBe('light');
   // The tiny script in index.html paints light by itself: with app.js blocked, it's still light.
-  await page.route('**/js/app.js', r => r.abort());
+  await page.route('**/js/app.js*', r => r.abort());
   await page.reload();
   expect(await theme(page)).toBe('light');
   expect(await bodyBg(page)).toBe('rgb(214, 218, 223)');
@@ -180,7 +180,7 @@ test('sandbox: Start as a new user opens the first-run quiz, and real data is un
 
 test('sandbox: a reload in the sandbox paints the sandbox copy\'s theme before app.js runs', async ({ page }) => {
   await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }), url: '/index.html?sandbox' });
-  await page.route('**/js/app.js', r => r.abort());
+  await page.route('**/js/app.js*', r => r.abort());
   await page.reload();
   expect(await theme(page)).toBe('light');
 });

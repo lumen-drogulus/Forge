@@ -13,6 +13,7 @@
     currentExerciseIndex: 0,
     currentSetIndex: 0,
     editingSetIndex: null,
+    savedAt: null,           // when a set was last saved (performance.now), for the double-tap guard
     skippedExercises: [],
     activeWorkoutLog: null,
     timerInterval: null,
@@ -792,6 +793,36 @@
     }
   }
 
+  // ===== EMPTY SETS (v0.61.1) =====
+  // Before v0.61.1, Skip during an edit could save an empty set into the next
+  // move, and Tracker, PRs and the recap then failed to open. Takes them out of
+  // the log and of a workout in progress, on every launch and after a restore,
+  // before anything else reads the sets. Real sets are never changed, and
+  // nothing is written when there is nothing to fix. Returns the ids of the
+  // moves it fixed: their broken set may have missed its record.
+  function dropEmptySets() {
+    const ids = [];
+    const real = x => !!x && typeof x === 'object';
+    const clean = exercises => (exercises || []).forEach(x => {
+      if (!x || !Array.isArray(x.sets) || x.sets.every(real)) return;
+      x.sets = x.sets.filter(real);
+      ids.push(x.id);
+    });
+    const logs = Store.getLogs();
+    Object.keys(logs).forEach(d => [].concat(logs[d] || []).forEach(e => { if (e) clean(e.exercises); }));
+    if (ids.length) Store.saveLogs(logs);
+    const inLogs = ids.length;
+    const saved = Store.getActiveWorkout();
+    const live = saved && saved.activeWorkoutLog;
+    if (live) clean(live.exercises);
+    if (ids.length > inLogs) {
+      const cur = live.exercises[saved.currentExerciseIndex || 0];
+      saved.currentSetIndex = cur && cur.sets ? cur.sets.length : 0;
+      Store.saveActiveWorkout(saved);
+    }
+    return ids;
+  }
+
   // ===== INIT =====
   function init() {
     playSplash();   // start the logo strike right away
@@ -801,6 +832,7 @@
     stampRestPreset();
     stampLegacyProgram();
     migrateSizeShift();
+    var healed = dropEmptySets();   // v0.61.1: before anything reads the sets
     var settings = Store.getSettings();
     state.bodyWeight = settings.bodyWeight || 180;
     state.workoutSize = settings.workoutSize || 'normal';
@@ -850,6 +882,7 @@
 
     setupNavigation();
     restoreActiveWorkout();
+    if (healed.length) rebuildRecords(healed, true);
     renderTab('home');
     hideSplash();
     registerSW();
@@ -1044,7 +1077,7 @@ Store.saveActiveWorkout({
     if (document.getElementById('quiz-overlay')) return;
     // v0.55: a retake starts from the age and body weight already saved.
     const saved = Store.get('settings') || {};   // not getSettings(): its 180 lb default would prefill a fresh phone
-    state.quiz = { step: 0, answers: { unit: saved.weightUnit === 'kg' ? 'kg' : 'lb', age: saved.age > 0 ? saved.age : undefined, bodyWeight: saved.bodyWeight > 0 ? saved.bodyWeight : undefined } };
+    state.quiz = { step: 0, retake: !!saved.program, answers: { unit: saved.weightUnit === 'kg' ? 'kg' : 'lb', age: saved.age > 0 ? saved.age : undefined, bodyWeight: saved.bodyWeight > 0 ? saved.bodyWeight : undefined } };
     const el = document.createElement('div');
     el.className = 'release-overlay quiz-overlay';
     el.id = 'quiz-overlay';
@@ -1060,6 +1093,10 @@ Store.saveActiveWorkout({
     if (!el || !state.quiz) return;
     const q = state.quiz;
     const total = QUIZ_STEPS.length + 1;
+    // v0.61.1: with a program already running, the way out changes nothing.
+    // Skip (Full Body 3) is only for a phone that has none.
+    const leave = q.retake ? '<button class="quiz-skip" onclick="FORGE.quizCancel()">Cancel</button>'
+      : '<button class="quiz-skip" onclick="FORGE.quizSkip()">Skip</button>';
     const dots = Array.from({ length: total }, (_, i) => `<span class="quiz-dot${i <= q.step ? ' on' : ''}"></span>`).join('');
     let body;
     if (q.picking) {
@@ -1104,7 +1141,7 @@ Store.saveActiveWorkout({
         <button class="release-btn" id="quiz-about-go" onclick="FORGE.quizAbout()">Next <i class="ti ti-arrow-right"></i></button>
         <div class="quiz-foot">
           <button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>
-          <button class="quiz-skip" onclick="FORGE.quizSkip()">Skip</button>
+          ${leave}
         </div>`;
     } else if (q.step < QUIZ_STEPS.length) {
       const st = QUIZ_STEPS[q.step];
@@ -1119,7 +1156,7 @@ Store.saveActiveWorkout({
         </div>
         <div class="quiz-foot">
           ${q.step > 0 ? `<button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>` : '<span></span>'}
-          <button class="quiz-skip" onclick="FORGE.quizSkip()">Skip</button>
+          ${leave}
         </div>`;
     } else {
       const a = q.answers;
@@ -1252,6 +1289,9 @@ Store.saveActiveWorkout({
     quizSaveAbout(a);
     setProgram({ id: quizProgram(a.days, a.experience), goal: a.goal, days: a.days, experience: a.experience }, a.figure);
   }
+
+  // Cancel on a retake (v0.61.1): the program, the age and the body weight stay.
+  function quizCancel() { closeQuiz(); }
 
   // Skip: Full Body 3, general fitness. A figure already picked is kept.
   function quizSkip() {
@@ -1548,6 +1588,13 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.61.1', items: [
+      ['Opens on a weak signal', 'FORGE now opens straight from the copy on your phone, so one bar at the gym can\u2019t hold it up. A new version downloads in the background and shows the next time you open FORGE.'],
+      ['Skip during an edit', 'Tapping Skip while you were changing a set could break the next move, Tracker and PRs. That\u2019s fixed, and a phone it already happened to repairs itself.'],
+      ['Old programs, current weights', 'Go back to a program you ran before and each move opens on the last weight you used for those reps, whichever program that was in.'],
+      ['Your No sticks', 'Turn down a new weight and FORGE won\u2019t ask again for your next 3 workouts of that move.'],
+      ['Smaller fixes', 'Two quick taps on Save set log one set. An empty weight box asks for a number. Retaking the quiz has a Cancel. Leaving a finished workout by the bottom tabs ends it.'],
+    ] },
     { id: 'v0.61', items: [
       ['Arnold Split', 'Chest and back, shoulders and arms, legs, then round again. Find it in Settings under Change program.'],
       ['Bro Split', 'One muscle group a day over five days. It always runs muscle-building reps, whatever goal you pick.'],
@@ -1732,7 +1779,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61';
+  const APP_VERSION = 'v0.61.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1792,7 +1839,17 @@ Store.saveActiveWorkout({
 
   function registerSW() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      // v0.61.1: the saved copy opens first, and a new release downloads behind
+      // it. Every file of this page has loaded by now, so the new release may
+      // take over: the next open is all new. See sw.js.
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        const takeOver = w => { if (w && w.state === 'installed') w.postMessage({ type: 'SKIP_WAITING' }); };
+        const watch = w => { if (w) w.addEventListener('statechange', () => takeOver(w)); };
+        takeOver(reg.waiting);
+        watch(reg.installing);
+        reg.addEventListener('updatefound', () => watch(reg.installing));
+        reg.update().catch(() => {});
+      }).catch(() => {});
     }
   }
 
@@ -1931,6 +1988,10 @@ Store.saveActiveWorkout({
         e.target.blur();
       }
     });
+    document.getElementById('main-content').addEventListener('input', (e) => {
+      state.savedAt = null;
+      if (e.target.id === 'weight-input') weightGiven();
+    });
 
     trackKeyboard();
   }
@@ -1953,6 +2014,9 @@ Store.saveActiveWorkout({
   }
 
   function renderTab(tab) {
+    // v0.61.1: a finished workout is over once its recap is left, by Done or by
+    // a bottom tab. It used to stay "in progress" until Done was found.
+    if (state.workoutActive && state.workoutPhase === 'complete') leaveRecap();
     state.currentTab = tab;
     document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
     const activeBtn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
@@ -2704,6 +2768,7 @@ Store.saveActiveWorkout({
   }
 
   function updatePairTotal() {
+    weightGiven();
     const out = document.getElementById('load-total');
     const input = document.getElementById('weight-input');
     if (!out || !input) return;
@@ -3066,6 +3131,7 @@ Store.saveActiveWorkout({
                   <label class="load-label" for="weight-input">${loadLabel}</label>
                   <input type="number" class="load-input" id="weight-input" value="${lastShown}" inputmode="decimal" enterkeyhint="done" placeholder="0"${paired ? ' oninput="FORGE.updatePairTotal()"' : ''}>
                   ${paired ? `<div class="load-total" id="load-total">\u00d7 2 = <b>${fmtLoad((parseFloat(lastShown) || 0) * 2)}</b> ${unit} total</div>` : ''}
+                  <div class="load-need" id="load-need" aria-live="polite" hidden>Enter the weight. No weight? Type 0.</div>
                 </div>
                 <button class="load-adj" onclick="FORGE.adjWeight(1)" aria-label="Plus ${wStep()}">+${wStep()}</button>
               `}
@@ -3121,7 +3187,7 @@ Store.saveActiveWorkout({
       `}
     `;
     // v0.55: a step up or a deload to offer, once per move per workout, before the first set.
-    if (firstSet && prog && !log.coach && (prog.up || prog.deload) && !allSetsDone) showCoach(ex, prog);
+    if (firstSet && prog && !log.coach && (prog.up || prog.deload) && !allSetsDone && !saidNo(ex, prog)) showCoach(ex, prog);
   }
 
   // ===== COACHING POP-UPS (v0.55) =====
@@ -3201,6 +3267,23 @@ Store.saveActiveWorkout({
     coachOverlay('coach-overlay', body);
   }
 
+  // v0.61.1: a No sticks. It is kept per move with the weight that was offered
+  // (forge_coachNo), and the same offer stays away for the next
+  // PROGRESSION.noSessions workouts of that move. Another weight is a new offer.
+  function saidNo(ex, prog) {
+    const kind = prog.up ? 'up' : 'deload', s = prog.up || prog.deload;
+    const no = (Store.get('coachNo') || {})[ex.id];
+    if (!no || no.kind !== kind || Math.abs(no.w - s.to) >= 0.25 || (s.bwReps && no.reps !== s.reps)) return false;
+    // The workout the No was given in is the first one logged after it.
+    return moveSessions(ex.id).filter(x => x.at > no.at).length <= PROGRESSION.noSessions;
+  }
+  function keepNo(o, take) {
+    const all = Store.get('coachNo') || {};
+    if (take) delete all[o.id];
+    else all[o.id] = { kind: o.kind, w: o.w, reps: o.reps, at: Date.now() };
+    Store.set('coachNo', all);
+  }
+
   function coachAnswer(take) {
     const o = state.coachOffer;
     closeCoach('coach-overlay');
@@ -3208,6 +3291,7 @@ Store.saveActiveWorkout({
     if (!o || !state.workoutActive || !state.activeWorkoutLog) return;
     const log = state.activeWorkoutLog.exercises[o.ex];
     if (!log || log.id !== o.id) return;
+    keepNo(o, take);
     log.coach = { kind: o.kind, take: !!take, w: o.w, reps: o.reps, hi: o.hi, bwReps: o.bwReps };
     if (state.workoutPhase === 'exercise' && state.currentExerciseIndex === o.ex) renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
@@ -3377,12 +3461,34 @@ Store.saveActiveWorkout({
   }
 
   // ===== SET LOGGING =====
+  // v0.61.1: a second tap this soon after a set was saved is the same tap, not
+  // another set. Typing or stepping a number in between makes it a new one.
+  const SAVE_TAP_MS = 500;
+  function sameTap() { return state.savedAt !== null && performance.now() - state.savedAt < SAVE_TAP_MS; }
+
+  // v0.61.1: an empty weight box on a loaded move asks for the weight instead
+  // of logging 0. A typed 0 saves, and bodyweight moves never ask.
+  function needsWeight() {
+    const input = document.getElementById('weight-input');
+    const ask = document.getElementById('load-need');
+    if (!input || !ask || input.value.trim() !== '') return false;
+    ask.hidden = false;
+    input.focus();
+    return true;
+  }
+  function weightGiven() {
+    const ask = document.getElementById('load-need');
+    if (ask) ask.hidden = true;
+  }
+
   function saveSet() {
     const day = activeDay();
     const ex = activeExercises()[state.currentExerciseIndex];
     const log = state.activeWorkoutLog.exercises[state.currentExerciseIndex];
+    if (sameTap()) return;
     if (isCardio(ex)) { saveCardio(ex, log, null); return; }
     if (isBwMove(ex) && !bwCommit(ex)) return;   // a typed number needs + or − first
+    if (needsWeight()) return;
     const isBW = ex.weightMode === 'bw';
 
    let weight, reps, display, entered = null, secs = null;
@@ -3436,6 +3542,7 @@ Store.saveActiveWorkout({
       ...(angle ? { [angle]: true } : {})
     });
 
+    state.savedAt = performance.now();
     state.currentSetIndex++;
     stopTimer();
     stopStopwatch();
@@ -3482,8 +3589,10 @@ Store.saveActiveWorkout({
     const ex = activeExercises()[state.currentExerciseIndex];
     const log = state.activeWorkoutLog.exercises[state.currentExerciseIndex];
     const idx = state.editingSetIndex;
+    if (idx === null || !log.sets[idx]) { cancelEdit(); return; }   // v0.61.1: never write past the sets that are there
     if (isCardio(ex)) { saveCardio(ex, log, idx); return; }
     if (isBwMove(ex) && !bwCommit(ex)) return;
+    if (needsWeight()) return;
     const isBW = ex.weightMode === 'bw';
 
     let weight, reps, display, entered = null, secs = null;
@@ -3544,6 +3653,7 @@ Store.saveActiveWorkout({
     const after = Store.getPRs()[ex.id];
     if (before && after && recBetter(after, before)) showPRCelebration(ex, before);
 
+    state.savedAt = performance.now();   // the button is Save set again under the same finger
     state.editingSetIndex = null;
     renderExercise(document.getElementById('main-content'));
     persistWorkoutState(); // without this, an edited set reverts if the tab is killed
@@ -3591,6 +3701,7 @@ Store.saveActiveWorkout({
       state.skippedExercises.push(state.currentExerciseIndex);
     }
     stopTimer();
+    state.editingSetIndex = null;   // v0.61.1: an open edit belongs to this move, never the next
     const nextIndex = findNextExercise();
     if (nextIndex !== -1 && nextIndex !== state.currentExerciseIndex) {
       state.currentExerciseIndex = nextIndex;
@@ -3605,6 +3716,7 @@ Store.saveActiveWorkout({
   }
 
   function goToExercise(index) {
+    state.editingSetIndex = null;
     state.currentExerciseIndex = index;
     state.currentSetIndex = state.activeWorkoutLog.exercises[index].sets.length;
     state.workoutPhase = 'exercise';
@@ -3613,12 +3725,14 @@ Store.saveActiveWorkout({
   }
 
   function goToWarmup() {
+    state.editingSetIndex = null;
     state.workoutPhase = 'warmup';
     renderWorkoutView();
     persistWorkoutState();
   }
 
   function warmupDone() {
+    state.editingSetIndex = null;
     state.workoutPhase = 'exercise';
     state.currentExerciseIndex = 0;
     state.currentSetIndex = state.activeWorkoutLog.exercises[0].sets.length;
@@ -4017,11 +4131,14 @@ Store.saveActiveWorkout({
   }
 
   function finishAndGoHome() {
+    leaveRecap();
+    renderTab('home');
+  }
+  function leaveRecap() {
     if (!document.getElementById('pr-overlay') || !document.getElementById('pr-overlay').classList.contains('active')) {
       fxTimers.forEach(clearTimeout); fxTimers = [];   // v0.57: no hiss after Done
     }
     resetWorkoutState();
-    renderTab('home');
   }
 
   function resetWorkoutState() {
@@ -4462,7 +4579,8 @@ Store.saveActiveWorkout({
     return rec;
   }
 
-  function rebuildRecords(ids) {
+  // raiseOnly (v0.61.1): keep the record there is unless a logged set beats it.
+  function rebuildRecords(ids, raiseOnly) {
     const logs = Store.getLogs();
     const sessions = [];
     Object.keys(logs).forEach(d => [].concat(logs[d] || []).forEach(e => sessions.push(e)));
@@ -4473,7 +4591,7 @@ Store.saveActiveWorkout({
       const ex = exDef(id);
       if (!ex || isCardio(ex)) return;
       const mode = prModeOf(ex);
-      let best = null;
+      let best = raiseOnly ? prs[id] || null : null;
       sessions.forEach(entry => (entry.exercises || []).forEach(exLog => {
         if (!exLog || exLog.id !== id || !Array.isArray(exLog.sets)) return;
         exLog.sets.forEach(set => {
@@ -4605,7 +4723,8 @@ Store.saveActiveWorkout({
     epleyCap: 12,
     upSessions: 2,                   // v0.55: ACSM 2009, two sessions in a row
     bwAddMaxReps: 8,                 // v0.55: dips and pull-ups at body weight on a power day add weight when the range tops out here or lower, else one more rep
-    stallSessions: 3, deload: 0.9    // v0.53
+    stallSessions: 3, deload: 0.9,   // v0.53
+    noSessions: 3                    // v0.61.1: a No to a step up or a deload holds this many workouts of the move
   };
 
   // ----- Loadable weights (v0.55) -----
@@ -4688,6 +4807,12 @@ Store.saveActiveWorkout({
   function signedLoadOf(set) {
     const x = readSetLb(set);
     return x.form === 'signed' || x.form === 'bw' ? x.add : NaN;
+  }
+  // How to read a set's load for coaching: 0 on bodyweight moves, the signed
+  // added weight on dips and pull-ups, else the number typed.
+  function loadReader(ex) {
+    if (isAddedMove(ex)) return signedLoadOf;
+    return ex.weightMode === 'bw' || isBwMove(ex) ? () => 0 : x => Number(enteredOf(x, ex)) || 0;
   }
   // How a coaching weight reads: "195 lb", "BW+25 lb", "Body weight".
   function coachW(ex, lb) {
@@ -4840,7 +4965,7 @@ Store.saveActiveWorkout({
     if (!exLog) return null;
     const added = isAddedMove(ex);
     const bwLoad = !added && (ex.weightMode === 'bw' || isBwMove(ex));
-    const load = bwLoad ? () => 0 : added ? signedLoadOf : x => Number(enteredOf(x, ex)) || 0;
+    const load = loadReader(ex);
     // v0.57.2: last time all incline (or all decline) is read on that scale.
     const angle = !inclineOk(ex) || readSession(exLog, range, load) ? ''
       : readSession(exLog, range, load, 'incline') ? 'incline' : readSession(exLog, range, load, 'decline') ? 'decline' : '';
@@ -4975,25 +5100,34 @@ Store.saveActiveWorkout({
     return to && to > 0 ? { to: to } : null;
   }
 
-  // The last time this move was logged: this workout day's latest session if
-  // it's in there, otherwise the most recent session of it on any day (v0.32),
-  // so a move added from the list still opens on what you did last.
+  // The last time this move was logged at the reps it has today: the newest
+  // such session, on any workout day. v0.61.1: it used to be this day's own
+  // last session however old it was, so going back to an old program opened on
+  // the weight from back then. With none at these reps, this day's own last
+  // session, then the newest anywhere, so a move added from the list still
+  // opens on what you did last (v0.32).
   function lastExLog(exerciseId, dayId) {
-    const logs = Store.getLogs();
-    const pick = entry => {
-      const e = ((entry && entry.exercises) || []).find(x => x && x.id === exerciseId);
-      return e && Array.isArray(e.sets) && e.sets.length ? e : null;
-    };
-    const dayLogs = logs[dayId] || [];
-    const here = dayLogs.length ? pick(dayLogs[dayLogs.length - 1]) : null;
-    if (here) return here;
-    let best = null, bestT = -Infinity;
-    Object.keys(logs).forEach(d => [].concat(logs[d] || []).forEach(entry => {
-      const e = pick(entry);
-      const t = Date.parse((entry && (entry.completedAt || entry.date)) || '');
-      if (e && isFinite(t) && t > bestT) { best = e; bestT = t; }
-    }));
-    return best;
+    const all = moveSessions(exerciseId);
+    const onDay = FORGE_DATA.workouts[dayId];
+    const ex = ((onDay && onDay.exercises) || []).find(x => x.id === exerciseId) || exDef(exerciseId);
+    for (let i = all.length - 1; ex && i >= 0; i--) if (ranSameReps(ex, all[i].exLog)) return all[i].exLog;
+    const dayLogs = Store.getLogs()[dayId] || [];
+    const own = ((dayLogs.length && dayLogs[dayLogs.length - 1].exercises) || []).find(x => x && x.id === exerciseId);
+    if (own && Array.isArray(own.sets) && own.sets.length) return own;
+    return all.length ? all[all.length - 1].exLog : null;
+  }
+  // Did this session run the rep range the move has today? The logged target
+  // says; logs from before v0.52 have none, so their reps do (readSession).
+  // Holds, carries and "to failure" moves have no range: the same target, or none.
+  function ranSameReps(ex, exLog) {
+    const range = repRange(ex.reps);
+    if (!range) return !exLog.target || exLog.target === ex.reps;
+    const was = repRange(exLog.target);
+    if (was) return was.lo === range.lo && was.hi === range.hi;
+    return ['', 'incline', 'decline'].some(a => {
+      const s = readSession(exLog, range, loadReader(ex), a);
+      return !!s && !s.changed;
+    });
   }
 
   // v0.55 (backlog 17): the card reads the working weight, the weight most
@@ -5748,6 +5882,7 @@ Store.saveActiveWorkout({
 
   // ===== WEIGHT INPUT HELPERS =====
   function adjWeight(amount) {
+    state.savedAt = null;   // a changed number is a new set, not a double tap
     const input = document.getElementById('weight-input');
     if (!input) return;
     const current = parseFloat(input.value) || 0;
@@ -5775,6 +5910,7 @@ Store.saveActiveWorkout({
   }
 
   function adjSeconds(amount) {
+    state.savedAt = null;   // a changed number is a new set, not a double tap
     const input = document.getElementById('seconds-input');
     if (!input) return;
     const current = parseInt(input.value) || 0;
@@ -5841,6 +5977,7 @@ Store.saveActiveWorkout({
   }
 
   function adjReps(amount) {
+    state.savedAt = null;   // a changed number is a new set, not a double tap
     const input = document.getElementById('reps-input');
     if (!input) return;
     const current = parseInt(input.value) || 0;
@@ -6996,11 +7133,13 @@ Store.saveActiveWorkout({
         stampLegacyProgram();
         applyProgram(Store.getSettings().program);
         state.pickedDayId = null;
+        const healed = dropEmptySets();   // v0.61.1: a damaged phone's backup carries the damage
         migrateCompletedDays(); // imported backups may contain old poisoned entries
         applyBwModes();
         migratePRs();
         rebuildBwPRs();
         migratePerHand();
+        if (healed.length) rebuildRecords(healed, true);
         refreshCycle();
         } catch (err) {
           Store.remove('preRestore');   // frees the room the put-back needs; before is still in memory
@@ -7231,7 +7370,7 @@ Store.saveActiveWorkout({
     plateApply,
     updatePairTotal,
     exitSandbox, sandboxNewUser, seeAsNewUser, setTheme, setRestPreset, cancelSettings, pickAngle,
-    quizAnswer, quizBack, quizFinish, quizSkip, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, pickProgramDays, startProgramDays, retakeQuiz, setFigure, setUnits
+    quizAnswer, quizBack, quizFinish, quizSkip, quizCancel, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, pickProgramDays, startProgramDays, retakeQuiz, setFigure, setUnits
   };
 
   // ===== BOOT =====

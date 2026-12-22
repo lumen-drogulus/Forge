@@ -1,5 +1,7 @@
 # FORGE review ledger
 
+This is a record of rulings, not a to-do list. Open work lives in Jonny's backlog, whatever a status here says.
+
 Every point an outside review has raised, Claude's take on it, and Jonny's ruling. A new review continues the numbering and must not re-raise a point already here unless it brings new evidence.
 
 Rulings are filled in only from Jonny's own words, with the date. Claude's take is advice, not a ruling.
@@ -57,7 +59,7 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 | 32 | Home backup nudge returns while export is hidden; in the store app a failed download still counts as backed up | Partly: the nudge waits on the Capacitor call by your choice; the false "backed up" is real | Phase 2 | awaiting ruling | |
 | 33 | Logging a plain bodyweight set after a weighted one wipes the weighted record (and the reverse) | Likely real from the code; prove with a test before the fix | Before testers | awaiting ruling | |
 | 34 | Switching goal recolors and re-reads past workouts of other programs | Partly: plausible, needs a test; the custom-program half is about code not built yet | Before testers | awaiting ruling | |
-| 35 | Quiz skips units and body weight, so a kg lifter starts in lb at 180 lb | Agree on units and body weight. The "figure never used" claim needs a check (only one figure exists today) | Before testers | awaiting ruling | |
+| 35 | Quiz skips units and body weight, so a kg lifter starts in lb at 180 lb | Agree on units and body weight. The "figure never used" claim needs a check (only one figure exists today) | Before testers | done (v0.55), except the figure | The quiz asks units, age and body weight. The female figure is a later phase. Checked in the code Dec 21 |
 | 36 | 60 to 70 second rest on heavy main lifts is too short for lifters over 40 | Partly: short for heavy 5s, "unsafe" is overstated; your call on longer rest for main lifts | Before testers | done (v0.59, Jonny Dec 21: rest presets; new phones start on Recommended) | |
 | 37 | Own domain in Phase 1 no longer makes sense with store-only testers | Agree; it's a charter line, so your call. Suggested: drop the move, add a domain and one-page site for the store listing at listing time | Your call | ruled Dec 18 | "Ok your choice works" (Dec 18): domain move dropped from Phase 1; listing domain is a small open item |
 | 38 | Timed carries vanish from history, trends and recaps; a longer carry shows "+0 reps" | Agree, checked: their sets store 0 reps and history drops 0-rep sets | Before testers | done (v0.52, PR #41) | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
@@ -68,7 +70,7 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 | 43 | Double tap on a panel can leave the app; no Android back button handling | Agree; the back button is a must for the Android build | Phase 2 | awaiting ruling | |
 | 44 | Clear all data leaves units and size showing the old values until restart | Agree | Small | awaiting ruling | |
 | 45 | Tests skip the fresh-install quiz, phones and iPhone, and missed 27, 33, 38, 42 | Agree | Phase 2 | awaiting ruling | |
-| 46 | No schema version on stored data; your Sheets sync and the uncle's switch still sit in the shared code | Agree: a schema version should land with native storage | Phase 2 | awaiting ruling | |
+| 46 | No schema version on stored data; your Sheets sync and the second copy's dumbbell switch still sit in the shared code | Agree: a schema version should land with native storage | Phase 2 | awaiting ruling | |
 | 47 | Still your PH-PPL app with a quiz in front: Power/Hypertrophy splash, calendar key built for your split, tips that mention your days, the presets have no alternates | Mostly agree; whether the presets get alternates is a product call | Before testers | awaiting ruling | |
 | 48 | Pinch-to-zoom is switched off, which hurts an over-40 audience (answer cut off here) | Agree | Small | awaiting ruling | |
 
@@ -113,16 +115,16 @@ Covers programs.js, data.js, the quiz, cycle order, prescriptions and prefill. 1
 |---|---|---|---|---|---|
 | 68 | Fatal flaw: no progression. Reps open at the bottom of the range every session, weight prefill ignores rep range and time off, so a goal switch or a month away replays the old heavy weight. RPE and warm-up sets are never explained | Agree, checked: `getDefaultReps("8-12")` returns 8 and Last time takes the heaviest past weight with no date check. This is the biggest gap for strangers | Before testers | done (v0.52, PR #41) | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 69 | "The new program starts at its first day" is false when you switch back to a program used before; it resumes mid-cycle | Agree, checked `deriveCycleIndex()` | Before testers | done (v0.52, PR #41) | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
-| 70 | The quiz's Pick my own screen says your goal sets the reps on every program, but PH-PPL ignores the goal | Agree; PH-PPL should drop out of the stranger quiz or carry its own note | Before testers | awaiting ruling | |
+| 70 | The quiz's Pick my own screen says your goal sets the reps on every program, but PH-PPL ignores the goal | Agree; PH-PPL should drop out of the stranger quiz or carry its own note | Before testers | done (v0.61, PR #55) | The list now names the programs that keep their own reps. Checked in the code Dec 21 |
 | 71 | The brief and code comments call the program format ready for custom programs and equipment checks, and my takes on 34 and 36 went easy | Partly: "done" meant shipped, not future-proof; fair on 36 given 75 | Note | awaiting ruling | |
 | 72 | Program and quiz tests check the data shape and happy paths, and miss the bugs in 69, 73 to 81 | Agree | Before testers | awaiting ruling | |
 | 73 | Swapping today's day for the next one serves that same day again next time and skips the original | Agree, checked: the swap stores today's slot, so the cycle moves one past it, to the day just done | Before testers | done (v0.52, PR #41) | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 74 | The quiz gives "New to it" barbell lifts at 3 days while "Coming back" gets the 2-day machine restart; new lifters at 4 to 6 days go straight to barbell splits; Skip lands on barbell Full Body 3 | Agree it's backwards at 3 days, checked `quizProgram()`; the rest is a product call | Before testers | done (v0.52, PR #41) | Fix release, ruled by Jonny Dec 18 ("Your choice on next"; Claude picked the scope) |
 | 75 | Goal templates stamped on every day: high-rep deadlifts and front squats at RPE 8-9 on 60 s rest, RPE 9 for beginners on Get stronger, Pull day uses the pressing warm-up, tips that contradict the goal | Agree; builds past 36 | Before testers | awaiting ruling | |
 | 76 | Add exercise can pull PH-PPL's to-failure and timed versions onto another program, and shows one rep scheme then adds another | Agree, checked `allMoveDefs()` searches other programs before the clean library | Before testers | awaiting ruling | |
-| 77 | Leaving the recap through the bottom tabs leaves the finished workout showing as In progress and blocks Change program until you tap Done | Likely, checked `completeWorkout()` never clears it; needs a phone check | Before testers | awaiting ruling | |
+| 77 | Leaving the recap through the bottom tabs leaves the finished workout showing as In progress and blocks Change program until you tap Done | Likely, checked `completeWorkout()` never clears it; needs a phone check | Before testers | done (v0.61.1, PR #56) | Dec 21, on the fix release: "start the bug fixes" |
 | 78 | Picking the scheduled day again after trying another leaves it marked Swapped in | Agree, checked the picker | Small | awaiting ruling | |
-| 79 | Retake the quiz has no cancel, and Skip replaces your program with Full Body 3 | Agree | Small | awaiting ruling | |
+| 79 | Retake the quiz has no cancel, and Skip replaces your program with Full Body 3 | Agree | Small | done (v0.61.1, PR #56) | Dec 21, on the fix release: "start the bug fixes" |
 | 80 | Changing program or goal resets saved assist/added modes until restart, which can wipe a weighted record | Agree; new evidence for 33 | Before testers | awaiting ruling | |
 | 81 | Smaller bugs: Last time mixes the heaviest weight with the last set's reps; skipping one move blocks Complete; "max ea" opens at 0 reps; 0-lb core moves never show progress | Agree, checked the first two | Before testers | awaiting ruling | |
 | 82 | Swap-a-move will break: moves matched by position, no movement patterns on moves, days named after a move, timed moves given rep counts after a swap | Agree; this is the design list for swap-a-move | Before swap-a-move | awaiting ruling | |
@@ -159,5 +161,5 @@ Source: REVIEW mode on the PR's commit (brief, ledger, programs.js, app.js, both
 | 99 | Program tests never checked "ea" kept on a rewrite, non-rep schemes, or the library | Agree; added | Small | done (v0.53, PR #43) | |
 | 100 | "No session beats the first" deloads after one bad day you bounce back from (18, 17, 18) | Agree. Now no gain from one session to the next, twice running, which is what "one rough week shouldn't reset him" meant | Before testers | done (v0.53, PR #43) | |
 | 101 | The rule also hits heavy lifts: leg curls and extensions on machine stacks, barbell curls 8 to 12-15 on Heavy Pull, dumbbell main presses 8-12 on Get stronger | Agree on leg machines (taken off). Barbell curls and dumbbell presses stay as Jonny's rule names them; his call | Your call | awaiting ruling | |
-| 102 | Volume Push has no tier 3 moves now: Extended is the same as Normal | Agree; needs a push move added or leave it | Your call | awaiting ruling | |
-| 103 | Weighted dips and pull-ups never step up, deload or take the time-off cut on their added load | Agree, from v0.52 (bodyweight moves get the reps part only) | Before testers | awaiting ruling | |
+| 102 | Volume Push has no tier 3 moves now: Extended is the same as Normal | Agree; needs a push move added or leave it | Your call | done (v0.57.2, PR #51) | Extended has two more push moves. Checked in the code Dec 21 |
+| 103 | Weighted dips and pull-ups never step up, deload or take the time-off cut on their added load | Agree, from v0.52 (bodyweight moves get the reps part only) | Before testers | done (v0.55) | Step-ups follow the added weight. No deload on it by design, and the time-off cut is gone for every move. Checked in the code Dec 21 |
