@@ -1983,3 +1983,7 @@ body.sandbox .header-date { display: none; }
 :root[data-theme="light"] .set-indicator.upcoming .si-data { color: var(--text-faint); }
 :root[data-theme="light"] .rest-bar { background: var(--rule); }
 :root[data-theme="light"] .set-indicator.upcoming { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); }
+
+/* v0.61: Start waits for a days answer on the body-part splits. */
+.release-btn:disabled { opacity: 0.4; }
+#program-days-go { margin: 16px 0 8px; }

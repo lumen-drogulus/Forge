@@ -750,11 +750,155 @@ const PROGRAMS = {
         ]
       }
     }
+  },
+
+  // ----- Body-part splits (v0.61, Jonny, Dec 21) -----
+  // Pick my own only: the quiz never suggests them. The days answer changes how
+  // soon a day comes round, never its moves or sets. askDays: Settings asks for
+  // it before starting. thinDays: at this many days a week or fewer, the picker
+  // says how long each muscle waits.
+
+  "arnold": {
+    id: "arnold",
+    name: "Arnold Split",
+    perWeek: "3 to 6 days a week",
+    about: "Pairs chest with back and shoulders with arms. Six days a week trains everything twice.",
+    askDays: true, thinDays: 2,
+    cycle: ["arn-chest-back", "arn-delts-arms", "arn-legs"],
+    alternates: [],
+    days: {
+      // One press on shoulder day, light on every goal and off Light: the front
+      // delts pressed the day before. The leg curl splits squat and RDL to rest
+      // the lower back.
+      "arn-chest-back": {
+        name: "Chest & Back", code: "A1", goal: "$goal", warmup: "upper",
+        exercises: [
+          { move: "bb-flat-bench", tier: 1, role: "main" },
+          { move: "seated-cable-row", tier: 1, role: "secondary", sets: 4 },
+          { move: "db-incline-press", tier: 1, role: "secondary" },
+          { move: "wide-lat-pulldown", tier: 1, role: "secondary" },
+          { move: "cable-flyes", tier: 2, role: "accessory", sets: 2 },
+          { move: "straight-arm-pulldown", tier: 2, role: "accessory", sets: 2 },
+          { move: "face-pulls", tier: 3, role: "accessory", sets: 2 },
+          { move: "plank", tier: 3, role: "core", reps: "30-60s" }
+        ]
+      },
+      "arn-delts-arms": {
+        name: "Shoulders & Arms", code: "A2", goal: "$goal", warmup: "upper",
+        exercises: [
+          { move: "db-lateral-raise", tier: 1, role: "accessory", sets: 4 },
+          { move: "machine-shoulder-press", tier: 2, role: "secondary", reps: "10-12", rpe: "7" },
+          { move: "reverse-pec-deck", tier: 1, role: "accessory" },
+          { move: "db-curl", tier: 1, role: "accessory" },
+          { move: "tricep-pushdown", tier: 1, role: "accessory" },
+          { move: "incline-db-curl", tier: 2, role: "accessory", sets: 2 },
+          { move: "cable-oh-tricep-ext", tier: 2, role: "accessory", sets: 2 },
+          { move: "cable-lateral-raise", tier: 3, role: "accessory", sets: 2 },
+          { move: "db-hammer-curls", tier: 3, role: "accessory", sets: 2 },
+          { move: "crunch-machine", tier: 3, role: "core" }
+        ]
+      },
+      "arn-legs": {
+        name: "Legs", code: "A3", goal: "$goal", warmup: "lower",
+        exercises: [
+          { move: "bb-back-squat", tier: 1, role: "main" },
+          { move: "seated-leg-curl", tier: 1, role: "accessory" },
+          { move: "romanian-deadlift", tier: 1, role: "secondary" },
+          { move: "leg-extension", tier: 1, role: "accessory" },
+          { move: "standing-calf-raise", tier: 2, role: "accessory" },
+          { move: "reverse-crunch", tier: 2, role: "core" },
+          { move: "leg-press", tier: 3, role: "secondary", sets: 2 },
+          { move: "hip-adduction", tier: 3, role: "accessory", sets: 2 }
+        ]
+      }
+    }
+  },
+
+  // Always muscle-building reps, whatever goal is picked: heavy 5s once a week
+  // is the job this split does worst.
+  "bro": {
+    id: "bro",
+    name: "Bro Split",
+    perWeek: "5 days a week",
+    note: "for muscle, not strength",
+    about: "One muscle group a day. The most sets per muscle in a session, and the longest wait until its next one.",
+    askDays: true, thinDays: 4,
+    cycle: ["bro-chest", "bro-back", "bro-delts", "bro-arms", "bro-legs"],
+    alternates: [],
+    days: {
+      "bro-chest": {
+        name: "Chest", code: "S1", goal: "hypertrophy", warmup: "upper",
+        exercises: [
+          { move: "bb-flat-bench", tier: 1, role: "main" },
+          { move: "db-incline-press", tier: 1, role: "secondary" },
+          { move: "cable-flyes", tier: 1, role: "accessory" },
+          { move: "machine-chest-press", tier: 2, role: "secondary", sets: 2 },
+          { move: "reverse-crunch", tier: 2, role: "core" },
+          { move: "standing-calf-raise", tier: 3, role: "accessory" }
+        ]
+      },
+      "bro-back": {
+        name: "Back", code: "S2", goal: "hypertrophy", warmup: "upper",
+        exercises: [
+          { move: "tbar-row", tier: 1, role: "main" },
+          { move: "wide-lat-pulldown", tier: 1, role: "secondary" },
+          { move: "seated-cable-row", tier: 1, role: "secondary" },
+          { move: "straight-arm-pulldown", tier: 2, role: "accessory", sets: 2 },
+          { move: "back-extension", tier: 2, role: "core" },
+          { move: "db-shrugs", tier: 3, role: "accessory" },
+          { move: "seated-leg-curl", tier: 3, role: "accessory" }
+        ]
+      },
+      "bro-delts": {
+        name: "Shoulders", code: "S3", goal: "hypertrophy", warmup: "upper",
+        exercises: [
+          { move: "db-shoulder-press", tier: 1, role: "secondary" },
+          { move: "db-lateral-raise", tier: 1, role: "accessory", sets: 4 },
+          { move: "reverse-pec-deck", tier: 1, role: "accessory" },
+          { move: "cable-lateral-raise", tier: 2, role: "accessory" },
+          { move: "hanging-leg-raise", tier: 2, role: "core" },
+          { move: "face-pulls", tier: 3, role: "accessory", sets: 2 },
+          { move: "seated-calf-raise", tier: 3, role: "accessory" }
+        ]
+      },
+      "bro-arms": {
+        name: "Arms", code: "S4", goal: "hypertrophy", warmup: "upper",
+        exercises: [
+          { move: "tricep-pushdown", tier: 1, role: "accessory" },
+          { move: "cable-curl", tier: 1, role: "accessory" },
+          { move: "cable-oh-tricep-ext", tier: 1, role: "accessory" },
+          { move: "incline-db-curl", tier: 1, role: "accessory" },
+          { move: "cg-bench-press", tier: 2, role: "secondary", rpe: "7" },
+          { move: "db-hammer-curls", tier: 2, role: "accessory", sets: 2 },
+          { move: "wrist-curl", tier: 3, role: "accessory", sets: 2 },
+          { move: "crunch-machine", tier: 3, role: "core" }
+        ]
+      },
+      "bro-legs": {
+        name: "Legs", code: "S5", goal: "hypertrophy", warmup: "lower",
+        exercises: [
+          { move: "bb-back-squat", tier: 1, role: "main" },
+          { move: "lying-leg-curl", tier: 1, role: "accessory", sets: 4 },
+          { move: "romanian-deadlift", tier: 1, role: "secondary" },
+          { move: "leg-press", tier: 1, role: "secondary" },
+          { move: "leg-extension", tier: 2, role: "accessory" },
+          { move: "standing-calf-raise", tier: 2, role: "accessory" },
+          { move: "hip-thrust", tier: 3, role: "secondary", sets: 2 },
+          { move: "hip-adduction", tier: 3, role: "accessory", sets: 2 }
+        ]
+      }
+    }
   }
 
 };
 
 // ----- Building -----
+
+// True when a program sets its own reps on every day, so the goal changes nothing.
+function ownReps(p) { return p.cycle.every(id => p.days[id].goal !== '$goal'); }
+
+// Days until a muscle's day comes round again at this many workouts a week.
+function daysBetween(p, perWeek) { return Math.round(7 * p.cycle.length / perWeek); }
 
 // Estimated minutes when a day doesn't give its own: fitted to PH-PPL's
 // hand-set numbers (about 2.4 min a set plus half the rest).

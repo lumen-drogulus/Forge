@@ -1069,12 +1069,13 @@ Store.saveActiveWorkout({
       body = `
         <div class="release-tag">Pick your own</div>
         <h2 class="release-title" id="quiz-title">Programs</h2>
-        <p class="quiz-sub">${goalLabel(q.answers.goal)} sets the reps on any of them.</p>
+        <p class="quiz-sub">${goalLabel(q.answers.goal)} sets the reps, except on ${ownRepsNames()}.</p>
         <div class="quiz-opts">
           ${Object.values(PROGRAMS).map(p => `
           <button class="quiz-opt" onclick="FORGE.quizPick('${p.id}')">
             <span class="quiz-opt-label">${p.title || p.name}${p.id === suggested ? ' <span class="quiz-suggested">Suggested</span>' : ''}</span>
-            <span class="quiz-opt-sub">${p.perWeek}</span>
+            <span class="quiz-opt-sub">${p.perWeek}${p.note ? ' \u00b7 ' + p.note : ''}</span>${thinLine(p, q.answers.days) ? `
+            <span class="quiz-opt-sub">${thinLine(p, q.answers.days)}</span>` : ''}
           </button>`).join('')}
         </div>
         <div class="quiz-foot">
@@ -1289,6 +1290,15 @@ Store.saveActiveWorkout({
     return g ? g.label : '';
   }
 
+  // What a program's reps run on: the goal picked, or its own (Bro Split).
+  function repsLabel(p, goal) { return ownReps(p) ? goalLabel(p.days[p.cycle[0]].goal) : goalLabel(goal); }
+  function ownRepsNames() { return Object.values(PROGRAMS).filter(ownReps).map(p => p.title || p.name).join(' and '); }
+  // v0.61: a body-part split at few days a week leaves each muscle waiting.
+  function thinLine(p, days) {
+    if (!p.thinDays || !days || days > p.thinDays) return '';
+    return `At ${days} days a week, each muscle comes round about every ${daysBetween(p, days)} days.`;
+  }
+
   function renderProgramCard(settings) {
     const c = programChoice();
     const p = PROGRAMS[c.id] || PROGRAMS['ph-ppl'];
@@ -1298,7 +1308,7 @@ Store.saveActiveWorkout({
         <div class="warmup-card settings-field">
           <span class="settings-k">Program</span>
           <div class="settings-next">${p.title || p.name}</div>
-          <div class="settings-help">${p.perWeek}${preset ? ' \u00b7 ' + goalLabel(c.goal) : ''}</div>
+          <div class="settings-help">${p.askDays && c.days ? c.days + ' days a week' : p.perWeek}${preset ? ' \u00b7 ' + repsLabel(p, c.goal) : ''}</div>
           <button class="action-btn" onclick="FORGE.openProgramSheet()"><i class="ti ti-barbell"></i> Change program</button>
         </div>
         <div class="warmup-card settings-field">
@@ -1430,14 +1440,14 @@ Store.saveActiveWorkout({
     window.scrollTo(0, wy);
   }
 
-  function openProgramSheet() {
+  function openProgramSheet(keepGoal) {
     const c = programChoice();
-    state.programSheetGoal = c.goal || 'general';
+    if (keepGoal !== true || !state.programSheetGoal) state.programSheetGoal = c.goal || 'general';
     const rows = Object.values(PROGRAMS).map(p => `
         <button class="pick-row ${p.id === c.id ? 'selected' : ''}" onclick="FORGE.pickProgram('${p.id}')">
           <span class="pick-body">
             <span class="pick-name">${p.title || p.name}</span>
-            <span class="pick-sub">${p.perWeek} \u00b7 ${p.cycle.length} days in the cycle</span>
+            <span class="pick-sub">${p.perWeek} \u00b7 ${p.note || p.cycle.length + ' days in the cycle'}</span>
           </span>
           ${p.id === c.id ? '<i class="ti ti-check"></i>' : ''}
         </button>`).join('');
@@ -1445,7 +1455,7 @@ Store.saveActiveWorkout({
       <div class="info-panel-title">Program</div>
       <div class="sheet-section-label">Goal</div>
       <div class="program-goals" id="program-goal-row">${programGoalButtons(state.programSheetGoal)}</div>
-      <div class="sheet-note">Sets the reps on the five newer programs. Power/Hypertrophy PPL keeps its own.</div>
+      <div class="sheet-note">Sets the reps on every program except ${ownRepsNames()}.</div>
       <div class="sheet-section-label">Programs</div>
       ${rows}
       <button class="action-btn" onclick="FORGE.retakeQuiz()"><i class="ti ti-rotate-2"></i> Retake the quiz</button>
@@ -1469,11 +1479,56 @@ Store.saveActiveWorkout({
     const goal = state.programSheetGoal || 'general';
     const p = PROGRAMS[id];
     if (!p) return;
+    if (p.askDays) { openProgramDays(id); return; }
     if (id === c.id && (id === 'ph-ppl' || goal === c.goal)) { closeInfoPanel(); return; }
     const what = (p.title || p.name) + (id === 'ph-ppl' ? '' : ' (' + goalLabel(goal) + ')');
     if (!confirm('Switch to ' + what + '? Your history and records stay as they are.')) return;
     closeInfoPanel();
     setProgram(id === 'ph-ppl' ? { id: id } : { id: id, goal: goal, days: c.days, experience: c.experience });
+  }
+
+  // v0.61: the body-part splits ask how many days a week before they start. The
+  // last answer is filled in; a phone with none (quiz skipped, or PH-PPL, which
+  // saves only its id) has to pick.
+  function openProgramDays(id) {
+    const days = programChoice().days;
+    state.programDays = { id: id, days: days >= 2 && days <= 6 ? days : null };
+    renderProgramDays();
+  }
+
+  function renderProgramDays() {
+    const pd = state.programDays;
+    const c = programChoice();
+    const p = PROGRAMS[pd.id];
+    const thin = thinLine(p, pd.days);
+    const better = thin ? PROGRAMS[quizProgram(pd.days, c.experience)] : null;
+    const same = c.id === p.id;
+    document.getElementById('info-panel-content').innerHTML = `
+      <div class="info-panel-title">${p.name}</div>
+      <div class="sheet-note">${p.about}</div>
+      <div class="sheet-note">${p.cycle.map(d => p.days[d].name).join(' \u2192 ')}, then round again. Reps: ${repsLabel(p, state.programSheetGoal || 'general')}${ownReps(p) ? ', whatever goal you pick' : ''}.</div>
+      <div class="sheet-section-label">How many days a week?</div>
+      <div class="program-goals" id="program-days-row">${[2, 3, 4, 5, 6].map(n => `<button class="action-btn vol-test vib-toggle${n === pd.days ? ' on' : ''}" onclick="FORGE.pickProgramDays(${n})" aria-pressed="${n === pd.days}">${n}</button>`).join('')}</div>
+      <div class="sheet-note" id="program-days-line" aria-live="polite">${thin ? `${thin} ${better.title || better.name} fits ${pd.days} days better.` : pd.days ? 'Miss a day and it waits for you. Nothing gets skipped.' : 'Pick the number you can usually make.'}</div>
+      <button class="release-btn" id="program-days-go" onclick="FORGE.startProgramDays()" ${pd.days ? '' : 'disabled'}>${same ? 'Save' : 'Start ' + p.name} <i class="ti ti-check"></i></button>
+      <button class="action-btn" onclick="FORGE.openProgramSheet(true)"><i class="ti ti-chevron-left"></i> All programs</button>
+      <div class="sheet-note">Your history and records stay as they are.${same ? '' : ' The new program starts at its first day.'}</div>`;
+  }
+
+  function pickProgramDays(n) {
+    if (!state.programDays) return;
+    state.programDays.days = n;
+    renderProgramDays();
+  }
+
+  function startProgramDays() {
+    const pd = state.programDays;
+    if (!pd || !pd.days) return;
+    if (state.workoutActive) { alert('Finish or end the workout in progress first.'); return; }
+    const c = programChoice();
+    state.programDays = null;
+    closeInfoPanel();
+    setProgram({ id: pd.id, goal: state.programSheetGoal || 'general', days: pd.days, experience: c.experience });
   }
 
   function retakeQuiz() {
@@ -1493,6 +1548,11 @@ Store.saveActiveWorkout({
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
   const RELEASES = [
+    { id: 'v0.61', items: [
+      ['Arnold Split', 'Chest and back, shoulders and arms, legs, then round again. Find it in Settings under Change program.'],
+      ['Bro Split', 'One muscle group a day over five days. It always runs muscle-building reps, whatever goal you pick.'],
+      ['You set the pace', 'Both ask how many days a week you train. The workouts stay the same and come round faster or slower. A missed day waits for you.'],
+    ] },
     { id: 'v0.60', items: [
       ['Set 1 opens on your top set', 'If you open heavy and back off, set 1 now opens on the heaviest weight you hit for your target reps in at least 2 of your last 3 sessions. One rough day or one lucky set doesn\u2019t change it. Straight sets work as before.'],
       ['Your top set can move up', 'Hit the top of the rep range at that weight two sessions in a row and you get the offer to go up, even if your other sets are lighter.'],
@@ -1672,7 +1732,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.60';
+  const APP_VERSION = 'v0.61';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -7171,7 +7231,7 @@ Store.saveActiveWorkout({
     plateApply,
     updatePairTotal,
     exitSandbox, sandboxNewUser, seeAsNewUser, setTheme, setRestPreset, cancelSettings, pickAngle,
-    quizAnswer, quizBack, quizFinish, quizSkip, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, retakeQuiz, setFigure, setUnits
+    quizAnswer, quizBack, quizFinish, quizSkip, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, pickProgramDays, startProgramDays, retakeQuiz, setFigure, setUnits
   };
 
   // ===== BOOT =====

@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 21, 2026 · this PR is v0.60, cache v68 (main was v0.59)
+Last updated: December 21, 2026 · this PR is v0.61, cache v69 (main was v0.60)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -50,6 +50,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Dips and pull-ups at body weight (Dec 19): suggest one more rep, "unless it's on a split day where added weight makes more sense" (power day, low rep target). Session-length nudge (next release): no pop-up when already on Light.
 - PH-PPL keeps curls on pull days and tricep work on push days (Dec 18; the uncle approved). Other presets had no crossover.
 - No dead bugs on any PH-PPL day (Dec 21): "Definitely plank." Plank on Heavy Pull and Back & Core, Side Plank on Calisthenics Push. Dead Bug stays in Add exercise.
+- Arnold Split and Bro Split (Dec 21, v0.61, backlog 45): both under Pick my own, never suggested by the quiz. How many days a week is "users choice". Bro always runs muscle reps ("Lock"). The name Arnold Split stays ("Keep it"); raise it at the attorney hour. This replaces the earlier no-body-part-split ruling.
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 

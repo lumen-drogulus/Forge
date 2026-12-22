@@ -160,7 +160,7 @@ test('the result offers the suggestion or a pick from the list', async ({ page }
   await answer(page, ['Female', '3', 'Coming back', 'Build muscle']);
   await expect(page.locator('#quiz-go')).toContainText(/full body 3/i);
   await page.locator('#quiz-own').click();
-  await expect(page.locator('.quiz-opt')).toHaveCount(6);
+  await expect(page.locator('.quiz-opt')).toHaveCount(8);   // v0.61: Arnold and Bro
   await expect(page.locator('.quiz-opt', { hasText: 'Suggested' })).toContainText('Full Body 3');
   // Back returns to the suggestion, then into the list again.
   await page.locator('.quiz-back').click();
