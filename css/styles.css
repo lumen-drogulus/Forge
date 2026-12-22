@@ -1285,6 +1285,32 @@ button { font: inherit; color: inherit; }
 .rc-prrow-v { flex-shrink: 0; font-family: var(--font-mono); font-size: 20px; font-weight: 800; white-space: nowrap; }
 .rc-prmore { padding: 9px 0 10px; border-top: var(--line-w, 1px) solid var(--rule); font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
 
+/* ===== WEB TESTING: FEEDBACK ON THE RECAP (v0.61.4) =====
+   Quieter than Done on purpose: an outlined button in a plain card. */
+.rc-feedback {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-card); border: var(--box-w, 1px) solid var(--border); border-radius: var(--radius);
+}
+.rc-fb-remind { font-size: 16px; line-height: 1.4; color: var(--text-primary); }
+.rc-fb-btn {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 50px; padding: 0 16px;
+  border: 1px solid var(--acc-line); border-radius: var(--radius);
+  color: var(--acc-ink); text-decoration: none;
+  font-family: var(--font-display); font-weight: 700; font-size: 19px; letter-spacing: 2px; text-transform: uppercase;
+}
+.rc-fb-btn:active { background: var(--acc-tint); }
+.rc-fb-btn:focus-visible, .rc-fb-addr button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.rc-fb-small { font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.rc-fb-addr { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rc-fb-addr span { font-family: var(--font-mono); font-size: 13px; color: var(--text-primary); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.rc-fb-addr button {
+  min-height: 44px; min-width: 72px; padding: 0 10px;
+  background: none; border: var(--box-w, 1px) solid var(--border-light); border-radius: var(--radius); cursor: pointer;
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--text-primary);
+}
+
 /* ===== PRS TAB ===== */
 .pr-list { display: flex; flex-direction: column; }
 .pr-item {

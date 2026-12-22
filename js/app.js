@@ -1628,7 +1628,12 @@ Store.saveActiveWorkout({
   // changes how you log, like v0.28's one-dumbbell rule, can't be lost by
   // jumping a version. Add a new entry at the top for every release that has
   // notes; a release without notes adds nothing and shows nothing.
+  // v0.61.4 is about web testing only, so a copy with the feedback button off
+  // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    ...(feedbackTo() ? [{ id: 'v0.61.4', items: [
+      ['Send feedback from the recap', 'Finish a workout and there\u2019s an Email feedback button above Done. It opens an email with the questions already in it. Answer what you can and send it.'],
+    ] }] : []),
     { id: 'v0.61.3', items: [
       ['Skip a move, still finish', 'Skip the moves you don\u2019t want and Complete workout still shows up. It counts as a finished workout, and the recap lists what you skipped.'],
       ['Forgot to finish?', 'Come back hours after your last set and FORGE asks: finish the workout at that set\u2019s time and date, or keep going. The time away isn\u2019t counted.'],
@@ -1834,7 +1839,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.3';
+  const APP_VERSION = 'v0.61.4';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -4265,6 +4270,78 @@ Store.saveActiveWorkout({
     }
   }
 
+  // ===== WEB TESTING: FEEDBACK (v0.61.4) =====
+  // A reminder over Done on the workout just finished, with a mailto link that
+  // opens the tester's own mail app. FORGE sends nothing itself: everything it
+  // fills in is in the email, where the tester can read, change or delete it.
+  // On only while config.js has an address. All the words are COACH_TEXT.feedback.
+  function feedbackTo() {
+    return (typeof FORGE_CONFIG !== 'undefined' && FORGE_CONFIG.feedbackEmail) || '';
+  }
+  // Only what a web page can really tell. No model and no system version: iPhone
+  // never gives the model, and both now report a made-up version.
+  function phoneKind() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPod/.test(ua)) return 'iPhone';
+    // An iPad says it is a Mac; only the touch screen gives it away.
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+    return /Android/.test(ua) ? 'Android' : '';
+  }
+  function feedbackMail(r, entry) {
+    const T = COACH_TEXT.feedback;
+    const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+    const moves = r.notDone.length ? `${r.moves} of ${r.planned} moves` : n(r.moves, 'move', 'moves');
+    const lines = [T.intro, ''];
+    // Two empty lines after each question: one to type on, one as a gap.
+    T.questions(phoneKind()).forEach((q, i) => lines.push(`${i + 1}. ${q}`, '', ''));
+    lines.push(T.outro, '', T.filled, T.facts(APP_VERSION, r.day.name, moves, n(r.sets, 'set', 'sets'), entry.durationMin));
+    // Line breaks in a mailto link are CR LF (RFC 6068). Apple's Mail was reported
+    // showing them as a typed <BR> on iOS 14.6 to 15; the numbered questions
+    // still read in order if a phone does that.
+    return `mailto:${feedbackTo()}?subject=${encodeURIComponent(T.subject(r.day.name, APP_VERSION))}&body=${encodeURIComponent(lines.join('\r\n'))}`;
+  }
+  // A plain link, not a script: installed web apps on iPhone hand a tapped
+  // mailto link to the mail app, and nothing here can get in its way.
+  function feedbackHtml(r, entry) {
+    if (!feedbackTo()) return '';
+    const T = COACH_TEXT.feedback;
+    return `
+        <div class="rc-feedback" id="rc-feedback">
+          <div class="rc-label">${T.tag}</div>
+          <p class="rc-fb-remind">${T.remind}</p>
+          <a class="rc-fb-btn" id="rc-fb-mail" href="${feedbackMail(r, entry)}">${T.button} <i class="ti ti-chevron-right"></i></a>
+          <p class="rc-fb-small">${T.how}</p>
+          <p class="rc-fb-small">${T.backup}</p>
+          <div class="rc-fb-addr">
+            <span id="rc-fb-to">${feedbackTo()}</span>
+            <button id="rc-fb-copy" onclick="FORGE.copyFeedbackAddress()" aria-live="polite">${T.copy}</button>
+          </div>
+        </div>`;
+  }
+  function copyFeedbackAddress() {
+    const T = COACH_TEXT.feedback;
+    const btn = document.getElementById('rc-fb-copy');
+    const say = t => {
+      if (!btn) return;
+      btn.textContent = t;
+      clearTimeout(copyFeedbackAddress.t);
+      copyFeedbackAddress.t = setTimeout(() => { btn.textContent = T.copy; }, 2500);
+    };
+    // No clipboard, or the phone refused: leave the address selected.
+    const byHand = () => {
+      const el = document.getElementById('rc-fb-to');
+      if (!el) return;
+      const sel = window.getSelection(), range = document.createRange();
+      range.selectNodeContents(el);
+      sel.removeAllRanges(); sel.addRange(range);
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      say(ok ? T.copied : T.copyFailed);
+    };
+    try { navigator.clipboard.writeText(feedbackTo()).then(() => say(T.copied), byHand); }
+    catch (e) { byHand(); }
+  }
+
   // past = opened from the calendar: no Next up, no Done (the sheet closes it),
   // and the date goes in the subtitle since the workout wasn't today.
   function recapHtml(entry, past) {
@@ -4337,6 +4414,7 @@ Store.saveActiveWorkout({
           ${past ? '' : `<div><span>Next up</span><span class="rc-fv">${next.name} · ${next.label}</span></div>`}
         </div>
 
+        ${past ? '' : feedbackHtml(r, entry)}
         ${past ? '' : '<button class="complete-btn" onclick="FORGE.finishAndGoHome()">Done <i class="ti ti-check"></i></button>'}
       </div>
     `;
@@ -7646,7 +7724,7 @@ Store.saveActiveWorkout({
     deleteSet,
     retryFull,
     endWorkout,
-    finishAndGoHome,
+    finishAndGoHome, copyFeedbackAddress,
     showInfo,
     showWarmupInfo,
     ackRelease,
