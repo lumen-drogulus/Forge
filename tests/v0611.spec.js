@@ -352,6 +352,7 @@ test("What's new covers v0.61.1 in plain words, with no em dashes", async ({ pag
     localStorage.setItem('forge_seenRelease', JSON.stringify('v0.61'));
   }, PPL);
   await page.goto('/index.html');
-  await expect(page.locator('#release-overlay .release-tag')).toContainText('v0.61.1', { timeout: 10000 });
+  // A phone coming from v0.61 gets every newer release on one card.
+  await expect(page.locator('#release-overlay')).toContainText('v0.61.1', { timeout: 10000 });
   expect(await page.locator('#release-overlay').textContent()).not.toMatch(/\u2014/);
 });

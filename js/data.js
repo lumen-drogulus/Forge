@@ -19,7 +19,7 @@ const MOVES = {
     equip: [],
     weightMode: "bw",
     incline: true,
-    video: "https://www.youtube.com/watch?v=bCBFRCKjJME",
+    video: "https://www.youtube.com/watch?v=MH4gcTKQiEc",
     tip: "Standard push-ups with maximum speed on the concentric. If you can clap, clap. If not, just press as explosively as possible. Power intent, not grinding reps. Too hard? Hands up on a bench, a box or anything sturdy (incline). Too easy? Feet up on a bench (decline). Pick Incline or Decline when you log the set.",
   },
   "bb-flat-bench": {
@@ -32,6 +32,7 @@ const MOVES = {
   },
   "bb-overhead-press": {
     name: "Standing Barbell OHP",
+    fullName: "Standing Barbell Overhead Press",   // Tips spells it out (v0.61.2); the workout page keeps the short name
     cats: ["shoulders"],
     equip: ["barbell"],
     weightMode: "free",
@@ -148,7 +149,7 @@ const MOVES = {
     equip: ["barbell"],
     weightMode: "free",
     small: "isolation",
-    video: "https://www.youtube.com/watch?v=kwG2ipFRgFo",
+    video: "https://www.youtube.com/watch?v=9BpYNH4nb_Q",
     tip: "Strict. If the torso is swaying, the weight is too heavy. Curls on power day are heavier and lower rep than most people do them. Treat them like a real lift.",
   },
   "preacher-curl": {
@@ -201,7 +202,7 @@ const MOVES = {
     equip: ["pullup-bar"],
     weightMode: "bw",
     trackMode: "time",
-    video: "https://www.youtube.com/watch?v=wPmGMqaKhJo",
+    video: "https://www.youtube.com/watch?v=3CEmHJXbNpc",
     tip: "Full grip, shoulders engaged (not shrugging up to the ears). Track your times. When consistently over 60 seconds, start adding scapular pulls from the hang for sets of 8-10.",
   },
 
@@ -260,7 +261,7 @@ const MOVES = {
     cats: ["calves"],
     equip: ["machine"],
     weightMode: "free",
-    video: "https://www.youtube.com/watch?v=YMVhHmKSsqI",
+    video: "https://www.youtube.com/watch?v=ucy86plaufg",
     tip: "Load this heavy. Full stretch at the bottom (let the heels drop), hard squeeze at the top with a two-count hold. Calves respond to heavy loads and full range. Don't bounce.",
   },
   "farmer-carry": {
@@ -305,7 +306,7 @@ const MOVES = {
     equip: [],
     weightMode: "bw",
     incline: true,
-    video: "https://www.youtube.com/watch?v=sposDXWEB0A",
+    video: "https://www.youtube.com/watch?v=paCOGgmLCA0",
     tip: "Hips high, head between the arms, pressing vertically. Entry point toward handstand push-ups. Too hard? Hands up on a bench, a box or anything sturdy (incline). Too easy? Feet up on a bench (decline). Pick Incline or Decline when you log the set. Track rep counts. When hitting 15+ on both sets, elevate feet higher.",
   },
   "db-incline-press": {
@@ -387,7 +388,7 @@ const MOVES = {
     cats: ["back"],
     equip: ["barbell", "rack"],
     weightMode: "bw",
-    video: "https://www.youtube.com/watch?v=dYNdjKjMbyc",
+    video: "https://www.youtube.com/watch?v=sHeLHRd_nCs",
     tip: "Bar in rack at waist height. Hang underneath, body straight, pull chest to bar. More horizontal = harder. Start at an angle that allows 8+ reps. When horizontal at 15+, add a weighted vest or elevate feet.",
   },
   "seated-cable-row": {

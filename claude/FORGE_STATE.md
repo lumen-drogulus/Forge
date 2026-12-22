@@ -1,8 +1,8 @@
-# FORGE: current state (v0.61.1)
+# FORGE: current state (v0.61.2)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 21, 2026 (v0.61.1, cache v70). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 22, 2026 (v0.61.2, cache v71). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.61.1 once pull request #56 merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.61.2 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -645,6 +645,17 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.61.2 (fix release, first outside test on an iPhone)
+
+- Reduce Motion: the figure runtime no longer reads the setting (`playing` starts true), and `playSplash()`, `showPRCelebration()`, `fxJolt()` and `fxBurst()` ignore it. `REDUCE_MOTION` stays for `recapFx()`, the What's new and welcome cards' close, and two css rules. The iPhone's setting was never confirmed; it is the one cause that fits all three symptoms (figures paused until tapped, no hammer, no sparks, seam still flashing).
+- Figures count as on screen a full screen early (`rootMargin: "100% 0px"`), so one mounted in a sheet that is still sliding up can't start asleep.
+- Camera angles (`.ffig-views`) are a row of buttons under the figure, no longer in its corner: at button size they covered cue labels and bars on 9 figures.
+- `touch-action: manipulation` on html, body and every control: no double-tap zoom in Safari, pinch zoom kept.
+- `setupSheetSwipe(panel)` on both `.info-panel` sheets, limits in `SWIPE`. `swipeMayStart()` lists what it leaves alone: a scrolled sheet, sliders, text boxes, and the list while the keyboard is up. It ends in `dismissPanel()`, so the history entry is spent as with Back.
+- `fullName` on a move: the Tips title when `name` is short. Only the overhead press has one.
+- Six demo videos were gone (Explosive Push-Ups, Barbell Curls, Dead Hangs, Standing Calf Raises, Inverted Rows, Pike Push-Ups). Check a link with YouTube's oEmbed address: a dead one answers Not Found or Forbidden.
+- Workout screen text: 12px or more on a 360px phone. Lines that were already full width grew with less letter spacing, so they break where they did. Set tiles use the condensed face, so a dumbbell set like 2×102.5 × 10 fits its tile.
 
 ### v0.61.1 (fix release, full review of December 21)
 
