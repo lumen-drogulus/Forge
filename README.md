@@ -28,11 +28,11 @@ On the phone, inside Chrome. Nothing is sent anywhere. Use **Settings → Back u
 
 ## Copies
 
-| Copy | Who | Live |
+| Copy | What it is | Live |
 |---|---|---|
-| `Forge` | Jonny | [lumen-drogulus.github.io/Forge](https://lumen-drogulus.github.io/Forge/) |
-| `Forge-Uncle` | Jonny's uncle | [lumen-drogulus.github.io/Forge-Uncle](https://lumen-drogulus.github.io/Forge-Uncle/) |
-| `Forge-JonnyBo` | Jonny's son and his wife. Frozen at v0.41, no longer updated | [lumen-drogulus.github.io/Forge-JonnyBo](https://lumen-drogulus.github.io/Forge-JonnyBo/) |
+| `Forge` | Main copy | [lumen-drogulus.github.io/Forge](https://lumen-drogulus.github.io/Forge/) |
+| `Forge-Uncle` | Second copy | [lumen-drogulus.github.io/Forge-Uncle](https://lumen-drogulus.github.io/Forge-Uncle/) |
+| `Forge-JonnyBo` | Frozen copy. Stays at v0.41, no longer updated | [lumen-drogulus.github.io/Forge-JonnyBo](https://lumen-drogulus.github.io/Forge-JonnyBo/) |
 
 To update a copy, copy every file over it **except `js/config.js`, `guide.html`, `README.md`, the `claude/` and `tests/` folders, `.github/`, `package.json`, `package-lock.json`, `playwright.config.js` and `.gitignore`**. Copies are updated only after a change is merged into main. Logged workouts are untouched: they live on the phones, not in these files.
 

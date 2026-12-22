@@ -9,37 +9,40 @@ Deeper detail lives elsewhere:
 - `claude/FORGE_CHARTER.md`: goals, phases, rules. A copy of Jonny's master; only Jonny changes it.
 - `claude/REVIEW_LEDGER.md`: every outside review point so far and Jonny's ruling on it. A consult must not re-raise a point that is already in it.
 - `claude/FORGE_STATE.md`: the engineering record (data shapes, quirks, release rules, function changes). Long; attach only the sections a question needs.
-- GitHub Issues: open bugs and small work.
+- Open work lives in one place only: Jonny's backlog, kept outside the repo. The ledger records rulings; GitHub Issues are not the list.
 
 ## What FORGE is
 
 A workout planner and logger for lifters. It tells you what to lift today, logs sets, tracks records and shows progress. No account, no subscription, all data on the phone. Marketing aims at lifters over 40 getting back into the gym; the app itself is for everyone. Name FORGE; store title "FORGE: Guided Strength Plans" for now.
 
-Today it is a vanilla JS web app (no framework, no build step except the figures) on GitHub Pages, used by Jonny and his uncle. Data lives in `localStorage` under `forge_` keys.
+Today it is a vanilla JS web app (no framework, no build step except the figures) on GitHub Pages, with a main copy and a second copy in use. Data lives in `localStorage` under `forge_` keys.
 
 ## Where it stands
 
 | Phase | Status |
 |---|---|
 | 0. Stabilize | Done: branch protection, smoke tests in CI, trademark search |
-| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51), fix release from the Gemini review with safe saving, restore undo and double progression (v0.52, ledger 27, 29, 38, 42, 49, 50, 59, 63, 68, 69, 73, 74), smarter weight steps (v0.53: wider rep ranges on small lifts, a deload after a 3-session stall, typed weights like 17.5 kept) and PH-PPL arm moves on matching days (v0.53, the uncle's catch), suggest-only coaching (v0.55: no time-off cut, welcome back, working weight, 2-for-2 step up, ease-in after a short first set, the stall as a suggestion, barbell plate math with a smallest-plate setting, dips and pull-ups on the same rules, drop line on the Last time card) and age plus body weight in the quiz (v0.55, stored for later coaching; no rule uses age yet). Left: skip and early-end nudges (backlog 14, 15), the trend card and RPE points (5, 6), swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz. Own domain dropped Dec 18 (ledger 37) |
-| 2. Store app | Next. Capacitor wrap, native storage in place of web storage, backup that restores itself on a new phone, an hour with a trademark attorney. Android first through Play's internal test, iPhone through TestFlight soon after |
-| 3. Closed beta | Play closed test (12 testers, 14 days), then TestFlight. Testers only ever get the store app, never the web version (Jonny, Dec 17) |
+| 1. Make it for strangers | Under way. Done: programs as data (v0.42), six preset splits and the onboarding quiz (v0.43), suggested vs pick-my-own (v0.44), lb/kg and mi/km (v0.45 to v0.47), calendar cleanup and focus day names (v0.48), bodyweight assist/added (v0.49), figure polish (v0.50), backup under Advanced (v0.51), fix release from the Gemini review with safe saving, restore undo and double progression (v0.52, ledger 27, 29, 38, 42, 49, 50, 59, 63, 68, 69, 73, 74), smarter weight steps (v0.53: wider rep ranges on small lifts, a deload after a 3-session stall, typed weights like 17.5 kept) and PH-PPL arm moves on matching days (v0.53), suggest-only coaching (v0.55: no time-off cut, welcome back, working weight, 2-for-2 step up, ease-in after a short first set, the stall as a suggestion, barbell plate math with a smallest-plate setting, dips and pull-ups on the same rules, drop line on the Last time card) and age plus body weight in the quiz (v0.55, stored for later coaching; no rule uses age yet), light mode (v0.56), recap banner (v0.57), rest presets (v0.59), top-set opening weight (v0.60), Arnold and Bro splits (v0.61) and the full review's fix release (v0.61.1). Next: the stranger test. Held by the freeze until then: skip and early-end nudges (backlog 14, 15), the trend card and RPE points (5, 6), swap-a-move, female figure, disclaimer and privacy page, one codebase replacing the three copies, equipment question in the quiz. Own domain dropped Dec 18 (ledger 37) |
+| 2. Store app | Next, after the stranger test. Native storage and the phone's own backup come first, with one real phone-swap restore. Then the Capacitor wrap, an anonymous install ID for retention, a personal Play account (the business question comes back before Pro sells), an hour with a trademark attorney. Android first through Play's internal test, iPhone through TestFlight soon after |
+| 3. Closed beta | Play closed test (12 testers, 14 days), then TestFlight. Testers only ever get the store app, never the web version (Jonny, Dec 17). A feedback button with a name box. At least 10 testers who owe Jonny nothing |
 | 4. Public launch | Play production first, then the App Store |
 | 5. FORGE Pro | Build-your-own only if testers ask for it |
 
-Exit test for Phase 1: a friend sets up and finishes a workout with no help. Beta success: 15 to 25 testers, 5 or more still logging in week 4.
+Exit test for Phase 1: two people who have never used FORGE each set up and finish a workout on the web version while Jonny watches and says nothing. Beta success: 15 to 25 testers, 5 or more still logging in week 4, counted from the day the beta opens.
 
 ## Standing decisions (Jonny's own words or rulings)
 
-- Both Android and iPhone, with a phone-restores-itself backup: "I don't want limitations like that." No accounts, no server, no Drive sync.
+- Both Android and iPhone, with a phone-restores-itself backup: "I don't want limitations like that." No Drive sync. No accounts until testers ask for them (Dec 21, replaces a Dec 19 yes): the phone's own backup restores, an anonymous install ID measures retention, and feedback has a name box.
+- Feature freeze (Dec 21, full review accepted): no new features until two strangers have used the app on the web version. Bug fixes go on. What they trip on picks the next build.
+- Swap-a-move is promised free but not built. It waits for that test.
+- Injury coaching waits until after launch, or until the attorney has looked at it: it moves toward what Google calls a medical app.
 - Capacitor is a go (Dec 17). Android is tested first, Apple soon after (Dec 18). A friend's Mac does iPhone builds.
-- "It needs to be a fully fledged app before testers" (Dec 17): no testers on the web app.
+- "It needs to be a fully fledged app before testers" (Dec 17): no testers on the web app. The two people in the stranger test are the one exception.
 - "I don't care about the offline pitch." Offline still works; it just isn't sold.
 - Export and restore stay, hidden under Settings, Advanced. They are for moving between Android and iPhone.
 - Calendar shows a mark only on days worked out; tap shows that day's stats. No editing past days, no adding missed workouts (open in the ledger, point 10).
 - Day codes (A/B, P1) are gone from every screen; days are named by focus and main lift. Carries are timed sets.
-- Free core is never paywalled: split picker, schedule and swap-a-move stay free. Pro is one-time, about $19.99, price open. Nothing for sale during the beta.
+- Free core is never paywalled: split picker, schedule and swap-a-move stay free. Pro is $39.99, one time (Dec 19). An AI coach would only ever be a separate add-on subscription. Nothing for sale during the beta.
 - Figures: no paid license. Female figure is the next figure phase, only on Jonny's go. Until then the quiz offers female; only Settings says both show the same figure (the quiz itself doesn't, ledger 26).
 - Weight tracking is a later phase; when it lands it joins the backup.
 - "Each side" reps become a property of the move before any custom program builder.
@@ -48,7 +51,7 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Opening weight (Dec 21, backlog 44): "the issue with the pull-ups today would expand across any exercise." A lifter who opens heavy and backs off opens on the top set: the heaviest weight that got the target reps in at least 2 of the last 3 sessions. One bad day or one lucky set changes nothing. The step up reads the top set; set 2 stays there, and the back-off weight is offered only once reps are missed. Straight sets are unchanged. The Last time card still shows the weight most sets used (backlog 17 needs a mockup first).
 - Plate math (Dec 19, backlog 3): barbell suggestions are the bar plus real plate pairs; Settings has a smallest plate, default 5 lb (2.5 kg). Dumbbells keep 5 lb steps.
 - Dips and pull-ups at body weight (Dec 19): suggest one more rep, "unless it's on a split day where added weight makes more sense" (power day, low rep target). Session-length nudge (next release): no pop-up when already on Light.
-- PH-PPL keeps curls on pull days and tricep work on push days (Dec 18; the uncle approved). Other presets had no crossover.
+- PH-PPL keeps curls on pull days and tricep work on push days (Dec 18). Other presets had no crossover.
 - No dead bugs on any PH-PPL day (Dec 21): "Definitely plank." Plank on Heavy Pull and Back & Core, Side Plank on Calisthenics Push. Dead Bug stays in Add exercise.
 - Arnold Split and Bro Split (Dec 21, v0.61, backlog 45): both under Pick my own, never suggested by the quiz. How many days a week is "users choice". Bro always runs muscle reps ("Lock"). The name Arnold Split stays ("Keep it"); raise it at the attorney hour. This replaces the earlier no-body-part-split ruling.
 - Fix release (Dec 21, v0.61.1, from the full review): a move opens on the newest session at the same reps, on any day or program. A No to a step up or a rebuild holds for that move and weight for the next 3 workouts of it (`PROGRESSION.noSessions`). A quiz retake has Cancel in place of Skip. An empty weight box on a loaded move asks; a typed 0 saves.
@@ -61,17 +64,17 @@ Exit test for Phase 1: a friend sets up and finishes a workout with no help. Bet
 - Two-release cap: no more than two feature releases out before Jonny checks one on his phone. Fixes are exempt.
 - Each release bumps `CACHE_VERSION` in `sw.js`, the matching `?v=` on every css and js line of `index.html`, and `APP_VERSION` in `js/app.js`, adds a What's new entry when a user would notice, and updates this page and `FORGE_STATE.md`.
 - Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. They are built from `claude/figures-src/`.
-- The uncle's copy (repo Forge-Uncle) gets a release only after Jonny's phone check and his go.
+- The second copy (repo Forge-Uncle) gets a release only after Jonny's phone check and his go.
 - Neon spend cap: $15 a month through Dec 31, 2026, then $8.50. Every consult is reported to Jonny, even one that changed nothing.
 
 ## Small open items
 
 - A domain and a one-page site for the store listing's privacy policy and support link, added at listing time. Not a data move (ledger 37).
-- The web copy stays up as a fallback for Jonny and his uncle. In Phase 2 Jonny moves to the Android internal test build by backup and restore, the first real test of restore.
+- The web copy stays up as a fallback for the two copies in use. In Phase 2 Jonny moves to the Android internal test build by backup and restore, the first real test of restore.
 
 ## Open questions waiting on Jonny
 
-- Rulings on the plan points (1 to 24), the whole-app points (25 to 48), the data-layer points (49 to 67) and the program engine points (68 to 86) in `claude/REVIEW_LEDGER.md`. Ruled so far: 37, plus the fix release points (27, 29, 38, 42, 50, 59, 63, 68, 69, 73, 74).
+- Rulings on the plan points (1 to 24), the whole-app points (25 to 48), the data-layer points (49 to 67) and the program engine points (68 to 86) in `claude/REVIEW_LEDGER.md`, except the ones marked done or ruled there.
 - Money line in the charter: Apple's $99 a year and the attorney hour are not in it yet.
 - Whether beta testers get Pro free.
 

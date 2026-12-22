@@ -1,8 +1,10 @@
-# FORGE: current state (v0.51)
+# FORGE: current state (v0.61.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 17, 2026 (v0.51, cache v53)
+Last updated: December 21, 2026 (v0.61.1, cache v70). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -15,7 +17,7 @@ This file lives in the Forge repo at `claude/FORGE_STATE.md` since December 16. 
 | `claude/FORGE_BRIEF.md` | Short read-first page for Neon consults and fresh sessions: phase, decisions, open questions, file map | Every release and every decision Jonny makes |
 | `claude/REVIEW_LEDGER.md` | Every outside review point, Claude's take and Jonny's ruling | After each review, and when Jonny rules |
 | `claude/FORGE_CHARTER.md` | Copy of Jonny's charter. Only Jonny changes it; his master wins | When Jonny changes the master |
-| `claude/FORGE_STATE.md` | This page: current state, rules, quirks, what was closed. Open work is in GitHub Issues | Every release, in the release's pull request |
+| `claude/FORGE_STATE.md` | This page: current state, rules, quirks, what was closed. Open work is in Jonny's backlog, not here | Every release, in the release's pull request |
 | `claude/FORGE_HISTORY.md` | Release history from v0.33 on, newest first | One new entry at the top per release |
 | `claude/FORGE_LOG.md` | Frozen archive, v0.1 to v0.32. Its Part 2 is the full early history. Its Part 1 is superseded by this page, but still the deep reference for the figure engine, the function list and platform learnings | Never edited again |
 | `claude/PROGRAM.md` | The program day by day, generated from `js/data.js` (no tips) | Regenerate after any program change |
@@ -30,23 +32,23 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.51 once its pull request merges (v0.42 #26, v0.43 #27, v0.44 #28, v0.45 #29, v0.46 #30, v0.46.1 #31, v0.47 #32, v0.48 #33, v0.48.1 #34, v0.48.2 #35, v0.49 #36, v0.49.1 #37, v0.50 #38); Uncle and JonnyBo are on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.61.1 once pull request #56 merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
 - **Main** gets every merged change first.
-- **Uncle** uses the app often, so nothing may break his copy or change what he sees without warning. His copy is updated only after the release has been field-checked on Jonny's phone, and only when Jonny says so. Anything he would notice needs a What's new card, written for him.
-- **JonnyBo** is frozen at v0.41 and no longer updated. It isn't being used; letting it lag or break is fine. Don't spend time on it.
+- **The second copy** is in regular use, so nothing may break it or change what it shows without warning. It is updated only after the release has been field-checked on Jonny's phone, and only when Jonny says so. Anything its user would notice needs a What's new card.
+- **The frozen copy** is frozen at v0.41 and no longer updated. It isn't being used; letting it lag or break is fine. Don't spend time on it.
 
-| Copy | Who | Commit | Config |
+| Copy | What it is | Commit | Config |
 |---|---|---|---|
-| lumen-drogulus/Forge (main) | Jonny | 33015dc | Owner "Jonny", Sheets blank since v0.34 |
-| lumen-drogulus/Forge-Uncle | Jonny's uncle (Android, Moto G Play) | 8609d9f | Sheets blank; `halveDumbbellHistory` lists nine ids (see Per-hand dumbbells) |
-| lumen-drogulus/Forge-JonnyBo | Jonny's son and daughter-in-law, one Android phone each | 6a76889 | Owner "JonnyBo", Sheets blank, no halving switch |
+| lumen-drogulus/Forge (main) | Main copy | 33015dc | Owner "Jonny", Sheets blank since v0.34 |
+| lumen-drogulus/Forge-Uncle | Second copy (Android) | 8609d9f | Sheets blank; `halveDumbbellHistory` lists nine ids (see Per-hand dumbbells) |
+| lumen-drogulus/Forge-JonnyBo | Frozen copy (Android) | 6a76889 | Owner "JonnyBo", Sheets blank, no halving switch |
 
 Live at `lumen-drogulus.github.io/<repo>/`, guides at `.../guide.html` (copies only; main has none). The guides don't mention the recap, v0.36, the kettlebell day or v0.38 yet.
 
-JonnyBo: frozen at v0.41 since December 16 (not in use). Both phones are Android.
+Frozen copy: at v0.41 since December 16, not in use.
 
 Copies are per program, not per person. Data lives on each phone.
 
@@ -63,15 +65,15 @@ How a change ships:
 1. Claude pulls main, works on a `claude/...` branch, tests, and pushes the branch.
 2. Claude opens a pull request with a short plain-language summary and tells Jonny it is ready to merge.
 3. Jonny reviews and merges. Until he merges, nothing reaches main, the live app or the copies.
-4. After the merge, and only then, a release can go out to the Uncle copy, once Jonny has field-checked it and says go (see Who gets updates). Copies always take what is on main, never an unmerged branch.
+4. After the merge, and only then, a release can go out to the second copy, once Jonny has field-checked it and says go (see Who gets updates). Copies always take what is on main, never an unmerged branch.
 
 One pull request per job. When two jobs touch the same file, the second waits for the first to merge, or is built on top of it and says so.
 
 Repo access in a cloud session: attach each repo with push access first (one at a time; clone each before adding the next). The attach tool names the clone folder in lower case (`/home/claude/forge`); a plain clone into `Forge` is a different folder on Linux.
 
-Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the Moto G layout is fine, the cardio labels are good).
+Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the small-phone layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug the uncle hit, but it changes a screen, so it counts unless Jonny says otherwise. December 17: Jonny's phone check of v0.48.2 and v0.49 passed 7 of 8, which clears the cap for two more. The one miss (step 5, the + / − buttons hard to tap with the keyboard up) is v0.49.1. Forge-Uncle waits for v0.49.1 (Jonny: his first look shouldn't be the awkward version). v0.49.1 and v0.50 (round 3 figures) are the two releases that check cleared; a third waits for Jonny's next phone check, which should include smooth figure animation.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug hit on the second copy, but it changes a screen, so it counts unless Jonny says otherwise. December 17: Jonny's phone check of v0.48.2 and v0.49 passed 7 of 8, which clears the cap for two more. The one miss (step 5, the + / − buttons hard to tap with the keyboard up) is v0.49.1. Forge-Uncle waits for v0.49.1 (Jonny: the first look there shouldn't be the awkward version). v0.49.1 and v0.50 (round 3 figures) are the two releases that check cleared; a third waits for Jonny's next phone check, which should include smooth figure animation.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -83,7 +85,7 @@ What's new card: add a new entry at the top of `RELEASES` in `app.js` for each r
 
 Smoke tests (since December 16): `tests/smoke.spec.js` runs five checks on every pull request (GitHub Action "Smoke tests"): app loads, start a workout, log a set, end and see the recap, offline reload. A red X on the pull request means one broke; don't ask Jonny to merge until it is green. Run them by hand with `npm install` then `npm test`. They cover the core path only, so the manual checks below still apply.
 
-Test in headless Chrome at 390 × 844 before opening the pull request, and at 360 wide (the uncle's Moto G Play); check both Jonny's config and the uncle's. To seed test data, write `forge_*` keys from another page on the same address (README.md), then load `index.html`; seeding on the app page itself gets overwritten on reload. To reach a move fast: `FORGE.pickDay('push-a')`, `FORGE.startWorkout()`, `FORGE.goToExercise(i)`. End asks for confirmation: a test must accept the dialog or the recap never shows. The What's new card appears 2 s after load (behind the splash): wait for it.
+Test in headless Chrome at 390 × 844 before opening the pull request, and at 360 wide (the narrowest phone in use); check both the main config and the second copy's. To seed test data, write `forge_*` keys from another page on the same address (README.md), then load `index.html`; seeding on the app page itself gets overwritten on reload. To reach a move fast: `FORGE.pickDay('push-a')`, `FORGE.startWorkout()`, `FORGE.goToExercise(i)`. End asks for confirmation: a test must accept the dialog or the recap never shows. The What's new card appears 2 s after load (behind the splash): wait for it.
 
 The cloud session can't reach lumen-drogulus.github.io (shell or fetch) or the Pages API. Confirm deploys on the phones.
 
@@ -174,7 +176,7 @@ Eight programs, all gym only. Day ids are unique across every program (logs and 
 - Preset days have `goal: "$goal"`: the goal picked in the quiz fills it (power, hypertrophy, or the new `general`: type hypertrophy, cyan, label General, 3 × 8-10 mains). Slots never set reps except holds (plank 20-40s); a few trim sets. No primers or finishers, no alternates, no kettlebell moves. Warm-ups are shared (`WARMUPS.upper / lower / full`). Minutes are estimated (`estimateMinutes()`, fitted to PH-PPL: 2.4 min a set plus half the rest).
 - The choice is `settings.program = { id, goal, days, experience }` and `settings.figure = 'male' | 'female'`, so backups carry them. `programs.js` reads settings itself before `app.js` loads (sandbox first) and builds that program; no choice = PH-PPL.
 - `FORGE_DATA.workouts` holds the active program's days first, then every other program's; `FORGE_DATA.allDays` holds every day's calendar entry; `dayById()` falls back to it. So a program you left still shows on the calendar, in recaps and history. `cycleDays` and `alternates` are the active program's only. Moves only on another program's days join the library, so Add exercise keeps every move.
-- Boot: `isFreshPhone()` = no program, no logs, no calendar marks, no workout in progress. A phone with history and no program is stamped `{ id: 'ph-ppl' }` (`stampLegacyProgram()`), so Jonny and the Uncle never see the quiz and nothing changes for them except the new Settings cards. A fresh phone gets the quiz after the splash, and its release is stamped silently.
+- Boot: `isFreshPhone()` = no program, no logs, no calendar marks, no workout in progress. A phone with history and no program is stamped `{ id: 'ph-ppl' }` (`stampLegacyProgram()`), so phones already in use never see the quiz and nothing changes for them except the new Settings cards. A fresh phone gets the quiz after the splash, and its release is stamped silently.
 - Quiz (five taps): figure, days a week (2 to 6), experience (new / coming back / experienced), goal (stronger / muscle / general), Start. Skip on every screen: Full Body 3, general. Mapping (`quizProgram()`): 2 days Restart; 3 days new FB3, coming back Restart, experienced ULF; 4 days UL; 5 to 6 days new UL, otherwise Rolling PPL.
 - Result screen (v0.44): two ways out. Start <suggested program>, or Pick my own: the six programs in a list, the suggestion tagged, the quiz goal still setting the reps (`quizPickOwn()`, `quizPick(id)`; Back returns to the suggestion). When the quiz gives fewer days than picked, one amber line says why (`quizReason()`): 3 days and coming back, "Starting at 2 days to rebuild."; 5 or 6 days and new, "Starting at 4 days while you learn the lifts."
 - Done in v0.48: A/B day names replaced (see Calendar and day names), calendar codes replaced by two markers.
@@ -286,7 +288,7 @@ Farmer Carry and Suitcase Carry (`timed: true` in `MOVES`) log a timed walk: wei
 
 ## Bodyweight moves: one signed number (v0.49)
 
-The bug (Jonny's uncle): tapping Free on Pull-Ups set the mode to `free`, `hasBWModes` went false, and the BW / BW+ / BW− / Free toggle never drew again (saved in `settings.bwModes`). Jonny's fix: no toggle at all on bodyweight moves.
+The bug (on the second copy): tapping Free on Pull-Ups set the mode to `free`, `hasBWModes` went false, and the BW / BW+ / BW− / Free toggle never drew again (saved in `settings.bwModes`). Jonny's fix: no toggle at all on bodyweight moves.
 
 - Which moves: any with a `bw`, `bw-plus` or `bw-minus` weightMode in data.js (32), except timed holds (`trackMode: 'time'`), which have no load box. `ex.baseMode` keeps the data's mode (set in `applyBwModes()`), since `ex.weightMode` follows the saved pick.
 - The box holds the size, `state.bw = { sign, pending }` holds the side. 0 reads "Body Weight"; + / − step through zero ("BW + 25 lb", "BW − 40 lb"); the label reads Load, Added or Assist.
@@ -381,7 +383,7 @@ Recap (v0.35): the finish screen, reached by Complete workout or by End when any
 - Time compares with the last session of the same day id, only when not ended early.
 - Calendar: day sheet rows backed by a log get a Recap › link (`openRecap(uid)`); manual marks and rest days don't. It opens in the info panel with Back to the day, no Next up, no Done.
 
-Per-hand dumbbells (v0.28): paired moves store one dumbbell's weight and show 2×45 × 10. The uncle's `config.js` lists the nine ids his old totals were halved for; never set the switch to true, which would halve any move flagged later.
+Per-hand dumbbells (v0.28): paired moves store one dumbbell's weight and show 2×45 × 10. The second copy's `config.js` lists the nine ids its old totals were halved for; never set the switch to true, which would halve any move flagged later.
 
 Google Sheets: off on all copies since v0.34. Main's addresses were blanked. The address is now read from `config.js` only (old phones also kept one in their saved settings, which would have kept syncing). The code is still there and works if an address is put back. The spreadsheet itself keeps its history. Jonny to do: archive the Apps Script deployment (Extensions > Apps Script > Deploy > Manage deployments > Archive); the old address is still in git history.
 
@@ -449,7 +451,7 @@ Home screen shortcut into the sandbox (Jonny's ask): a Sandbox app shortcut (lon
 
 ### Closed on December 16
 
-Field checks for v0.32 to v0.41 verified by Jonny: everything shipped works, the Moto G layout is fine, the cardio labels are good (Treadmill Incline %, Stair Stepper Floors). The gym checks are settled too: figures against the real machines (hack squat, T-bar row, leg press calf raise, kettlebell, cable lateral raise, tibialis raise, hip thrust), muscle group tags, Extended getting finished, forearm moves and pulls.
+Field checks for v0.32 to v0.41 verified by Jonny: everything shipped works, the small-phone layout is fine, the cardio labels are good (Treadmill Incline %, Stair Stepper Floors). The gym checks are settled too: figures against the real machines (hack squat, T-bar row, leg press calf raise, kettlebell, cable lateral raise, tibialis raise, hip thrust), muscle group tags, Extended getting finished, forearm moves and pulls.
 
 ### Closed on December 15 (v0.41)
 
@@ -720,7 +722,7 @@ Added: `quizReason(days, exp)`, `quizPickOwn()`, `quizPick(id)` (both on FORGE).
 
 Added (`app.js`): `isFreshPhone()`, `stampLegacyProgram()`, `quizProgram(days, exp)`, `QUIZ_STEPS`, `showQuiz()`, `renderQuiz()`, `quizAnswer(i)`, `quizBack()`, `closeQuiz()`, `quizFinish()`, `quizSkip()`, `setProgram(choice, figure)`, `programChoice()`, `goalLabel(id)`, `renderProgramCard(settings)`, `setFigure(f)`, `openProgramSheet()`, `programGoalButtons(goal)`, `pickProgramGoal(g)`, `pickProgram(id)`, `retakeQuiz()`; the FORGE ones exported. `programs.js`: `general` goal, `QUIZ_GOALS`, `WARMUPS`, five presets, `estimateMinutes()`, `savedProgramChoice()`, `applyProgram(choice)`, `DEFAULT_PROGRAM`, `SKIP_PROGRAM`, `BASE_LIBRARY`; `buildProgram(p, goal)`.
 
-Changed: `dayById()` falls back to `FORGE_DATA.allDays`; `init()` stamps or flags the quiz; `hideSplash()` shows the quiz instead of What's new on a fresh phone; `openPickerSheet()` and `openKeySheet()` skip empty sections; `importData()` keeps program and figure, then applies the program; `clearData()` applies PH-PPL and shows the quiz; `renderSettings()` adds the Program and Form figures cards; `RELEASES` gains v0.43 (written for the Uncle).
+Changed: `dayById()` falls back to `FORGE_DATA.allDays`; `init()` stamps or flags the quiz; `hideSplash()` shows the quiz instead of What's new on a fresh phone; `openPickerSheet()` and `openKeySheet()` skip empty sections; `importData()` keeps program and figure, then applies the program; `clearData()` applies PH-PPL and shows the quiz; `renderSettings()` adds the Program and Form figures cards; `RELEASES` gains v0.43 (written for the second copy).
 
 CSS: `.quiz-card`, `.quiz-dots`, `.quiz-dot`, `.quiz-sub`, `.quiz-about`, `.quiz-opts`, `.quiz-row`, `.quiz-opt`, `.quiz-opt-label`, `.quiz-opt-sub`, `.quiz-foot`, `.quiz-back`, `.quiz-skip`, `.quiz-note`, `.fig-pick`, `.program-goals`. The quiz reuses `.release-overlay`, `.release-card`, `.release-title`, `.release-btn`.
 
