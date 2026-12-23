@@ -2,6 +2,7 @@
 // the names carry the review ledger's or the full review's number where it has
 // one. The "layout" tests need a browser with layout.
 const { test, expect } = require('./no-splash');
+const { sayYes, sayNo } = require('./ask');
 const fs = require('fs');
 const path = require('path');
 
@@ -50,11 +51,6 @@ async function openApp(page) {
   if (await page.locator('#welcome-go').count()) await page.locator('#welcome-go').click();
 }
 const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), key);
-function dialogs(page) {
-  const seen = [];
-  page.on('dialog', d => { seen.push(d.message()); d.accept(); });
-  return seen;
-}
 async function start(page, dayId) {
   await page.evaluate(d => FORGE.pickDay(d), dayId);
   await page.locator('.start-btn').click();
@@ -146,11 +142,11 @@ test('48: skipping everything with nothing logged never offers Complete', async 
 
 test('48: End with a move never touched still reads Ended early', async ({ page }) => {
   const t = now();
-  dialogs(page);
   await seeded(page, { activeWorkout: inProgress({ startedAt: t - HOUR, sets: { [BENCH[0]]: [mk(100, 5, t - 60000)] }, done: [BENCH[0]], skipped: [0] }) });
   await page.evaluate(() => FORGE.resumeWorkout());
   await expect(complete(page)).toHaveCount(0);
   await page.locator('.ov-head .skip-btn').click();
+  await sayYes(page);
   await expect(page.locator('.rc-sub')).toContainText('Ended early');
   await expect(page.locator('.rc-notdone')).toContainText('Not done · 6');
 });
@@ -241,7 +237,6 @@ test('49: started last night with nothing logged: no question, and the night isn
 });
 
 test('49: End and Complete ask the same question instead of logging the whole night', async ({ page }) => {
-  const seen = dialogs(page);
   const { raw } = leftOpen();
   await seeded(page, raw);
   // The app stayed open and the question never came up (no lock, no reload).
@@ -252,7 +247,7 @@ test('49: End and Complete ask the same question instead of logging the whole ni
   expect(await read(page, 'logs')).toBeNull();
   await page.evaluate(() => { document.getElementById('stale-overlay').remove(); FORGE.endWorkout(); });
   await expect(stale(page)).toBeVisible();
-  expect(seen).toEqual([]);
+  await expect(page.locator('#ask-overlay')).toHaveCount(0);   // one question, not two
 });
 
 test('49: What\'s new goes first, then the question', async ({ page }) => {
@@ -315,7 +310,6 @@ test('51: a weighted record v0.61.2 wiped comes back from the log, and the plain
 });
 
 test('51: a plain record that isn\'t in the log survives a weighted set, a program change and a goal change', async ({ page }) => {
-  dialogs(page);
   const t = now();
   await seeded(page, { prs: { [PUSH[0]]: Object.assign(PLAIN_ONLY(t)[PUSH[0]], { bestReps: 40 }) } });
   await start(page, 'push-a');
@@ -325,6 +319,7 @@ test('51: a plain record that isn\'t in the log survives a weighted set, a progr
   await page.locator('.complete-btn').click();
   for (const pick of [['ul4', 'hypertrophy'], ['ul4', 'general'], ['ph-ppl', 'general']]) {
     await page.evaluate(([id, goal]) => { FORGE.openProgramSheet(); FORGE.pickProgramGoal(goal); FORGE.pickProgram(id); }, pick);
+    await sayYes(page);
     const r = await records(page, PUSH[0]);
     expect(r.weight).toMatchObject({ entered: 25, reps: 10 });
     expect(r.reps).toMatchObject({ bestReps: 40 });
@@ -332,13 +327,14 @@ test('51: a plain record that isn\'t in the log survives a weighted set, a progr
 });
 
 test('51: fixing a set after a program change works both records out again and loses neither', async ({ page }) => {
-  dialogs(page);
   const t = now();
   const logs = BOTH_LOGS(t);
   await seeded(page, { logs, prs: PLAIN_ONLY(t), settings: Object.assign({}, PPL, { bwModes: { [PUSH[0]]: 'bw-plus' } }) });
   // Changing program put the move back on plain until a restart (ledger 80).
   await page.evaluate(() => { FORGE.openProgramSheet(); FORGE.pickProgramGoal('general'); FORGE.pickProgram('ul4'); });
+  await sayYes(page);
   await page.evaluate(() => { FORGE.openProgramSheet(); FORGE.pickProgram('ph-ppl'); });
+  await sayYes(page);
   await start(page, 'push-a');
   await openMove(page, 'Explosive Push-Ups');
   await saveSet(page, 99, 0);
@@ -434,7 +430,6 @@ test('50: assisted moves keep their signed number, and a typed minus means assis
 });
 
 test('50: a set logged by mistake can be deleted, and its record goes with it', async ({ page }) => {
-  const seen = dialogs(page);
   const t = now();
   await seeded(page, { logs: { 'push-a': [entry('push-a', t - 7 * DAY, [move(BENCH[0], BENCH[1], [mk(100, 5, t - 7 * DAY)])])] },
     prs: { [BENCH[0]]: { name: BENCH[1], mode: 'weight', weight: 100, entered: 100, weightMode: 'free', reps: 5, e1rm: 117, date: iso(t - 7 * DAY), prVersion: 3 } } });
@@ -446,7 +441,7 @@ test('50: a set logged by mistake can be deleted, and its record goes with it', 
   expect((await read(page, 'prs'))[BENCH[0]].weight).toBe(1000);
   await page.locator('.set-indicator.done').nth(1).click();
   await page.locator('#delete-set').click();
-  expect(seen).toEqual(['Delete set 2 (1000 × 5)?']);
+  expect(await sayYes(page)).toBe('Delete set 2 (1000 × 5)?');
   await expect(page.locator('.set-indicator.done')).toHaveCount(1);
   await expect(page.locator('#main-content button.save-set-btn')).toContainText('2 / 4');
   expect((await liveSets(page, BENCH[0])).map(s => s.display)).toEqual(['100 × 5']);
@@ -456,18 +451,17 @@ test('50: a set logged by mistake can be deleted, and its record goes with it', 
 });
 
 test('50: Cancel on the question keeps the set', async ({ page }) => {
-  page.on('dialog', d => d.dismiss());
   await seeded(page);
   await start(page, 'push-a');
   await openMove(page, 'Barbell Flat Bench Press');
   await saveSet(page, 5, 100);
   await page.locator('.set-indicator.done').first().click();
   await page.locator('#delete-set').click();
+  await sayNo(page);
   expect(await liveSets(page, BENCH[0])).toHaveLength(1);
 });
 
 test('50: deleting from a finished move opens it again, and an emptied one can log or be skipped', async ({ page }) => {
-  dialogs(page);
   const t = now();
   const sets = {}; LIGHT.forEach(([id]) => { sets[id] = [setFor(id, t - 60000)]; });
   await seeded(page, { activeWorkout: inProgress({ startedAt: t - HOUR, sets, done: LIGHT.map(m => m[0]) }) });
@@ -476,6 +470,7 @@ test('50: deleting from a finished move opens it again, and an emptied one can l
   await openMove(page, 'Standing Barbell OHP');
   await page.locator('.set-indicator.done').first().click();
   await page.locator('#delete-set').click();
+  await sayYes(page);
   await expect(page.locator('.set-indicator.done')).toHaveCount(0);
   await expect(page.locator('#main-content button.save-set-btn')).toContainText('1 / 4');
   await page.locator('.back-btn').click();
@@ -486,7 +481,6 @@ test('50: deleting from a finished move opens it again, and an emptied one can l
 });
 
 test('50: a cardio entry can be deleted', async ({ page }) => {
-  dialogs(page);
   await seeded(page);
   await start(page, 'push-a');
   await page.evaluate(() => { FORGE.openAddSheet(); FORGE.addExercise('cardio-treadmill'); });
@@ -495,6 +489,7 @@ test('50: a cardio entry can be deleted', async ({ page }) => {
   await page.locator('#main-content button.save-set-btn').click();
   await page.locator('.set-indicator.done').click();
   await page.locator('#delete-set').click();
+  await sayYes(page);
   await expect(page.locator('.set-indicator.done')).toHaveCount(0);
   await expect(page.locator('#cardio-min')).toBeVisible();
   expect(await liveSets(page, 'cardio-treadmill')).toHaveLength(0);
@@ -502,8 +497,6 @@ test('50: a cardio entry can be deleted', async ({ page }) => {
 
 // ---- 52: the smaller ones ----
 test('52: Clear today says everything it removes, the workout in progress included', async ({ page }) => {
-  const seen = [];
-  page.on('dialog', d => { seen.push(d.message()); d.dismiss(); });
   const t = now();
   const done = entry('push-a', t - 1000, [move(BENCH[0], BENCH[1], [mk(100, 5, t), mk(100, 5, t)])]);
   const live = inProgress({ startedAt: t - 1000, sets: { [BENCH[0]]: [mk(100, 5, t)] } });
@@ -511,31 +504,31 @@ test('52: Clear today says everything it removes, the workout in progress includ
   await seeded(page, { logs: { 'push-a': [done] }, activeWorkout: live });
   await page.locator('.nav-item[data-tab="settings"]').click();
   await page.evaluate(() => FORGE.clearToday());
-  expect(seen).toHaveLength(1);
-  expect(seen[0]).toContain('Heavy Push: 2 sets');
-  expect(seen[0]).toContain('Volume Push, still in progress: 1 set');
-  expect(seen[0]).toMatch(/records/i);
-  expect(seen[0]).toMatch(/can.t be undone/i);
+  const said = await sayNo(page);
+  expect(said).toContain('Heavy Push: 2 sets');
+  expect(said).toContain('Volume Push, still in progress: 1 set');
+  expect(said).toMatch(/records/i);
+  expect(said).toMatch(/can.t be undone/i);
   // Cancel changes nothing.
   expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
   expect(await read(page, 'activeWorkout')).not.toBeNull();
 });
 
 test('52: with only a workout in progress it names that one', async ({ page }) => {
-  const seen = dialogs(page);
   const t = now();
   await seeded(page, { activeWorkout: inProgress({ startedAt: t - HOUR, sets: { [BENCH[0]]: [mk(100, 5, t - 60000), mk(100, 5, t - 50000)] } }) });
   await page.evaluate(() => FORGE.clearToday());
-  expect(seen).toHaveLength(1);
-  expect(seen[0]).toContain('Heavy Push, still in progress: 2 sets');
-  expect(seen[0]).toMatch(/can.t be undone/i);
+  const said = await sayYes(page);
+  expect(said).toContain('Heavy Push, still in progress: 2 sets');
+  expect(said).toMatch(/can.t be undone/i);
   expect(await read(page, 'activeWorkout')).toBeNull();
 });
 
 test('52 (ledger 44): Clear all data puts units, size and theme back on screen at once', async ({ page }) => {
-  dialogs(page);
   await seeded(page, { settings: Object.assign({}, PPL, { weightUnit: 'kg', distUnit: 'km', workoutSize: 'extended', theme: 'light', bwModes: { [PUSH[0]]: 'bw-plus' } }) });
   await page.evaluate(() => FORGE.clearData());
+  await sayYes(page);
+  expect(await sayYes(page)).toBe('Really?\nThis cannot be undone.');
   await page.evaluate(() => FORGE.quizSkip());
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).not.toBe('light');
   await page.locator('.nav-item[data-tab="settings"]').click();

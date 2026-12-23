@@ -1,6 +1,7 @@
 // v0.56.1: light mode is a soft grey with darker, 1.5px lines (Jonny's phone
 // check: too bright, thin lines hard to read at low brightness). Dark is unchanged.
 const { test, expect } = require('./no-splash');
+const { sayYes } = require('./ask');
 
 const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 async function seeded(page, theme) {
@@ -116,8 +117,8 @@ test('Save settings still saves, and Cancel sits right under it', async ({ page 
   });
   expect(below).toBe('settings-cancel');
   await page.fill('#settings-bw', '200');
-  page.once('dialog', d => d.accept());
   await page.locator('.start-btn', { hasText: 'Save settings' }).click();
+  await sayYes(page);
   await expect(page.locator('.home-readout')).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).bodyWeight)).toBe(200);
 });

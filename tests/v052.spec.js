@@ -1,6 +1,7 @@
 // v0.52: the fix release from the Gemini review. One test (or a few) per fix,
 // named by the review point it covers.
 const { test, expect } = require('./no-splash');
+const { sayYes } = require('./ask');
 const fs = require('fs');
 const path = require('path');
 
@@ -49,6 +50,7 @@ async function logFirst(page, w) {
 async function finish(page) {
   await page.locator('.back-btn').first().click();
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
 }
 
 // ---- 50: a failed save keeps the workout ----
@@ -74,6 +76,7 @@ test('50: a workout that can\'t be saved stays open, and saves once when space c
 
   await page.evaluate(() => { window.__full = false; });
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
   await expect(page.locator('.recap')).toBeVisible();
   await page.locator('.complete-btn').click();
   expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
@@ -81,7 +84,6 @@ test('50: a workout that can\'t be saved stays open, and saves once when space c
 
 test('50: finishing twice saves one workout', async ({ page }) => {
   await seeded(page);
-  dialogs(page);
   await start(page);
   await logBench(page);
   await page.evaluate(() => { FORGE.completeWorkout(); FORGE.completeWorkout(); });
@@ -141,6 +143,7 @@ test('59: a restore that runs out of room puts the phone back', async ({ page },
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
+  await sayYes(page);
   await expect.poll(() => seen.some(m => /put back what was on the phone/.test(m))).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('forge_logs'))).toBe(before);
   expect(await read(page, 'preRestore')).toBeNull();
@@ -152,10 +155,10 @@ test('59: Undo last restore puts back what was on the phone', async ({ page }, i
   await seeded(page, { logs: mine, settings: Object.assign({}, PPL, { bodyWeight: 172 }) });
   const file = info.outputPath('other.json');
   fs.writeFileSync(file, JSON.stringify({ logs: theirs, prs: {}, settings: Object.assign({}, PPL, { bodyWeight: 230 }), completedDays: [] }));
-  dialogs(page);
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
+  await sayYes(page);
   await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
   expect(Object.keys(await read(page, 'logs'))).toEqual(['pull-a']);
   expect((await read(page, 'settings')).bodyWeight).toBe(230);
@@ -163,6 +166,7 @@ test('59: Undo last restore puts back what was on the phone', async ({ page }, i
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();
   await page.locator('#undo-restore').click();
+  await sayYes(page);
   expect(Object.keys(await read(page, 'logs'))).toEqual(['push-a']);
   expect((await read(page, 'settings')).bodyWeight).toBe(172);
   expect(await read(page, 'preRestore')).toBeNull();
@@ -303,7 +307,6 @@ test('68: an old log at high reps converts, capped at 12 reps, instead of readin
 test('73: doing Heavy Legs instead of Heavy Pull leaves Heavy Pull next, then Volume Push', async ({ page }) => {
   const logs = { 'push-a': [entry('push-a', ago(2), [{ id: 'bb-flat-bench', name: 'Barbell Flat Bench Press', completed: true, sets: [benchSet(185, 5)] }])] };
   await seeded(page, { logs });
-  dialogs(page);
   await expect(page.locator('.ro-name')).toHaveText('Heavy Pull');
   await start(page, 'legs-a');
   await logFirst(page);
@@ -320,7 +323,6 @@ test('73: doing Heavy Legs instead of Heavy Pull leaves Heavy Pull next, then Vo
 // ---- 69: going back to a program starts it at Day 1 ----
 test('69: switching back to a program you ran before starts at its first day', async ({ page }) => {
   await seeded(page, { settings: { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', program: { id: 'fb3' } } });
-  dialogs(page);
   await expect(page.locator('.ro-name')).toHaveText('Squat Day');
   await start(page);
   await logFirst(page, 135);
@@ -331,6 +333,7 @@ test('69: switching back to a program you ran before starts at its first day', a
     await page.click('.nav-item[data-tab="settings"]');
     await page.locator('button', { hasText: 'Change program' }).click();
     await page.locator('.pick-row', { hasText: name }).first().click();
+    await sayYes(page);
   }
   await page.click('.nav-item[data-tab="home"]');
   await expect(page.locator('.ro-name')).toHaveText('Squat Day');
@@ -340,7 +343,6 @@ test('69: switching back to a program you ran before starts at its first day', a
 // ---- 38: timed carries show in exercise history ----
 test('38: a timed carry shows in its history by time', async ({ page }) => {
   await seeded(page);
-  dialogs(page);
   await page.evaluate(() => FORGE.pickDay('legs-a'));
   await page.locator('.start-btn').click();
   await page.evaluate(() => FORGE.pickStartSize('normal'));
@@ -373,7 +375,6 @@ test('29: no screen tells you to delete a workout', () => {
 // ---- v0.52.1: found testing v0.52 live ----
 test('50: a workout saved, then reopened after a crash, still saves only once', async ({ page }) => {
   await seeded(page);
-  dialogs(page);
   await start(page);
   await logBench(page);
   const inFlight = await page.evaluate(() => localStorage.getItem('forge_activeWorkout'));
@@ -394,6 +395,7 @@ test('50: a workout saved, then reopened after a crash, still saves only once', 
   await page.locator('.resume-card').click();
   await page.locator('.back-btn').first().click();
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
   await expect(page.locator('.recap')).toBeVisible();
   await page.locator('.complete-btn').click();
   expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
@@ -404,10 +406,10 @@ test('69: an old backup with no program picks up the cycle where its workouts le
   const logs = { 'pull-a': [entry('pull-a', ago(8), [{ id: 'bb-bent-row', name: 'Barbell Bent-Over Row', completed: true, sets: [benchSet(155, 5)] }])] };
   const file = info.outputPath('old.json');
   fs.writeFileSync(file, JSON.stringify({ logs, prs: {}, settings: { workoutSize: 'normal' }, completedDays: [] }));
-  dialogs(page);
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
+  await sayYes(page);
   await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
   await expect(page.locator('.ro-name')).toHaveText('Heavy Legs');
   expect((await read(page, 'settings')).program.startedAt).toBeUndefined();

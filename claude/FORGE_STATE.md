@@ -1,8 +1,8 @@
-# FORGE: current state (v0.61.5)
+# FORGE: current state (v0.61.6)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 22, 2026 (v0.61.5, cache v74). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 22, 2026 (v0.61.6, cache v75). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on, and the web testers' feedback button (v0.61.4) is the one exception he made. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.61.5 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.61.6 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -87,7 +87,7 @@ Smoke tests (since December 16): `tests/smoke.spec.js` runs five checks on every
 
 How the tests run (since December 22): four parts on four machines, four tests at a time on each (`fullyParallel`, so a test must never lean on another one's data). A last job named `smoke` passes only if all four parts did; that is the check main requires, so never rename it or drop its `if: always()`. A new spec file takes `test` from `./no-splash`, which runs out the opening logo's timers at once in the test browser only; nothing in the app knows about it. The real splash still runs in `smoke.spec.js`, `v0611-sw.spec.js` and the opening logo tests in `v0612.spec.js`.
 
-Test in headless Chrome at 390 × 844 before opening the pull request, and at 360 wide (the narrowest phone in use); check both the main config and the second copy's. To seed test data, write `forge_*` keys from another page on the same address (README.md), then load `index.html`; seeding on the app page itself gets overwritten on reload. To reach a move fast: `FORGE.pickDay('push-a')`, `FORGE.startWorkout()`, `FORGE.goToExercise(i)`. End asks for confirmation: a test must accept the dialog or the recap never shows. The What's new card appears 2 s after load (behind the splash): wait for it.
+Test in headless Chrome at 390 × 844 before opening the pull request, and at 360 wide (the narrowest phone in use); check both the main config and the second copy's. To seed test data, write `forge_*` keys from another page on the same address (README.md), then load `index.html`; seeding on the app page itself gets overwritten on reload. To reach a move fast: `FORGE.pickDay('push-a')`, `FORGE.startWorkout()`, `FORGE.goToExercise(i)`. End asks for confirmation on FORGE's own pop-up: a test must answer it (`sayYes(page)` from `tests/ask.js`) or the recap never shows. The What's new card appears 2 s after load (behind the splash): wait for it.
 
 The cloud session can't reach lumen-drogulus.github.io (shell or fetch) or the Pages API. Confirm deploys on the phones.
 
@@ -648,6 +648,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.61.6 (FORGE's own question)
+
+- Why: a tester opened FORGE from a link in an email on an iPhone and End did nothing. The browser inside another app can block the browser's `confirm()`, which then answers No at once. Not confirmed on that phone; the same thing happens here with `confirm()` blocked.
+- `askFirst({ title, body, ok, cancel, yes, no })` draws the question in the coaching pop-up's look (`coachOverlay`) and returns right away; what follows goes in `yes`. Never call `confirm()` or `prompt()` (tests/v0616.spec.js checks). `askAnswer(yes)` is the buttons. Cancel, Escape, Android's Back and a question that gets replaced (a workout left open) are all No.
+- Both buttons wait 350 ms, so the second half of a double tap answers nothing. That matters most on Clear all data, which asks twice in the same spot.
+- Moved over: End, delete a set, Save settings, change program, restore, undo restore, clear today, clear all data, enter the sandbox, both new-user buttons. `importData()` now only checks the file; `restoreFrom(data)` does the restore.
+- `alert()` can be blocked the same way and is still used for messages, among them "couldn't save this workout" and unreadable saved data. Not changed here.
+- Tests run with `confirm()` blocked (tests/no-splash.js) and answer with tests/ask.js.
 
 ### v0.61.5 (one question reworded)
 

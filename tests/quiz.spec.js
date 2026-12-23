@@ -1,6 +1,7 @@
 // The first-run quiz and program switching (v0.43).
 // A phone with nothing on it gets the quiz; a phone with history never does.
 const { test, expect } = require('./no-splash');
+const { sayYes } = require('./ask');
 
 async function waitSplash(page) {
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
@@ -113,16 +114,16 @@ test('switching program in Settings keeps history readable', async ({ page }) =>
   await page.locator('#weight-input').fill('135');
   await page.locator('#reps-input').fill('8');
   await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
-  page.once('dialog', d => d.accept());
   await page.locator('.back-btn').first().click();
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
   await page.locator('.complete-btn').click();
   await expect(page.locator('.ro-name')).toHaveText('Deadlift Day');
   // Settings > Change program > Power/Hypertrophy PPL.
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('button', { hasText: 'Change program' }).click();
-  page.once('dialog', d => d.accept());
   await page.locator('.pick-row', { hasText: 'Power/Hypertrophy PPL' }).click();
+  await sayYes(page);
   await expect(page.locator('.settings-next').first()).toHaveText('Power/Hypertrophy PPL');
   await page.click('.nav-item[data-tab="home"]');
   await expect(page.locator('.ro-name')).toHaveText('Heavy Push');
@@ -244,11 +245,11 @@ test('a phone from before v0.55 adds age in Settings; blank leaves it unset; a b
   await page.goto('/index.html');
   await waitSplash(page);
   await expect(page.locator('#quiz-overlay')).toHaveCount(0);   // never forced through the quiz
-  page.on('dialog', d => d.accept());
   await page.click('.nav-item[data-tab="settings"]');
   await expect(page.locator('#settings-age')).toHaveValue('');
   await page.locator('#settings-age').fill('58');
   await page.locator('button', { hasText: 'Save settings' }).click();
+  await sayYes(page);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).age)).toBe(58);
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();

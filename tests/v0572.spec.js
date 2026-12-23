@@ -34,7 +34,6 @@ async function seeded(page, { logs, settings, raw } = {}) {
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
 }
 const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), key);
-const dialogs = page => { page.on('dialog', d => d.accept()); };
 async function open(page, dayId, name) {
   await page.evaluate(d => FORGE.pickDay(d), dayId);
   await page.locator('.start-btn').click();
@@ -91,7 +90,6 @@ test('every push-up move is incline-able and its tip says how', () => {
 // ---- Standard / Incline / Decline ----
 const angleBtn = (page, a) => page.locator(`#angle-pick .angle-btn[data-a="${a}"]`);
 test('angle: incline and decline sets are saved and shown, and never set a record', async ({ page }) => {
-  dialogs(page);
   await seeded(page);
   await open(page, 'push-b', PIKE[1]);
   await expect(angleBtn(page, '')).toHaveAttribute('aria-pressed', 'true');

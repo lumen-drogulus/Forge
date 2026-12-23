@@ -1786,6 +1786,9 @@ body.sandbox .header-date { display: none; }
 .coach-why { margin: 0 0 14px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--text-soft); background: var(--bg-elevated, #1D2025); border: var(--box-w) solid var(--rule); border-radius: var(--radius); }
 .coach-why-k { display: block; margin-bottom: 3px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--amber-ink); }
 .coach-note { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.ask-body { margin: -4px 0 18px; font-size: 16px; line-height: 1.45; color: var(--text-soft); white-space: pre-line; }
+#ask-overlay:focus { outline: none; }
+#ask-yes:disabled, #ask-no:disabled { opacity: 1; }   /* they wait a third of a second; no flicker */
 .coach-next { margin: 0 0 14px; padding: 10px 0; border-top: var(--line-w) solid var(--rule); border-bottom: var(--line-w) solid var(--rule); font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); }
 
 /* ===== v0.43: the first-run quiz (reuses the What's new overlay and card) ===== */

@@ -1,6 +1,7 @@
 // v0.61.1: a fix release, from the full review of December 21, 2026. One
 // block per bug, numbered as in that review. No features.
 const { test, expect } = require('./no-splash');
+const { sayYes } = require('./ask');
 const fs = require('fs');
 const path = require('path');
 
@@ -71,9 +72,9 @@ test('1: Skip while editing a set drops the edit, so the next move saves its own
   expect(all[AT].map(s => s.entered)).toEqual([135, 135]);
   expect(all[AT + 1].map(s => s && s.entered)).toEqual([95]);
   // Finishing, Tracker and PRs all still open.
-  page.once('dialog', d => d.accept());
   await page.locator('.back-btn').first().click();
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
   await expect(page.locator('.recap')).toBeVisible();
   await page.locator('.nav-item[data-tab="tracker"]').click();
   await page.locator('.nav-item[data-tab="prs"]').click();
@@ -153,10 +154,10 @@ test('1: restoring a backup that holds an empty set heals it', async ({ page }, 
   const file = path.join(info.outputPath(), 'damaged.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ logs: DAMAGED(), settings: PPL }));
-  page.on('dialog', d => d.accept());
   await page.locator('.nav-item[data-tab="settings"]').click();
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
+  await sayYes(page);
   await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
   expect((await read(page, 'logs'))['push-a'][1].exercises[0].sets.map(s => s && s.entered)).toEqual([305]);
   await page.locator('.nav-item[data-tab="prs"]').click();
@@ -274,9 +275,9 @@ test('6: any bottom tab ends a finished workout, as Done does', async ({ page })
   for (const tab of ['settings', 'home']) {
     await open(page, 'push-a', BENCH[1]);
     await saveSet(page, 5, 135);
-    page.once('dialog', d => d.accept());
     await page.locator('.back-btn').first().click();
     await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+    await sayYes(page);
     await expect(page.locator('.recap')).toBeVisible();
     await page.locator(`.nav-item[data-tab="${tab}"]`).click();
     await expect(page.locator('.recap')).toHaveCount(0);
@@ -344,15 +345,10 @@ test('8: a bodyweight move with the box empty still saves', async ({ page }) => 
 });
 
 // ---- The release itself ----
-test("What's new covers v0.61.1 in plain words, with no em dashes", async ({ page }) => {
-  await page.goto('/seed.html');
-  await page.evaluate(s => {
-    localStorage.clear();
-    localStorage.setItem('forge_settings', JSON.stringify(s));
-    localStorage.setItem('forge_seenRelease', JSON.stringify('v0.61'));
-  }, PPL);
-  await page.goto('/index.html');
-  // A phone coming from v0.61 gets every newer release on one card.
-  await expect(page.locator('#release-overlay')).toContainText('v0.61.1', { timeout: 10000 });
-  expect(await page.locator('#release-overlay').textContent()).not.toMatch(/\u2014/);
+test("What's new covers v0.61.1 in plain words, with no em dashes", async () => {
+  // The card holds the five newest releases, so since v0.61.6 a phone coming from
+  // v0.61 no longer gets this one. The note itself is checked where it's kept.
+  const note = /\{ id: 'v0\.61\.1', items: \[[\s\S]*?\n    \] \}/.exec(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8'));
+  expect(note).not.toBeNull();
+  expect(note[0]).not.toMatch(/\u2014|\\u2014/);
 });
