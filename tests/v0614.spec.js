@@ -180,8 +180,9 @@ test('What\u2019s new has the note while the switch is on', async ({ page }) => 
   const raw = almostDone(200);
   delete raw.activeWorkout;
   await openWith(page, Object.assign(raw, { seenRelease: 'v0.61.3' }));
-  await expect(page.locator('#release-overlay')).toContainText('v0.61.4');
-  await expect(page.locator('#release-overlay')).toContainText('Email feedback');
+  // The five newest notes: v0.61.4's own is past that since v0.61.9, v0.61.5's sits behind the same switch.
+  await expect(page.locator('#release-overlay')).toContainText('v0.61.5');
+  await expect(page.locator('#release-overlay')).toContainText('feedback email');
   expect(await page.locator('#release-overlay').textContent()).not.toMatch(/\u2014/);
 });
 

@@ -124,6 +124,7 @@ test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.5
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
   const golden = V0612(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'))))));
+  delete golden.sheetsWebhookUrl; delete golden.sheetsViewUrl;   // the Google Sheets addresses, gone since v0.61.9
   const built = strip(data);
   const own = Object.keys(golden.workouts);
   expect(Object.keys(built.workouts).slice(0, own.length)).toEqual(own);

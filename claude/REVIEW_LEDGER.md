@@ -70,7 +70,7 @@ Source: Gemini 4 Neon, REVIEW mode, high thinking. It read this ledger, the brie
 | 43 | Double tap on a panel can leave the app; no Android back button handling | Agree; the back button is a must for the Android build | Phase 2 | awaiting ruling | |
 | 44 | Clear all data leaves units and size showing the old values until restart | Agree | Small | done (v0.61.3) | |
 | 45 | Tests skip the fresh-install quiz, phones and iPhone, and missed 27, 33, 38, 42 | Agree | Phase 2 | awaiting ruling | |
-| 46 | No schema version on stored data; your Sheets sync and the second copy's dumbbell switch still sit in the shared code | Agree: a schema version should land with native storage | Phase 2 | awaiting ruling | |
+| 46 | No schema version on stored data; your Sheets sync and the second copy's dumbbell switch still sit in the shared code | Agree: a schema version should land with native storage. The Sheets sync is out since v0.61.9 | Phase 2 | awaiting ruling | |
 | 47 | Still your PH-PPL app with a quiz in front: Power/Hypertrophy splash, calendar key built for your split, tips that mention your days, the presets have no alternates | Mostly agree; whether the presets get alternates is a product call | Before testers | awaiting ruling | |
 | 48 | Pinch-to-zoom is switched off, which hurts an over-40 audience (answer cut off here) | Agree | Small | done (v0.61.3) | Double-tap zoom stays off (105) |
 

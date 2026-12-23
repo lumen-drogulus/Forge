@@ -1,8 +1,8 @@
-# FORGE: current state (v0.61.8)
+# FORGE: current state (v0.61.9)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 22, 2026 (v0.61.8, cache v77). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 22, 2026 (v0.61.9, cache v78). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on, and the web testers' feedback button (v0.61.4) is the one exception he made. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.61.8 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.61.9 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -42,7 +42,7 @@ Who gets updates (Jonny, December 16):
 
 | Copy | What it is | Commit | Config |
 |---|---|---|---|
-| lumen-drogulus/Forge (main) | Main copy | 33015dc | Owner "Jonny", Sheets blank since v0.34 |
+| lumen-drogulus/Forge (main) | Main copy | 33015dc | Owner "Jonny", `feedbackEmail` (v0.61.4) |
 | lumen-drogulus/Forge-Uncle | Second copy (Android) | 8609d9f | Sheets blank; `halveDumbbellHistory` lists nine ids (see Per-hand dumbbells) |
 | lumen-drogulus/Forge-JonnyBo | Frozen copy (Android) | 6a76889 | Owner "JonnyBo", Sheets blank, no halving switch |
 
@@ -98,14 +98,14 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | File | What it is |
 |---|---|
 | `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `programs.js`, `figures.js`, `moves.js`, `app.js` |
-| `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, sheetsWebhookUrl, sheetsViewUrl, halveDumbbellHistory?, feedbackEmail? (main only, v0.61.4) }` |
+| `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, halveDumbbellHistory?, feedbackEmail? (main only, v0.61.4) }` |
 | `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,040 lines |
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/app.js` | Everything the app does, about 4,850 lines |
 | `js/figures.js`, `js/moves.js` | Figure engine and figures. Built files |
 | `css/styles.css` | Styles, with the `@font-face` rules at the top, about 1,770 lines |
 | `css/figures.css` | Figure styles |
-| `css/icons.css` | The 29 Tabler outline icons the app uses, as CSS masks (v0.34) |
+| `css/icons.css` | The 27 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
 | `sw.js` | Service worker. Opens the app from the release's own cache; see v0.61.1 |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
@@ -194,7 +194,6 @@ Eight programs, all gym only. Day ids are unique across every program (logs and 
 MOVES = { [id]: { name, cats, equip, weightMode, video, tip, pair?, trackMode?, kb? } }   every move once
 FORGE_DATA = {
   programName,                                    (built from programs.js, v0.42)
-  sheetsWebhookUrl, sheetsViewUrl,                (addresses read from config.js)
   cycleDays: [ { id, name, type, label, color, code } ],
   alternates: { [id]: { ...same, advancesByDefault } },
   attachments: { [id]: { kind, why, count? } },   cable attachment per move (v0.30)
@@ -359,7 +358,6 @@ Settings has a Units card: Weight lb / kg, Distance mi / km, two separate switch
 - Distance (`distOf()`): miles convert to km for treadmill, bike and elliptical. From v0.46 the rower follows the switch too (Jonny asked for it by name): yards on mi, meters on km. Yards over miles because rows are short pieces (500 m, 2000 m) that read badly as 0.31 mi; meters and yards show as whole numbers (`distNum()`). The stair stepper stays in floors. A km or yard entry is stored in the machine unit unrounded; its stored text reads the machine unit (whole meters for the rower). Default mi means existing phones now see the rower in yards; their stored meters are untouched and the v0.46 card tells them km gives meters back. Carry targets ("40 yd") are prescription text, not tracked distance, and don't convert.
 - Mid-exercise switch (v0.46, Jonny's v0.45 check): every tab change runs `captureDraft()`, which keeps what's typed on an open exercise in stored units (lb, machine distance) in `state.inputDraft`. The next render of the same exercise and set takes it once (`takeDraft()`) and shows it in the current units, so 135 lb typed, switched to kg, reads 61.2. Before v0.46 a typed value was wiped by any tab change, in any unit.
 - Exact round trip (v0.47): the restored box shows a rounded number, and `state.carried` remembers the exact stored value behind it. `carriedValue(id)` returns that value while the box still holds exactly the shown text; `typedW()` (weight) and `saveCardio()` (distance) use it, so 135 lb, to kg, back, saved, is 135, and saved while on kg it is still 135 lb. Any edit drops it and what was typed counts. `lbText()` also rounds a long fraction to 0.1 on lb, so a carried kg value saved on lb doesn't print 135.1427….
-- Not converted: Google Sheets sync (off on every copy) sends lb.
 - Tests: `tests/units.spec.js` (an lb phone reads as before; kg and km show converted and storage is byte-identical after switching both ways; a kg set stores lb and reads back exactly, with +2.5 and kg plates; treadmill km stores miles; the rower in yards stores meters; a mid-exercise switch converts the open screen and what was typed).
 
 ## Data and records
@@ -387,7 +385,7 @@ Recap (v0.35): the finish screen, reached by Complete workout or by End when any
 
 Per-hand dumbbells (v0.28): paired moves store one dumbbell's weight and show 2×45 × 10. The second copy's `config.js` lists the nine ids its old totals were halved for; never set the switch to true, which would halve any move flagged later.
 
-Google Sheets: off on all copies since v0.34. Main's addresses were blanked. The address is now read from `config.js` only (old phones also kept one in their saved settings, which would have kept syncing). The code is still there and works if an address is put back. The spreadsheet itself keeps its history. Jonny to do: archive the Apps Script deployment (Extensions > Apps Script > Deploy > Manage deployments > Archive); the old address is still in git history.
+Google Sheets: gone from the code since v0.61.9 (unused since v0.34). Lines for it still in a copy's `config.js` do nothing. The spreadsheet itself keeps its history. Jonny to do: archive the Apps Script deployment (Extensions > Apps Script > Deploy > Manage deployments > Archive); the old address is still in git history.
 
 Backups: Settings → Back up data opens the share menu with a .txt (Android won't share .json); Restore from backup reads .txt or .json. The Home nudge shows on every copy now: 7 days after the first workout with no backup, then every 14 days.
 
@@ -648,6 +646,12 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.61.9 (Next exercise button, Sheets code out)
+
+- The button after a move's last set reads "Next exercise" only when `findNextExercise()` has another move, the same `nextEx` Up next uses; otherwise "Finish last exercise". It used to go by the move's place in the list, so it could promise a next move when the rest were skipped, or say Finish with an earlier one still open. The cardio button already did this.
+- Removed: `restoreFromSheets()`, `syncToSheets()`, `backupToSheets()`, `state.sheetsUrl`, the second startup path in `init()` for an empty phone with an address set, Tracker's Open Google Sheet button, `sheetsWebhookUrl` and `sheetsViewUrl` in `config.js` and `FORGE_DATA`, `.sheet-link-btn`, and the two icons only it used. The backup reminder on Home shows as before. `setupSheetSwipe()` and "sheets" elsewhere are the panels that slide up.
+- Stored data and the backup file are unchanged.
 
 ### v0.61.8 (leftover fixes)
 
