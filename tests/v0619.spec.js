@@ -88,7 +88,7 @@ test('54: a new phone starts on its own data and asks no sheet for it', async ({
 
 test('54: the backup reminder shows, Tracker has no sheet button, and a finished workout is sent nowhere', async ({ page }) => {
   await oldConfig(page);
-  const t = Date.now() - 10 * DAY;
+  const t = Date.now() - 8 * DAY;   // old enough for the backup reminder (7 days), too recent for welcome back (10)
   const old = { dayId: 'push-a', slotId: 'push-a', size: 'light', rest: 'short', date: iso(t - HOUR), completedAt: iso(t), durationMin: 60,
     exercises: [{ id: LIGHT[1][0], name: LIGHT[1][1], completed: true, sets: [mk(135, 5)] }] };
   await seeded(page, { logs: { 'push-a': [old] } });
