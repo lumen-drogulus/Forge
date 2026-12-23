@@ -167,8 +167,16 @@ test('no address in config.js: no reminder on the recap', async ({ page }) => {
   }
 });
 
+// The card stops at the five newest notes, and these are older than that since v0.61.10: show them all.
+const allNotes = page => page.route('**/js/app.js*', async r => {
+  const res = await r.fetch(), body = await res.text();
+  expect(body).toContain('RELEASE_SHOW_MAX = 5;');
+  await r.fulfill({ response: res, body: body.replace('RELEASE_SHOW_MAX = 5;', 'RELEASE_SHOW_MAX = 99;') });
+});
+
 test('no address in config.js: What\u2019s new says nothing about it (route)', async ({ page }) => {
   await page.route('**/js/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'const FORGE_CONFIG = { owner: "", sheetsWebhookUrl: "", sheetsViewUrl: "" };' }));
+  await allNotes(page);
   const raw = almostDone(200);
   delete raw.activeWorkout;
   await openWith(page, Object.assign(raw, { seenRelease: 'v0.61.2' }));
@@ -177,10 +185,12 @@ test('no address in config.js: What\u2019s new says nothing about it (route)', a
 });
 
 test('What\u2019s new has the note while the switch is on', async ({ page }) => {
+  await allNotes(page);
   const raw = almostDone(200);
   delete raw.activeWorkout;
   await openWith(page, Object.assign(raw, { seenRelease: 'v0.61.3' }));
-  // The five newest notes: v0.61.4's own is past that since v0.61.9, v0.61.5's sits behind the same switch.
+  await expect(page.locator('#release-overlay')).toContainText('v0.61.4');
+  await expect(page.locator('#release-overlay')).toContainText('Email feedback');
   await expect(page.locator('#release-overlay')).toContainText('v0.61.5');
   await expect(page.locator('#release-overlay')).toContainText('feedback email');
   expect(await page.locator('#release-overlay').textContent()).not.toMatch(/\u2014/);

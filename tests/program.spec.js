@@ -105,25 +105,23 @@ function V0573(g) {
   return g;
 }
 
-// v0.61.2: six demo videos were gone from YouTube. Nothing else about the moves changed.
-const VIDEO_FIXES = {
-  'explosive-pushup': 'MH4gcTKQiEc', 'bb-curls': '9BpYNH4nb_Q', 'dead-hang': '3CEmHJXbNpc',
-  'standing-calf-raise': 'ucy86plaufg', 'inverted-row': 'sHeLHRd_nCs', 'pike-pushup': 'paCOGgmLCA0'
-};
-function V0612(g) {
+// v0.61.10: the demo videos come from one set of channels, listed in fixtures/videos.json.
+// Nothing else about the moves changed.
+const VIDEOS = require('./fixtures/videos.json');
+function V06110(g) {
   [].concat(...Object.values(g.workouts).map(d => d.exercises), g.library).forEach(e => {
-    if (VIDEO_FIXES[e.id]) e.video = 'https://www.youtube.com/watch?v=' + VIDEO_FIXES[e.id];
+    if (VIDEOS[e.id]) e.video = 'https://www.youtube.com/watch?v=' + VIDEOS[e.id];
   });
   return g;
 }
 
-test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3 and v0.61.2 changes', () => {
+test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3 and v0.61.10 changes', () => {
   const { FORGE_DATA } = load();
   // v0.43 added allDays and program (lookups for other programs' days), and
   // workouts carries the other programs' days after PH-PPL's own.
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
-  const golden = V0612(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'))))));
+  const golden = V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'))))));
   delete golden.sheetsWebhookUrl; delete golden.sheetsViewUrl;   // the Google Sheets addresses, gone since v0.61.9
   const built = strip(data);
   const own = Object.keys(golden.workouts);
