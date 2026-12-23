@@ -141,11 +141,11 @@ test('light: buttons filled with a day colour keep dark text, the add-exercise s
 test('dark mode: muted grey labels and set chip labels meet 4.5:1 now', async ({ page }) => {
   await seeded(page);
   const muted = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim());
-  expect(muted).toBe('#858B94');   // 4.76:1 on the lightest dark panel (#1D2025), 5.18:1 on cards
+  expect(muted).toBe('#A3A9B2');   // v0.61.7, was #858B94: 6.9:1 on the lightest dark panel (#1D2025)
   await page.locator('.start-btn').click();
   await page.locator('.start-confirm').click();
   await page.locator('.wo-item', { hasText: 'Barbell Flat Bench Press' }).click();
-  await expect(page.locator('.set-indicator.upcoming .si-label').first()).toHaveCSS('color', 'rgb(133, 139, 148)');
+  await expect(page.locator('.set-indicator.upcoming .si-label').first()).toHaveCSS('color', 'rgb(163, 169, 178)');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
 });
 

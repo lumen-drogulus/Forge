@@ -298,7 +298,7 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
-for (const width of [360, 320]) {
+for (const width of [390, 360, 320]) {
   test('the workout screen has no tiny text and fits at ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await seeded(page);
