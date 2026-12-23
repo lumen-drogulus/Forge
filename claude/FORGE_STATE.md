@@ -1,10 +1,10 @@
-# FORGE: current state (v0.61.10)
+# FORGE: current state (v0.62)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 22, 2026 (v0.61.10, cache v79). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 23, 2026 (v0.62, cache v80). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on, and the web testers' feedback button (v0.61.4) is the one exception he made. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), and the new logo and pinned exercise notes (v0.62, December 23). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.61.10 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.62 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -97,19 +97,20 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 
 | File | What it is |
 |---|---|
-| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `programs.js`, `figures.js`, `moves.js`, `app.js` |
+| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `programs.js`, `figures.js`, `moves.js`, `logo.js`, `app.js` |
 | `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, halveDumbbellHistory?, feedbackEmail? (main only, v0.61.4) }` |
 | `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,040 lines |
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/app.js` | Everything the app does, about 4,850 lines |
 | `js/figures.js`, `js/moves.js` | Figure engine and figures. Built files |
+| `js/logo.js` | The logo's amber piece at every angle of the hammer swing (v0.62). Built by `claude/logo-src/build.py` |
 | `css/styles.css` | Styles, with the `@font-face` rules at the top, about 1,770 lines |
 | `css/figures.css` | Figure styles |
-| `css/icons.css` | The 27 Tabler outline icons the app uses, as CSS masks (v0.34) |
+| `css/icons.css` | The 28 Tabler outline icons the app uses, as CSS masks (v0.34) |
 | `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
 | `sw.js` | Service worker. Opens the app from the release's own cache; see v0.61.1 |
-| `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v3-512.png` |
-| Icons | `icon-192.png`, `icon-512.png`, `icon-maskable-v3-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
+| `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v4-512.png` |
+| Icons | `icon-v4-192.png`, `icon-v4-512.png`, `icon-maskable-v4-512.png`, `apple-touch-icon-v4.png`, `favicon-v4-32.png`. Built by `claude/logo-src/build.py` |
 | `claude/` | Claude's docs (this file). Never copied to the copies |
 
 ## Program
@@ -313,7 +314,7 @@ Frame cost (headless Chromium, 360×800, 4× CPU throttle, 4 s per move): main-t
 Jonny, December 17: export "should be hidden behind advance settings or something like that". Phase 3 is Capacitor for both stores, so the phone's own backup will restore data; export stays for moving between Android and iPhone.
 
 - Settings, bottom to top: the version line (`FORGE v0.51`, from `APP_VERSION`), Advanced (a `<details>`, closed by default: Back up data, the backup status, what a backup holds, Restore from backup), Data (Clear today's workout, Clear all data).
-- What a backup holds, unchanged since v0.22: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest) and `completedDays`. There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
+- What a backup holds: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest), `completedDays`, and since v0.62 `notes`. There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
 - Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did.
 - The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
 
@@ -529,7 +530,7 @@ Rest countdown: the buzz only fires with the screen on and goes out 3.6 s before
 
 Splash is silent (no sound before the first tap) and was tuned on Jonny's phone; another phone may show a small jump at the handoff.
 
-Changing the app icon needs a new filename in `manifest.json` and a remove-and-reinstall.
+Changing the app icon needs a new filename in `manifest.json`. Chrome 144 and later on Android can then offer the new icon to an installed app; otherwise, and on iPhone, it takes a remove-and-add. Removing FORGE from an iPhone's home screen can take its data with it: back up first.
 
 Plates is hidden on bodyweight moves since v0.49 (it showed on BW± moves before). On paired moves its total is one dumbbell. Since v0.36 it auto-loads those numbers too (an added 25 on a 45 lb bar reads "lighter than the bar"). With no 2.5s, a +5 on a 45 lb bar often lands on a weight it can't make; the no-match line says so. It also shows on the cable lateral raise (a stack, not plates).
 
@@ -646,6 +647,23 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.62 (new logo, pinned exercise notes)
+
+Logo:
+
+- `claude/logo-src/build.py` draws everything: the icons (new `v4` names, or installed phones never look), the shapes block in `index.html` (`#lg-base` is the black tile and cyan piece, `#lg-top` the amber piece; the header, splash, PR screen and recap all `<use>` them) and `js/logo.js`. Needs `resvg_py`, `shapely` and `pillow`.
+- The raised edge is light from the top left, so it can't be rotated with the hammer. `js/logo.js` holds the amber outline for each angle (`FORGE_LOGO.frames`) and `fxDraw(mark, degrees, heat)` swaps it in.
+- `fxParts(mark)` turns a still mark into a moving one the first time (`logoMark()`). The swing and the heat are still Web Animations, on two empty groups, `.fx-swing` and `.fx-heat`; `fxDrive(mark, anims)` reads their rotation and opacity every frame, and ends on the still logo when they finish or are cancelled.
+- `fxHeat()` replaces `fxFlash()`: the line's color runs from the strike point outward. The two light taps on the PR screen glow now too (the first never showed before). `fxGlow()`, `fxStrike()` (PR screen and recap share it). `fxJolt()` takes a percentage of the mark, not px. Sparks are glowing drops with a tail, sized to the mark.
+- The splash opens from Android's launch circle as before: the maskable icon is the logo at 93.75% with its colors run to the edges.
+- Header mark 22 px, was 16, so the hammer reads.
+
+Notes:
+
+- `forge_notes`: `{ [moveId]: text }`, read through `Store.getNotes()` and `noteOf(id)`. `cleanNote()` makes it one line of at most 140 characters. By move id, so it follows the move across programs.
+- `noteLine(ex)` draws it under the name (two lines at most), `openNote()` is the sheet, `saveNote()` writes and redraws only that line, so a typed weight stays. Typed text goes on screen through `noteEsc()`: `addEsc()` leaves `<` alone and is only for FORGE's own names.
+- In the backup, the restore, its check and its undo (`RESTORE_KEYS`). A backup without notes leaves the phone's; so does an undo copy kept before v0.62.
 
 ### v0.61.10 (demo videos from one set of channels)
 

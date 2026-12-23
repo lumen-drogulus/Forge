@@ -1,6 +1,6 @@
 # FORGE charter
 
-Dec 16, 2026 · Jonny · phase order updated Dec 18, 2026 · rulings of Dec 21, 9 PM added (full review accepted)
+Dec 16, 2026 · Jonny · phase order updated Dec 18, 2026 · rulings of Dec 21, 9 PM added (full review accepted) · freeze loosened Dec 23, 2026
 
 This is a copy kept in the repo so reviews can read it. Jonny's master copy wins if the two differ.
 
@@ -24,7 +24,7 @@ Take FORGE from a personal app to one a stranger can set up and use with no help
 
 Beta testers only ever get a real store app, never the web version. The two people in the Phase 1 stranger test are the one exception: they use the web version.
 
-**Feature freeze (Dec 21):** no new features until the Phase 1 stranger test is done. Bug fixes go on. What people trip on in that test picks the next build.
+**Feature freeze (Dec 21, loosened by Jonny Dec 23):** the new logo and pinned exercise notes can ship now, and bug fixes go on. The quiz, tutorial, swapping moves, new splits and other features still wait for the Phase 1 stranger test, and what people trip on there picks the next build. Check date Jan 6: if nobody has tested alone by then, the store app's native storage starts anyway.
 
 | Phase | What ships | Exit test |
 |---|---|---|

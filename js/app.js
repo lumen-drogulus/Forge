@@ -157,6 +157,8 @@
     },
     saveSettings(s) { return this.set('settings', s); },
     getCompletedDays() { return this.get('completedDays') || []; },
+    // v0.62: one pinned note per move, { move id: text }.
+    getNotes() { const n = this.get('notes'); return n && typeof n === 'object' && !Array.isArray(n) ? n : {}; },
     getActiveWorkout() { return this.get('activeWorkout'); },
     saveActiveWorkout(data) {
       if (data) this.set('activeWorkout', data);
@@ -525,6 +527,7 @@
       <div class="${typeClass}">
         <h1 class="exercise-name">${ex.name}</h1>
         <div class="exercise-params">Cardio \u00b7 log what the machine shows</div>
+        <div id="ex-note-slot">${noteLine(ex)}</div>
       </div>
 
       ${ex.tip ? `<div class="cardio-tip">${ex.tip}</div>` : ''}
@@ -532,6 +535,10 @@
       <div class="cardio-last">
         <span class="stat-label">Last time</span>
         <span class="cardio-last-v">${lastSet ? showSet(lastSet, ex) : '\u2014'}</span>
+      </div>
+
+      <div class="exercise-actions">
+        <button class="action-btn" id="note-btn" onclick="FORGE.openNote()"><i class="ti ti-pin"></i> Note</button>
       </div>
 
       ${done ? `
@@ -1589,6 +1596,10 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.62', items: [
+      ['Pin a note to a move', 'Seat height, or which of two machines you like: tap Note during a workout. It shows under the name every time you do that move, and it goes in your backups.'],
+      ['New look', 'A new FORGE logo, with a new hammer strike when the app opens and when you set a record. Your home screen icon can take longer to change, or stay the old one.'],
+    ] },
     { id: 'v0.61.10', items: [
       ['New demo videos', 'Nearly every move has a new demo video. They come from the same few channels now, and most run a minute or less.'],
     ] },
@@ -1820,7 +1831,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.10';
+  const APP_VERSION = 'v0.62';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3231,6 +3242,7 @@ Store.saveActiveWorkout({
       <div class="${typeClass}">
         <h1 class="exercise-name">${ex.name}</h1>
         <div class="exercise-params">${ex.sets} sets · ${repsText(ex.reps)}${ex.rpe !== '-' ? ` · RPE ${ex.rpe}` : ''} · Rest ${restLabelOf(ex)}</div>
+        <div id="ex-note-slot">${noteLine(ex)}</div>
       </div>
 
       <div class="exercise-actions">
@@ -3244,6 +3256,9 @@ Store.saveActiveWorkout({
         <button class="action-btn" onclick="FORGE.openPlateCalc()">
           <i class="ti ti-barbell"></i> Plates
         </button>` : ''}
+        <button class="action-btn" id="note-btn" onclick="FORGE.openNote()">
+          <i class="ti ti-pin"></i> Note
+        </button>
       </div>
 
       <div class="stats-row ${typeClass}">
@@ -4286,23 +4301,10 @@ Store.saveActiveWorkout({
   function recapBanner(r, entry, sub, past) {
     const live = !past;
     const pr = r.prRows.length > 0;
-    const id = live ? 'rc-clip-live' : 'rc-clip-past';
     const mark = `
           <div class="fx-mark rc-mark"${live ? ' id="rc-mark"' : ''}>
             <div class="fx-glow"></div>
-            <svg viewBox="0 0 100 100" role="img" aria-label="FORGE">
-              <defs><clipPath id="${id}"><rect width="100" height="100"></rect></clipPath></defs>
-              <g class="fx-shake"><g clip-path="url(#${id})">
-                <polygon points="0,0 100,0 100,48 0,72" fill="#F5A524"></polygon>
-                <polygon class="fx-cold" points="0,0 100,0 100,48 0,72" fill="#0E0F11"></polygon>
-                <polygon points="0,76 100,52 100,100 0,100" fill="#22C3E6"></polygon>
-                <polygon class="fx-seam" points="0,72 100,48 100,52 0,76" fill="#FFF6E0"></polygon>
-                <g class="fx-swing"><g transform="rotate(-43.5 38 66.88)" fill="#0E0F11">
-                  <path d="M46.5 40.38 L156.5 39.38 L156.5 48.38 L46.5 47.38 Z"></path>
-                  <path d="M39.5 66.88 L53.5 66.88 L55 65.38 L55 35.88 L48 20.88 L45 20.88 L38 35.88 L38 65.38 Z"></path>
-                </g></g>
-              </g></g>
-            </svg>
+            <div class="fx-crop" role="img" aria-label="FORGE"><div class="fx-shake"><svg viewBox="0 0 100 100"><use href="#lg-base"></use><use href="#lg-top"></use></svg></div></div>
           </div>`;
     let body;
     if (pr) {
@@ -4357,7 +4359,7 @@ Store.saveActiveWorkout({
       const fill = q('.rc-fill');
       const t = fill ? 620 : 0;    // no fill bar on an early end: no wait for it
       if (fill) fxAnim(fill, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 0, 650, 'cubic-bezier(.3,0,.2,1)');
-      fxFlash(fxParts(mark).seam, t + 30, 900);
+      fxDrive(mark, [fxHeat(fxParts(mark).heat, t + 30, 900)]);
       fxAnim(q('.rc-title'), [{ opacity: 0, transform: 'scale(1.18)', filter: 'blur(3px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }], t, 330, 'cubic-bezier(.2,.9,.3,1.15)');
       fxAnim(q('.rc-stat'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], t + 180, 300, 'ease-out');
       return;
@@ -4369,21 +4371,7 @@ Store.saveActiveWorkout({
     }
     const p = fxParts(mark);
     fxAnim(p.cold, [{ opacity: 0.5 }, { opacity: 0.5, offset: 700 / 980 }, { opacity: 0 }], 0, 980);
-    // Blacksmith rhythm, as on the PR screen: tap, tap, wind up, strike.
-    fxAnim(p.swing, [
-      { transform: 'rotate(26deg)', easing: 'cubic-bezier(.55,0,1,.45)' },
-      { transform: 'rotate(0deg)', offset: 200 / 980, easing: 'cubic-bezier(.2,.7,.4,1)' },
-      { transform: 'rotate(14deg)', offset: 290 / 980, easing: 'cubic-bezier(.55,0,1,.45)' },
-      { transform: 'rotate(0deg)', offset: 380 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
-      { transform: 'rotate(66deg)', offset: 560 / 980, easing: 'cubic-bezier(.6,0,1,.3)' },
-      { transform: 'rotate(0deg)', offset: 700 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
-      { transform: 'rotate(8deg)', offset: 830 / 980, easing: 'cubic-bezier(.5,0,.8,.4)' },
-      { transform: 'rotate(0deg)' }], 0, 980);
-    fxAnim(p.seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.02 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }], 200, 1000);
-    fxAnim(p.seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.02 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }], 380, 1000);
-    fxFlash(p.seam, 700, 1200);
-    fxJolt(p.shake, 700, 3.4);
-    fxAnim(p.glow, [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 0 }], 700, 1300, 'ease-out');
+    fxStrike(mark, p);   // the same rhythm as the PR screen
     fxAnim(q('.rc-title'), [{ opacity: 0, transform: 'scale(1.4)', filter: 'blur(4px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }], 720, 380, 'cubic-bezier(.2,.9,.3,1.15)');
     fxAnim(q('.rc-prhead'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 880, 300, 'ease-out');
     bn.querySelectorAll('.rc-prrow, .rc-prmore').forEach((el, i) =>
@@ -6567,29 +6555,129 @@ Store.saveActiveWorkout({
     if (!el || !el.animate) return null;
     return el.animate(frames, { delay: delay, duration: dur, easing: easing || 'linear', fill: 'both' });
   }
+  // v0.62: the logo is a raised tile, so its edges can't be turned with the
+  // hammer: the light stays put. js/logo.js holds the amber piece's outline at
+  // every angle, and fxDraw() swaps it in. Until something moves, a mark is
+  // the still logo from the shapes in index.html.
+  let fxMarks = 0;
+  function logoMark() {
+    const L = FORGE_LOGO, id = 'fx' + (++fxMarks), d = L.frames[0][1];
+    const edge = (fill, at, soft, o) => `<path class="fx-edge" d="${L.out}${d}" fill="${fill}" fill-rule="evenodd" transform="${at}" filter="url(#${soft})" opacity="${o}"></path>`;
+    const bloom = (r, n) => `<ellipse class="fx-bloom" rx="${r}" ry="${r * 0.3}" fill="url(#lg-bloom-${n})" transform="translate(${L.strike.join(' ')}) rotate(-13.5)"></ellipse>`;
+    return `<svg viewBox="0 0 100 100"><use href="#lg-base"></use></svg>
+      <svg class="fx-top" viewBox="0 0 100 100">
+        <defs>
+          <clipPath id="${id}-c"><path class="fx-shape" d="${d}"></path></clipPath>
+          <radialGradient id="${id}-h" class="fx-hot-g" gradientUnits="userSpaceOnUse" cx="${L.strike[0]}" cy="${L.strike[1]}" r="66">${HOT_STOPS.map(x => `<stop offset="${x}"></stop>`).join('')}</radialGradient>
+        </defs>
+        <g clip-path="url(#${id}-c)">
+          <path class="fx-shape" d="${d}" fill="url(#lg-amber)"></path><path d="${L.shine}" fill="url(#lg-shine-a)"></path>
+          ${edge('#8A3C00', L.deep, 'lg-soft', L.shade)}${edge('#FFF0C4', L.light, 'lg-fine', 0.88)}
+        </g>
+        <path class="fx-shape fx-cold" d="${d}" fill="#0E0F11"></path>
+        <g class="fx-hot" style="display:none"><path d="${L.seam}" fill="url(#${id}-h)"></path>${bloom(36, 'a')}${bloom(19, 'b')}${bloom(10, 'c')}</g>
+        <g class="fx-swing"></g><g class="fx-heat"></g>
+      </svg>`;
+  }
+  // The line's heat, 1 white-hot to 0 cold, as a color, and how it falls off
+  // from the strike point outward.
+  const HOT_STOPS = [0, 0.06, 0.14, 0.24, 0.36, 0.5, 0.65, 0.8, 1];
+  const HEAT = [[0, 42, 10, 2], [0.15, 184, 51, 10], [0.38, 255, 122, 20], [0.62, 255, 182, 46], [0.82, 255, 233, 138], [1, 255, 255, 255]];
+  function heatColor(h) {
+    const i = Math.max(1, HEAT.findIndex(s => h <= s[0]));
+    const a = HEAT[i - 1], b = HEAT[i], u = (h - a[0]) / (b[0] - a[0]);
+    return 'rgb(' + [1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * u)).join(',') + ')';
+  }
+  // Draws one frame: the hammer at this many degrees, the line this hot.
+  function fxDraw(mark, deg, heat) {
+    const F = FORGE_LOGO.frames;
+    let n = F.findIndex(f => f[0] >= deg);
+    if (n < 0) n = F.length - 1;
+    else if (n > 0 && deg - F[n - 1][0] < F[n][0] - deg) n--;
+    if (mark.fxFrame !== n) {
+      mark.fxFrame = n;
+      mark.querySelectorAll('.fx-shape').forEach(p => p.setAttribute('d', F[n][1]));
+      mark.querySelectorAll('.fx-edge').forEach(p => p.setAttribute('d', FORGE_LOGO.out + F[n][1]));
+    }
+    const hot = mark.querySelector('.fx-hot');
+    if (!hot) return;
+    if (heat < 0.005) { hot.style.display = 'none'; return; }
+    hot.style.display = '';
+    const g = mark.querySelector('.fx-hot-g');
+    g.setAttribute('r', (40 + 26 * heat).toFixed(1));
+    [...g.children].forEach((s, i) => {
+      const x = HOT_STOPS[i];
+      s.setAttribute('stop-color', heatColor(heat * Math.pow(1 - x, 1.45)));
+      s.setAttribute('stop-opacity', (Math.min(1, heat * 4) * Math.min(1, (1 - x) * 5)).toFixed(3));
+    });
+    const b = mark.querySelectorAll('.fx-bloom');
+    b[0].setAttribute('opacity', (0.8 * heat).toFixed(3));
+    b[1].setAttribute('opacity', Math.pow(heat, 1.5).toFixed(3));
+    b[2].setAttribute('opacity', Math.pow(heat, 1.5).toFixed(3));
+  }
+  // The mark, ready to move, and the pieces the animations below run on.
+  // .fx-swing and .fx-heat draw nothing: their rotation and opacity are the
+  // swing and the heat, and fxDrive() reads them off each frame.
   function fxParts(mark) {
     const q = s => mark.querySelector(s);
-    return { cold: q('.fx-cold'), seam: q('.fx-seam'), swing: q('.fx-swing'), shake: q('.fx-shake'), glow: q('.fx-glow') };
+    if (!q('.fx-top')) { q('.fx-shake').innerHTML = logoMark(); mark.fxFrame = 0; }
+    return { cold: q('.fx-cold'), heat: q('.fx-heat'), swing: q('.fx-swing'), shake: q('.fx-shake'), glow: q('.fx-glow'), crop: q('.fx-crop') };
   }
-  // The seam at the strike: white-hot, then cooling through amber to dark.
-  // v0.57: forwards only, so the seam isn't lit white during the delay
-  // (fxAnim's 'both' held the first, hottest frame from the start).
-  function fxFlash(el, delay, dur) {
-    if (!el || !el.animate) return null;
-    return el.animate([
-      { opacity: 1, fill: '#FFF8E6' }, { opacity: 0.95, fill: '#FFC266', offset: 0.25 },
-      { opacity: 0.6, fill: '#FF7A1F', offset: 0.55 }, { opacity: 0, fill: '#FF5A1F' }],
-      { delay: delay, duration: dur, easing: 'linear', fill: 'forwards' });
+  function fxDrive(mark, anims) {
+    const run = mark.fxRun = {};   // a new strike on the same mark ends the last one's loop
+    const swing = mark.querySelector('.fx-swing'), heat = mark.querySelector('.fx-heat');
+    const live = () => mark.isConnected && anims.some(a => a && a.playState === 'running');
+    const step = () => {
+      if (mark.fxRun !== run) return;
+      if (!live()) { mark.classList.remove('fx-live'); fxDraw(mark, 0, 0); return; }
+      const m = /matrix\(([^,]+),([^,]+)/.exec(getComputedStyle(swing).transform);
+      fxDraw(mark, m ? Math.atan2(+m[2], +m[1]) * 180 / Math.PI : 0, +getComputedStyle(heat).opacity || 0);
+      requestAnimationFrame(step);
+    };
+    if (live()) mark.classList.add('fx-live');
+    step();
   }
+  // The line at the strike: white-hot where the hammer lands, then cooling from
+  // the ends inward. taps: lighter blows before it, as [ms, heat].
+  function fxHeat(el, at, cool, taps) {
+    const end = at + cool, f = [{ opacity: 0, offset: 0 }];
+    (taps || []).forEach(([ms, h]) => f.push({ opacity: 0, offset: ms / end }, { opacity: h, offset: ms / end }, { opacity: 0, offset: (ms + 170) / end }));
+    f.push({ opacity: 0, offset: at / end }, { opacity: 1, offset: at / end }, { opacity: 0.92, offset: (at + 0.18 * cool) / end },
+      { opacity: 0.5, offset: (at + 0.52 * cool) / end }, { opacity: 0, offset: 1 });
+    return fxAnim(el, f, 0, end);
+  }
+  function fxGlow(el, at, dur) {
+    const end = at + dur;
+    fxAnim(el, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: at / end }, { opacity: 0.5, offset: at / end },
+      { opacity: 1, offset: (at + 60) / end }, { opacity: 0, offset: 1 }], 0, end);
+  }
+  // Blacksmith rhythm, on the PR screen and the recap banner: tap, tap, wind
+  // up, strike at 700 ms.
+  function fxStrike(mark, p) {
+    const swing = fxAnim(p.swing, [
+      { transform: 'rotate(26deg)', easing: 'cubic-bezier(.55,0,1,.45)' },
+      { transform: 'rotate(0deg)', offset: 200 / 980, easing: 'cubic-bezier(.2,.7,.4,1)' },
+      { transform: 'rotate(14deg)', offset: 290 / 980, easing: 'cubic-bezier(.55,0,1,.45)' },
+      { transform: 'rotate(0deg)', offset: 380 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
+      { transform: 'rotate(66deg)', offset: 560 / 980, easing: 'cubic-bezier(.6,0,1,.3)' },
+      { transform: 'rotate(0deg)', offset: 700 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
+      { transform: 'rotate(8deg)', offset: 830 / 980, easing: 'cubic-bezier(.5,0,.8,.4)' },
+      { transform: 'rotate(0deg)' }], 0, 980);
+    fxDrive(mark, [swing, fxHeat(p.heat, 700, 1200, [[200, 0.45], [380, 0.5]])]);
+    fxJolt(p.shake, 700, 3.4);
+    fxGlow(p.glow, 700, 1300);
+  }
+  // amp is a percentage of the mark's height.
   function fxJolt(el, delay, amp) {
     fxAnim(el, [
-      { transform: 'translate(0,0)' }, { transform: 'translate(0,' + amp + 'px)', offset: 0.18 },
-      { transform: 'translate(0,' + (-amp * 0.45) + 'px)', offset: 0.45 },
-      { transform: 'translate(0,' + (amp * 0.2) + 'px)', offset: 0.7 }, { transform: 'translate(0,0)' }],
+      { transform: 'translate(0,0)' }, { transform: 'translate(0,' + amp + '%)', offset: 0.18 },
+      { transform: 'translate(0,' + (-amp * 0.45) + '%)', offset: 0.45 },
+      { transform: 'translate(0,' + (amp * 0.2) + '%)', offset: 0.7 }, { transform: 'translate(0,0)' }],
       delay, 240, 'ease-out');
   }
 
-  // --- sparks: short streaks thrown from the strike point, with gravity.
+  // --- sparks: thick glowing drops with a tail, thrown from the strike point,
+  // with gravity.
   // The frame loop only runs while sparks are alive, so it costs nothing idle.
   const fxSystems = [];
   let fxRaf = null, fxLast = 0;
@@ -6604,11 +6692,12 @@ Store.saveActiveWorkout({
     sys.dpr = dpr;
     const r = mark.getBoundingClientRect();
     const x = r.left - host.left + 0.442 * r.width, y = r.top - host.top + 0.61 * r.height;
+    const size = 0.33 + 0.295 * r.width / 232;   // drops sized to the mark
     for (let i = 0; i < n; i++) {
       const a = (-172 + Math.random() * 150) * Math.PI / 180;
       const v = (160 + Math.random() * 380) * power;
       sys.parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0,
-        max: 0.35 + Math.random() * 0.45, w: 1 + Math.random() * 1.4 });
+        max: 0.35 + Math.random() * 0.45, w: (2.6 + Math.random() * 2.6) * size, glow: 8.7 * size });
     }
     if (!fxRaf) { fxLast = performance.now(); fxRaf = requestAnimationFrame(fxLoop); }
   }
@@ -6623,13 +6712,17 @@ Store.saveActiveWorkout({
       c2.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       s.parts = s.parts.filter(p => (p.life += dt) < p.max);
       s.parts.forEach(p => {
-        p.vy += 900 * dt; p.vx *= (1 - 0.8 * dt);
+        p.vy += 980 * dt; p.vx *= (1 - 0.8 * dt);
         p.x += p.vx * dt; p.y += p.vy * dt;
         const k = p.life / p.max;
         const col = k < 0.25 ? '255,246,224' : k < 0.6 ? '255,190,90' : '255,110,30';
-        c2.strokeStyle = 'rgba(' + col + ',' + (1 - k).toFixed(3) + ')';
-        c2.lineWidth = p.w; c2.lineCap = 'round';
-        c2.beginPath(); c2.moveTo(p.x, p.y); c2.lineTo(p.x - p.vx * 0.022, p.y - p.vy * 0.022); c2.stroke();
+        const sp = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / sp, uy = p.vy / sp, dir = Math.atan2(uy, ux);
+        const rad = p.w * (1 - 0.5 * k), tail = Math.max(rad * 2.5, Math.min(sp * 0.05, rad * 11));
+        c2.globalAlpha = Math.min(1, (1 - k) * 1.6);
+        c2.fillStyle = 'rgb(' + col + ')';
+        c2.shadowColor = 'rgb(255,140,30)'; c2.shadowBlur = p.glow * s.dpr;
+        c2.beginPath(); c2.arc(p.x, p.y, rad, dir - Math.PI / 2, dir + Math.PI / 2);
+        c2.lineTo(p.x - ux * tail, p.y - uy * tail); c2.closePath(); c2.fill();
       });
       if (s.parts.length) alive = true;
     });
@@ -6646,33 +6739,28 @@ Store.saveActiveWorkout({
     const T = 740;   // the strike, in ms from launch
     // Open Android's launch circle into the full square, growing to full size.
     const open = 420, ease = 'cubic-bezier(.3,0,.15,1)';
-    const svg = mark.querySelector('svg');
     fxAnim(mark, [{ transform: 'scale(.9375)' }, { transform: 'scale(1)' }], 0, open, ease);
-    const morph = fxAnim(svg, [{ clipPath: 'inset(13.22% round 50%)' }, { clipPath: 'inset(0% round 0%)' }], 0, open, ease);
+    const morph = fxAnim(p.crop, [{ clipPath: 'inset(13.22% round 50%)' }, { clipPath: 'inset(0% round 22%)' }], 0, open, ease);
     // Then drop the clip, so the strike's jolt never shaves an edge.
-    fxLater(open + 20, () => { if (svg) svg.style.clipPath = 'none'; if (morph) morph.cancel(); });
+    fxLater(open + 20, () => { p.crop.style.clipPath = 'none'; if (morph) morph.cancel(); });
     // Wind up while it grows: hammer lifts out of frame, the metal cools to half heat.
     fxAnim(p.cold, [{ opacity: 0 }, { opacity: 0.45, offset: 360 / 1020 }, { opacity: 0.45, offset: T / 1020 }, { opacity: 0 }], 0, 1020);
-    fxAnim(p.swing, [
+    const swing = fxAnim(p.swing, [
       { transform: 'rotate(0deg)', easing: 'cubic-bezier(.45,0,.35,1)' },
       { transform: 'rotate(58deg)', offset: 360 / 1120 },
       { transform: 'rotate(58deg)', offset: 420 / 1120, easing: 'cubic-bezier(.55,0,.95,.35)' },
       { transform: 'rotate(0deg)', offset: T / 1120, easing: 'cubic-bezier(.2,.7,.3,1)' },
       { transform: 'rotate(7deg)', offset: 870 / 1120, easing: 'cubic-bezier(.5,0,.8,.4)' },
       { transform: 'rotate(0deg)' }], 0, 1120);
-    // The seam stays dark until the hammer lands, then flashes white-hot and cools.
-    const o = T / (T + 900);
-    fxAnim(p.seam, [{ opacity: 0, fill: '#FFF8E6' }, { opacity: 0, fill: '#FFF8E6', offset: o },
-      { opacity: 1, fill: '#FFF8E6', offset: o }, { opacity: 0.95, fill: '#FFC266', offset: o + 0.25 * (1 - o) },
-      { opacity: 0.6, fill: '#FF7A1F', offset: o + 0.55 * (1 - o) }, { opacity: 0, fill: '#FF5A1F' }], 0, T + 900);
-    fxJolt(p.shake, T, 2.2);
-    fxAnim(p.glow, [{ opacity: 0 }, { opacity: 0.9, offset: 0.08 }, { opacity: 0 }], T, 1000, 'ease-out');
+    fxDrive(mark, [swing, fxHeat(p.heat, T, 1000)]);
+    fxJolt(p.shake, T, 1.03);
+    fxGlow(p.glow, T, 1000);
     fxAnim(document.getElementById('splash-word'), [
       { opacity: 0, letterSpacing: '40px', paddingLeft: '40px', filter: 'blur(6px)' },
       { opacity: 1, letterSpacing: '16px', paddingLeft: '16px', filter: 'blur(0px)' }],
       900, 520, 'cubic-bezier(.2,.8,.2,1)');
     fxAnim(document.getElementById('splash-tag'), [{ opacity: 0 }, { opacity: 1 }], 1370, 400, 'ease-out');
-    fxLater(T, () => fxBurst(document.getElementById('splash-sparks'), mark, 18, 1));
+    fxLater(T, () => fxBurst(document.getElementById('splash-sparks'), mark, 26, 1.25));
   }
 
   // ===== PR CELEBRATION =====
@@ -6719,21 +6807,7 @@ Store.saveActiveWorkout({
     fxAnim(ov, [{ opacity: 0 }, { opacity: 1 }], 0, 160, 'ease-out');
     fxAnim(mark, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }], 40, 200, 'ease-out');
     fxAnim(p.cold, [{ opacity: 0.5 }, { opacity: 0.5, offset: 700 / 980 }, { opacity: 0 }], 0, 980);
-    // Blacksmith rhythm: tap, tap, wind up, strike.
-    fxAnim(p.swing, [
-      { transform: 'rotate(26deg)', easing: 'cubic-bezier(.55,0,1,.45)' },
-      { transform: 'rotate(0deg)', offset: 200 / 980, easing: 'cubic-bezier(.2,.7,.4,1)' },
-      { transform: 'rotate(14deg)', offset: 290 / 980, easing: 'cubic-bezier(.55,0,1,.45)' },
-      { transform: 'rotate(0deg)', offset: 380 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
-      { transform: 'rotate(66deg)', offset: 560 / 980, easing: 'cubic-bezier(.6,0,1,.3)' },
-      { transform: 'rotate(0deg)', offset: 700 / 980, easing: 'cubic-bezier(.2,.7,.3,1)' },
-      { transform: 'rotate(8deg)', offset: 830 / 980, easing: 'cubic-bezier(.5,0,.8,.4)' },
-      { transform: 'rotate(0deg)' }], 0, 980);
-    fxAnim(p.seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.02 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }], 200, 1000);
-    fxAnim(p.seam, [{ opacity: 0 }, { opacity: 0.55, offset: 0.02 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }], 380, 1000);
-    fxFlash(p.seam, 700, 1200);
-    fxJolt(p.shake, 700, 3.4);
-    fxAnim(p.glow, [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 0 }], 700, 1300, 'ease-out');
+    fxStrike(mark, p);
     fxAnim(document.getElementById('pr-title'),
       [{ opacity: 0, transform: 'scale(1.4)', filter: 'blur(4px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' }],
       720, 380, 'cubic-bezier(.2,.9,.3,1.15)');
@@ -6983,6 +7057,63 @@ Store.saveActiveWorkout({
     showPanel('info-panel');
   }
 
+  // ===== PINNED NOTE (v0.62) =====
+  // One short note per move, like "Seat 3" or which machine is better. It sits
+  // under the move's name every time it comes up, in any program: it is kept
+  // by move id, apart from the workouts. Typed text, so it goes on screen
+  // through noteEsc() or as a value, never as markup.
+  const NOTE_MAX = 140;
+  const noteEsc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const cleanNote = t => [...String(t || '').replace(/\s+/g, ' ').trim()].slice(0, NOTE_MAX).join('')
+    .replace(/[\uD800-\uDBFF]$/, '').trim();   // half an emoji, if the box cut one
+  function noteOf(id) {
+    const n = Store.getNotes();
+    return Object.prototype.hasOwnProperty.call(n, id) ? cleanNote(n[id]) : '';
+  }
+  function noteLine(ex) {
+    const note = noteOf(ex.id);
+    return note ? `<button class="ex-note" id="ex-note" onclick="FORGE.openNote()" aria-label="Your note: ${noteEsc(note)}. Tap to edit"><i class="ti ti-pin"></i><span>${noteEsc(note)}</span></button>` : '';
+  }
+  function openNote() {
+    if (!state.activeWorkoutLog) return;
+    const ex = activeExercises()[state.currentExerciseIndex];
+    if (!ex) return;
+    const note = noteOf(ex.id);
+    if (window.ForgeFigures) window.ForgeFigures.stopAll();
+    document.getElementById('info-panel-content').innerHTML = `
+      <div class="info-panel-title">${ex.name}</div>
+      <label class="load-label" for="note-input">Your note</label>
+      <textarea class="add-search note-input" id="note-input" rows="3" maxlength="${NOTE_MAX}" enterkeyhint="done" autocomplete="off"
+                placeholder="Seat 3. The machine by the window is better."></textarea>
+      <div class="load-need" id="note-full" role="alert" hidden>Not saved. This phone\u2019s storage is full. Free up some space, then tap Save again.</div>
+      <div class="sheet-note note-help">Shows under the name every time you do this move, in every program.</div>
+      <button class="release-btn" id="note-save" onclick="FORGE.saveNote()">Save note <i class="ti ti-check"></i></button>
+      ${note ? '<button class="action-btn danger" id="note-remove" onclick="FORGE.saveNote(true)"><i class="ti ti-trash"></i> Remove note</button>' : ''}
+    `;
+    const box = document.getElementById('note-input');
+    box.value = note;
+    box.dataset.id = ex.id;
+    // One line on screen, so Enter saves instead of starting a new one.
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveNote(); } });
+    showPanel('info-panel');
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(note.length, note.length);
+  }
+  // An empty box, or Remove note, takes the note away.
+  function saveNote(remove) {
+    const box = document.getElementById('note-input');
+    if (!box) return;
+    const id = box.dataset.id, notes = Store.getNotes(), text = remove === true ? '' : cleanNote(box.value);
+    if (text) notes[id] = text; else delete notes[id];
+    if (!Store.set('notes', notes)) { document.getElementById('note-full').hidden = false; return; }
+    // Only the line changes: a weight typed but not saved yet stays put.
+    const ex = state.activeWorkoutLog && activeExercises()[state.currentExerciseIndex];
+    const slot = document.getElementById('ex-note-slot');
+    if (slot && ex && ex.id === id) slot.innerHTML = noteLine(ex);
+    box.blur();
+    dismissPanel();
+  }
+
   // Warm-up tips (v0.26): the same sheet as an exercise's Tips, for a warm-up line.
   // A line can point at more than one figure ("arm circles and leg swings").
   function showWarmupInfo(i) {
@@ -7025,7 +7156,7 @@ Store.saveActiveWorkout({
   // talks to the network (analytics, a font or script from another site, a
   // sync), this text has to change in the same release. So does the move to
   // a store app (Capacitor): the hosting and storage lines describe the PWA.
-  const LEGAL_UPDATED = 'December 20, 2026';
+  const LEGAL_UPDATED = 'December 23, 2026';
   function openLegal() {
     const item = (h, t) => `<li><b>${h}</b><span>${t}</span></li>`;
     document.getElementById('info-panel-content').innerHTML = `
@@ -7041,7 +7172,7 @@ Store.saveActiveWorkout({
         </ul>
         <div class="sheet-section-label">Privacy</div>
         <ul class="release-list legal-list">
-          ${item('Your data stays on your device', 'Your workouts, records, calendar and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
+          ${item('Your data stays on your device', 'Your workouts, records, calendar, exercise notes and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
           ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them.')}
           ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
           ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
@@ -7446,7 +7577,8 @@ Store.saveActiveWorkout({
       logs: Store.getLogs(),
       prs: Store.getPRs(),
       settings: Store.getSettings(),
-      completedDays: Store.getCompletedDays()
+      completedDays: Store.getCompletedDays(),
+      notes: Store.getNotes()
     };
     // v0.52: anything FORGE couldn't read and set aside goes along, untouched.
     const aside = {};
@@ -7527,7 +7659,7 @@ Store.saveActiveWorkout({
     return `<div class="settings-help backup-status${b.overdue ? ' overdue' : ''}">
       ${text}. Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.
     </div>
-    <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, and settings, including age, body weight and units.</div>`;
+    <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, exercise notes, and settings, including age, body weight and units.</div>`;
   }
 
   // Home nudge: never in the sandbox or during a workout, and only when overdue.
@@ -7564,6 +7696,7 @@ Store.saveActiveWorkout({
         if (data.prs) parts.push('PRs');
         if (data.settings) parts.push('settings');
         if (data.completedDays) parts.push('calendar history');
+        if (data.notes && (Object.keys(data.notes).length || Object.keys(Store.getNotes()).length)) parts.push('exercise notes');
 
         askFirst({
           title: 'Restore from backup?', ok: 'Restore',
@@ -7594,6 +7727,12 @@ Store.saveActiveWorkout({
     if (data.logs) ok.push(Store.saveLogs(data.logs));
     if (data.prs) ok.push(Store.savePRs(data.prs));
     if (data.completedDays) ok.push(Store.set('completedDays', data.completedDays));
+    // v0.62: a backup from before notes has none to give, so this phone's stay.
+    if (data.notes) {
+      const notes = {};
+      Object.keys(data.notes).forEach(id => { const t = cleanNote(data.notes[id]); if (t) notes[id] = t; });
+      ok.push(Store.set('notes', notes));
+    }
     if (data.settings) {
       // A backup from before v0.43 has no program or figure: keep this phone's.
       const mine = Store.getSettings();
@@ -7648,8 +7787,7 @@ Store.saveActiveWorkout({
   // or '' when the file is fine.
   function backupProblem(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return 'not a backup';
-    const keys = ['logs', 'prs', 'settings', 'completedDays'];
-    if (!keys.some(k => data[k] !== undefined && data[k] !== null)) return 'no workouts, records, settings or calendar in it';
+    if (!RESTORE_KEYS.some(k => data[k] !== undefined && data[k] !== null)) return 'no workouts, records, settings, calendar or notes in it';
     const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
     if (data.logs != null) {
       if (!isObj(data.logs)) return 'the workouts are damaged';
@@ -7664,14 +7802,15 @@ Store.saveActiveWorkout({
     }
     if (data.prs != null && !isObj(data.prs)) return 'the records are damaged';
     if (data.settings != null && !isObj(data.settings)) return 'the settings are damaged';
+    if (data.notes != null && (!isObj(data.notes) || Object.values(data.notes).some(t => typeof t !== 'string'))) return 'the exercise notes are damaged';
     if (data.completedDays != null) {
       if (!Array.isArray(data.completedDays) || data.completedDays.some(c => !isObj(c) || typeof c.date !== 'string')) return 'the calendar is damaged';
     }
     return '';
   }
 
-  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays'];
-  // The four parts exactly as stored (null where the phone has none).
+  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes'];
+  // The parts exactly as stored (null where the phone has none).
   function snapshotData() {
     const out = { takenAt: new Date().toISOString() };
     RESTORE_KEYS.forEach(k => { out[k] = Store.get(k); });
@@ -7680,7 +7819,8 @@ Store.saveActiveWorkout({
   function putBack(snap) {
     let all = true;
     RESTORE_KEYS.forEach(k => {
-      if (snap[k] === null || snap[k] === undefined) Store.remove(k);
+      if (!(k in snap)) return;   // a copy kept before v0.62 has no notes in it: leave the phone's
+      if (snap[k] === null) Store.remove(k);
       else if (!Store.set(k, snap[k])) all = false;
     });
     const s = Store.getSettings();
@@ -7773,7 +7913,7 @@ Store.saveActiveWorkout({
   function clearData() {
     // Two questions, one after the other, each with its own tap.
     askFirst({
-      title: 'Clear all data?', body: 'This will delete ALL workout data, PRs, and settings. Are you sure?', ok: 'Delete everything',
+      title: 'Clear all data?', body: 'This will delete ALL workout data, PRs, exercise notes and settings. Are you sure?', ok: 'Delete everything',
       yes: () => askFirst({ title: 'Really?', body: 'This cannot be undone.', ok: 'Yes, delete it all', yes: () => {
         Store.clearAll();   // in the sandbox, this wipes only the copy
         Store.set('seenRelease', RELEASE.id);   // a fresh start has nothing "new" to read
@@ -7863,6 +8003,7 @@ Store.saveActiveWorkout({
     removeAdded,
     exportData,
     openLegal,
+    openNote, saveNote,
     clearData,
     clearToday,
     askAnswer,

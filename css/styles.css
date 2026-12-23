@@ -128,7 +128,7 @@ button { font: inherit; color: inherit; }
   box-sizing: content-box;
 }
 .header-brand { display: flex; align-items: center; gap: 10px; }
-.header-brand svg { width: 16px; height: 16px; display: block; }
+.header-brand svg { width: 22px; height: 22px; display: block; }
 .header-brand span {
   font-family: var(--font-display);
   font-weight: 700;
@@ -983,6 +983,16 @@ button { font: inherit; color: inherit; }
 .main > .exercise-params { margin-top: 4px; }
 .exercise-actions { display: flex; gap: 6px; }
 .exercise-actions .action-btn { flex: 1; height: 40px; font-size: 14px; }
+.exercise-actions:has(.action-btn:nth-child(4)) .action-btn { letter-spacing: 1px; gap: 5px; padding: 0; }
+/* v0.62: the pinned note, under the move's name. Two lines at most here; the
+   sheet shows all of it. */
+.ex-note { display: flex; align-items: flex-start; gap: 6px; width: 100%; margin: 2px 0 -6px; padding: 5px 0 6px; background: none; border: none; text-align: left; font-family: var(--font-body); font-size: 15px; line-height: 20px; font-weight: 500; color: var(--text-primary); cursor: pointer; }
+.ex-note .ti { font-size: 15px; margin-top: 2.5px; color: var(--acc-ink); }
+.ex-note span { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+@media (max-height: 820px) { .ex-note span { -webkit-line-clamp: 1; } }   /* a short phone keeps Save set in reach */
+.note-input { height: auto; margin: 6px 0 0; padding: 10px 12px; line-height: 1.4; resize: none; }
+.note-help { margin: 8px 0 14px; }
+.note-help ~ .action-btn { margin-top: 8px; }
 
 .stats-row {
   display: grid;
@@ -1546,7 +1556,7 @@ button { font: inherit; color: inherit; }
 }
 .splash.hidden { opacity: 0; pointer-events: none; }
 .splash-mark { width: 232px; height: 232px; transform: scale(.9375); }
-.splash-mark svg { clip-path: inset(13.22% round 50%); }
+.splash-mark .fx-crop { clip-path: inset(13.22% round 50%); }
 .splash-word {
   position: absolute;
   top: calc(50% + 148px);
@@ -1579,7 +1589,13 @@ button { font: inherit; color: inherit; }
 
 /* ===== FORGE FX (logo mark used by the splash and the PR screen) ===== */
 .fx-mark { position: relative; }
+.logo-defs { position: absolute; }
+.fx-crop, .fx-shake { position: relative; width: 100%; height: 100%; }
 .fx-mark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* The moving mark (logoMark() in app.js): the cyan piece underneath stands
+   still, the amber piece above is redrawn each frame on a layer of its own. */
+.fx-mark svg.fx-top { position: absolute; inset: 0; }
+.fx-live svg.fx-top { will-change: transform; }
 .fx-glow {
   position: absolute;
   left: 44.2%;
@@ -1587,13 +1603,11 @@ button { font: inherit; color: inherit; }
   width: 190%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, rgba(255, 190, 90, 0.55), rgba(255, 122, 31, 0.18) 45%, rgba(255, 122, 31, 0) 70%);
+  background: radial-gradient(closest-side, rgba(255, 165, 70, 0.55), rgba(255, 165, 70, 0.18) 45%, rgba(255, 165, 70, 0) 70%);
   opacity: 0;
   pointer-events: none;
 }
-.fx-shake, .fx-swing { transform-box: view-box; }
-.fx-swing { transform-origin: 112px -36px; }
-.fx-cold, .fx-seam { opacity: 0; }
+.fx-cold, .fx-heat { opacity: 0; }
 .fx-sparks {
   position: absolute;
   inset: 0;
