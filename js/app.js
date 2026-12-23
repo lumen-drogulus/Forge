@@ -1007,9 +1007,13 @@ Store.saveActiveWorkout({
       const splash = document.getElementById('splash');
       if (splash) { splash.classList.add('hidden'); setTimeout(() => { splash.remove(); applyTheme(); }, 600); }
       // v0.52: never let unreadable history look like no history.
-      if (Store.moved.length) alert('FORGE couldn\u2019t read some of your saved data, so it kept a copy and set it aside. Back up data under Settings > Advanced now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.');
-      if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
-      else { maybeShowRelease(); maybeShowWelcome(); }   // v0.55: welcome waits for What's new, and so does a workout left open (v0.61.3)
+      // v0.61.8: the message comes first, and the rest waits until it's read.
+      const open = () => {
+        if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
+        else { maybeShowRelease(); maybeShowWelcome(); }   // v0.55: welcome waits for What's new, and so does a workout left open (v0.61.3)
+      };
+      if (Store.moved.length) tell('FORGE couldn\u2019t read some of your saved data', 'It kept a copy and set it aside. Back up data under Settings > Advanced now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.', open);
+      else open();
     }, 2000);
   }
 
@@ -1555,7 +1559,7 @@ Store.saveActiveWorkout({
   }
 
   function pickProgram(id) {
-    if (state.workoutActive) { alert('Finish or end the workout in progress first.'); return; }
+    if (state.workoutActive) { tell('Workout in progress', 'Finish or end it first, then try again.'); return; }
     const c = programChoice();
     const goal = state.programSheetGoal || 'general';
     const p = PROGRAMS[id];
@@ -1609,7 +1613,7 @@ Store.saveActiveWorkout({
   function startProgramDays() {
     const pd = state.programDays;
     if (!pd || !pd.days) return;
-    if (state.workoutActive) { alert('Finish or end the workout in progress first.'); return; }
+    if (state.workoutActive) { tell('Workout in progress', 'Finish or end it first, then try again.'); return; }
     const c = programChoice();
     state.programDays = null;
     closeInfoPanel();
@@ -1617,7 +1621,7 @@ Store.saveActiveWorkout({
   }
 
   function retakeQuiz() {
-    if (state.workoutActive) { alert('Finish or end the workout in progress first.'); return; }
+    if (state.workoutActive) { tell('Workout in progress', 'Finish or end it first, then try again.'); return; }
     closeInfoPanel();
     showQuiz();
   }
@@ -1635,6 +1639,12 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.61.8', items: [
+      ['Messages always show', 'Inside another app, like from a link in an email, FORGE\u2019s messages could be blocked, even \u201ccouldn\u2019t save this workout\u201d. They\u2019re FORGE\u2019s own pop-ups now.'],
+      ['Every record counts', 'The recap now counts a new push-up record without weight on a move you\u2019ve also done with weight.'],
+      ['Up next is right', 'It names the move you really go to next, not one you skipped or finished.'],
+      ['Smaller fixes', 'Assisted Pistol Squats on Calisthenics Legs open on 8 reps, not 0. The finish banner on the recap moves on every phone.'],
+    ] },
     { id: 'v0.61.7', items: [
       ['Easier to read', 'Small print is bigger on every screen, in dark and light. The greys in dark mode are brighter too.'],
       ['Start is always there', 'Start workout stays above the bottom tabs, however long the list is. So does Resume.'],
@@ -1854,7 +1864,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.7';
+  const APP_VERSION = 'v0.61.8';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1952,7 +1962,7 @@ Store.saveActiveWorkout({
       if (k && k.indexOf('forge_') === 0) copy[k.slice(6)] = localStorage.getItem(k);
     }
     try { sessionStorage.setItem('forge_sandbox', JSON.stringify(copy)); }
-    catch (e) { alert('Could not start the sandbox on this device.'); return; }
+    catch (e) { tell('Could not start the sandbox on this device'); return; }
     Sandbox.frozen = true;   // the reload below must not write anything
     location.reload();
   }
@@ -1972,7 +1982,7 @@ Store.saveActiveWorkout({
       yes: () => {
         Sandbox.frozen = true;   // the reload below must not write anything
         try { sessionStorage.setItem('forge_sandbox', '{}'); }
-        catch (e) { Sandbox.frozen = false; alert('Could not reset the sandbox on this device.'); return; }
+        catch (e) { Sandbox.frozen = false; tell('Could not reset the sandbox on this device'); return; }
         location.reload();
       }
     });
@@ -1988,7 +1998,7 @@ Store.saveActiveWorkout({
       yes: () => {
         persistWorkoutState();   // a live workout is safe in the real store first
         try { sessionStorage.setItem('forge_sandbox', '{}'); }
-        catch (e) { alert('Could not open the practice copy on this device.'); return; }
+        catch (e) { tell('Could not open the practice copy on this device'); return; }
         Sandbox.frozen = true;   // the reload below must not write anything
         location.reload();
       }
@@ -3242,8 +3252,9 @@ Store.saveActiveWorkout({
         : `<div class="stat-card">${inner}</div>`;
     };
 
-    const nextIdx = state.currentExerciseIndex + 1;
-    const nextEx = nextIdx < plan.length ? plan[nextIdx] : null;
+    // v0.61.8: the move Finish and Skip really go to, so never a skipped or finished one.
+    const nextIdx = findNextExercise();
+    const nextEx = nextIdx !== -1 && nextIdx !== state.currentExerciseIndex ? plan[nextIdx] : null;
     const running = state.timerRunning;
     const restPct = running && state.timerTotal ? Math.round(100 * state.timerRemaining / state.timerTotal) : 0;
 
@@ -3430,6 +3441,17 @@ Store.saveActiveWorkout({
   // since a day or set name can come out of a backup file.
   const ASK_WAIT_MS = 350;   // the second half of a double tap answers nothing
   let asking = null;
+  // v0.61.8: a message with one button, in place of the browser's alert(), which
+  // the same browsers block: "couldn't save this workout" showed nothing at all.
+  // Unlike alert() it doesn't hold up the code after it, so whatever has to wait
+  // until it's read goes in then. A message is never dropped: one that comes
+  // while something else is up shows once that is answered.
+  const toTell = [];
+  function tell(title, body, then) {
+    if (asking) { toTell.push([title, body, then]); return; }
+    const done = then || (() => {});
+    askFirst({ title: title, body: body, ok: 'OK', only: true, yes: done, no: done });
+  }
   function askFirst(q) {
     if (asking && document.getElementById('ask-overlay')) return;
     const from = document.activeElement;
@@ -3444,9 +3466,10 @@ Store.saveActiveWorkout({
     part('#ask-body').textContent = q.body || '';
     part('#ask-body').hidden = !q.body;
     part('#ask-yes span').textContent = q.ok;
-    part('#ask-no').textContent = q.cancel || 'Cancel';
+    if (q.only) { part('#ask-no').remove(); el.setAttribute('role', 'alertdialog'); }
+    else part('#ask-no').textContent = q.cancel || 'Cancel';
     el.setAttribute('aria-describedby', 'ask-body');
-    asking = { q: q, from: from, watch: null };
+    asking = { q: q, from: from, watch: null, stale: false };
     setTimeout(() => el.querySelectorAll('button').forEach(b => { b.disabled = false; }), ASK_WAIT_MS);
     el.addEventListener('keydown', e => { if (e.key === 'Escape') askAnswer(false); });
     el.tabIndex = -1;
@@ -3460,13 +3483,18 @@ Store.saveActiveWorkout({
   }
   function askAnswer(yes) {
     if (!asking) return;
-    const { q, from, watch } = asking;
+    const { q, from, watch, stale } = asking;
     asking = null;
     closeCoach('ask-overlay');   // first, so nothing below can leave it stuck on screen
     try { if (watch) { watch.onclose = null; watch.destroy(); } } catch (e) {}
     if (from && from.isConnected && from.matches('button')) from.focus({ preventScroll: true });
-    if (yes === true) q.yes();
-    else if (q.no) q.no();
+    try {
+      if (yes === true) q.yes();
+      else if (q.no) q.no();
+    } finally {
+      if (!asking && toTell.length) tell(...toTell.shift());
+      if (stale) maybeShowWelcome();   // a workout left open asks now (askStale)
+    }
   }
 
   // The boxed "why" line every pop-up carries.
@@ -4062,7 +4090,7 @@ Store.saveActiveWorkout({
     state.saving = false;
     if (!saved) {
       persistWorkoutState();
-      alert('FORGE couldn\u2019t save this workout. Everything you logged is still here. Free up some space on the phone, then finish the workout again.');
+      tell('FORGE couldn\u2019t save this workout', 'Everything you logged is still here. Free up some space on the phone, then finish the workout again.');
       renderWorkoutView();
       return;
     }
@@ -4118,6 +4146,7 @@ Store.saveActiveWorkout({
     const from = Math.max(last, back, last ? 0 : state.workoutStartTime || 0);
     if (!from || Date.now() - from < STALE_MS) return false;
     if (!last) { cameBack(from); return false; }   // nothing logged yet, so nothing to ask
+    if (asking && asking.q.only) { asking.stale = true; return true; }   // v0.61.8: a message is read first, then this asks
     askAnswer(false);   // End left open since then: this question takes its place
     const T = COACH_TEXT.stale;
     const day = dayById(log.dayId);
@@ -4207,6 +4236,14 @@ Store.saveActiveWorkout({
           prRows.push({ name: exLog.name, now: row.now, gain: gain });
         }
       }
+      // v0.61.8: the plain half of a move that keeps two records.
+      const plain = plainRecord(ex, h, cur);
+      if (plain && !(row.pr && isPlainSet(cur.top.x))) {   // unless it's the record just named
+        prs++;
+        row.pr = true;
+        if (!isPlainSet(cur.top.x)) row.now += ', ' + plain.now;
+        prRows.push({ name: exLog.name, now: plain.now, gain: plain.gain });
+      }
       const prev = before.filter(x => x.dayId === entry.dayId).pop() || before[before.length - 1];
       if (!prev) { row.last = 'first log'; return; }
       row.last = 'last ' + histTopLabel(h.kind, prev);
@@ -4221,6 +4258,20 @@ Store.saveActiveWorkout({
     const planned = (entry.exercises || []).filter(e => !e.added || e.sets.length).length;
     return { day, metric, prevSame, rows, notDone, prRows, up, level, down, prs, sets,
              moves: rows.length, planned, early: missed > 0, loadNow, loadPct };
+  }
+
+  // v0.61.8: push-ups and the like keep two records (v0.61.3). Once one has been
+  // logged with weight, its history ranks on added weight, where a plain set is
+  // 0 and never the best, so a new plain record is looked for on its own. The
+  // first plain set ever isn't one, as on the workout screen.
+  function isPlainSet(x) { return !x.angle && (x.form === 'bw' || (x.form === 'signed' && !x.add)); }
+  function plainRecord(ex, h, cur) {
+    if (h.kind !== 'added' || !twoRecords(ex)) return null;
+    const most = s => s.sets.reduce((n, x) => (isPlainSet(x) ? Math.max(n, x.reps) : n), 0);
+    const now = most(cur);
+    const was = h.sessions.reduce((n, s) => (s.t < cur.t ? Math.max(n, most(s)) : n), 0);
+    if (!was || now <= was) return null;
+    return { now: `BW \u00d7 ${now}`, gain: `+${now - was} ${now - was === 1 ? 'rep' : 'reps'} over BW \u00d7 ${was}` };
   }
 
   // v0.57: the banner's one stat, first that fits. A drop is never celebrated.
@@ -4332,8 +4383,9 @@ Store.saveActiveWorkout({
         </div>`;
   }
 
-  // Plays the banner once per finished workout. Reduce Motion shows the
-  // finished banner at once; the PR sound still follows the Sound switch.
+  // Plays the banner once per finished workout, with Reduce Motion on too
+  // (v0.61.8, like the logo and the PR celebration). The PR sound follows the
+  // Sound switch.
   function recapFx() {
     const bn = document.getElementById('rc-banner');
     const mark = document.getElementById('rc-mark');
@@ -4344,8 +4396,7 @@ Store.saveActiveWorkout({
     fxTimers.forEach(clearTimeout); fxTimers = [];
     // Leaving the recap (Done or a tab) stops what hasn't happened yet.
     const at = (ms, fn) => fxLater(ms, () => { if (bn.isConnected) fn(); });
-    if (!pr) {
-      if (REDUCE_MOTION) return;   // silent on normal days
+    if (!pr) {   // silent on normal days
       const fill = q('.rc-fill');
       const t = fill ? 620 : 0;    // no fill bar on an early end: no wait for it
       if (fill) fxAnim(fill, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 0, 650, 'cubic-bezier(.3,0,.2,1)');
@@ -4359,7 +4410,6 @@ Store.saveActiveWorkout({
       at(700, () => { soundClang(1.35); soundBoom(); });
       at(1050, () => soundHiss(1.3, 1));
     }
-    if (REDUCE_MOTION) return;
     const p = fxParts(mark);
     fxAnim(p.cold, [{ opacity: 0.5 }, { opacity: 0.5, offset: 700 / 980 }, { opacity: 0 }], 0, 980);
     // Blacksmith rhythm, as on the PR screen: tap, tap, wind up, strike.
@@ -6484,7 +6534,7 @@ Store.saveActiveWorkout({
   }
 
   function getDefaultReps(repsStr) {
-    if (repsStr === 'to failure' || repsStr === 'max time' || repsStr === 'max each leg') return 8;
+    if (/fail|max/i.test(repsStr)) return 8;   // v0.61.8: "max ea" too, which opened on 0
     const match = repsStr.match(/(\d+)/);
     return match ? parseInt(match[1]) : 0;
   }
@@ -6596,7 +6646,8 @@ Store.saveActiveWorkout({
   // --- animation helpers
   // v0.61.2: the opening logo, the PR celebration and the demo figures play even
   // with Reduce Motion on (each is short, and without them the app looked
-  // broken). The setting still calms the recap banner and the What's new card.
+  // broken). v0.61.8: so does the recap banner. The setting still calms the
+  // What's new card.
   const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   let fxTimers = [];
   function fxLater(ms, fn) { fxTimers.push(setTimeout(fn, ms)); }
@@ -7437,7 +7488,7 @@ Store.saveActiveWorkout({
     const cur = Store.getSettings().bodyWeight || 180;
     const typed = bodyWeightTyped(document.getElementById('settings-bw').value, cur);
     if (typed === 'bad') {
-      alert(`Enter your body weight in ${wUnit()}, between ${fmtLoad(shownW(BW_MIN_LB))} and ${fmtLoad(shownW(BW_MAX_LB))}.`);
+      tell('Check your body weight', `Enter it in ${wUnit()}, between ${fmtLoad(shownW(BW_MIN_LB))} and ${fmtLoad(shownW(BW_MAX_LB))}.`);
       return;
     }
     const bw = typed === null ? cur : typed;
@@ -7446,7 +7497,7 @@ Store.saveActiveWorkout({
     const ageText = ageBox ? ageBox.value.trim() : '';
     const age = ageText === '' ? null : parseInt(ageText, 10);
     if (ageText !== '' && !(age >= AGE_MIN && age <= AGE_MAX && String(age) === ageText)) {
-      alert(`Enter your age, ${AGE_MIN} to ${AGE_MAX}, or leave it blank.`);
+      tell('Check your age', `Enter ${AGE_MIN} to ${AGE_MAX}, or leave it blank.`);
       return;
     }
     // v0.57: ask first, so a stray tap on Save settings changes nothing.
@@ -7596,7 +7647,7 @@ Store.saveActiveWorkout({
         // is written, so a bad file can't half-replace what's on the phone)
         const bad = backupProblem(data);
         if (bad) {
-          alert('That file isn\u2019t a FORGE backup FORGE can restore (' + bad + '). Nothing was changed.');
+          tell('FORGE can\u2019t restore that file', 'It isn\u2019t a FORGE backup it can use (' + bad + '). Nothing was changed.');
           input.value = '';
           return;
         }
@@ -7612,11 +7663,11 @@ Store.saveActiveWorkout({
           body: `This will replace your current: ${parts.join(', ')}.\n\nWhat's on the phone now is kept, and Undo last restore in Settings brings it back.`,
           yes: () => {
             try { restoreFrom(data); }
-            catch (err) { alert('Could not read that file. Pick a FORGE backup (.txt or .json).'); }
+            catch (err) { tell('Could not read that file', 'Pick a FORGE backup (.txt or .json).'); }
           }
         });
       } catch (err) {
-        alert('Could not read that file. Pick a FORGE backup (.txt or .json).');
+        tell('Could not read that file', 'Pick a FORGE backup (.txt or .json).');
       }
       input.value = '';
     };
@@ -7628,7 +7679,7 @@ Store.saveActiveWorkout({
     // The phone's own data, kept whole before the first write.
     const before = snapshotData();
     if (!Store.set('preRestore', before)) {
-      alert('FORGE couldn\u2019t keep a copy of what\u2019s on the phone, so nothing was restored. Free up some space and try again.');
+      tell('Nothing was restored', 'FORGE couldn\u2019t keep a copy of what\u2019s on the phone first. Free up some space and try again.');
       return;
     }
     try {
@@ -7677,12 +7728,12 @@ Store.saveActiveWorkout({
       Store.remove('preRestore');   // frees the room the put-back needs; before is still in memory
       const back = putBack(before);
       if (!back) Store.set('preRestore', before);
-      alert(back ? 'The restore didn\u2019t finish, so FORGE put back what was on the phone.'
-        : 'The restore didn\u2019t finish and the phone is too full to put everything back. Free up some space, then tap Undo last restore under Advanced.');
+      tell('The restore didn\u2019t finish', back ? 'FORGE put back what was on the phone.'
+        : 'The phone is too full to put everything back. Free up some space, then tap Undo last restore under Advanced.');
       renderTab('settings');
       return;
     }
-    alert('Data imported successfully.');
+    tell('Data restored', 'What was in the backup is on this phone now.');
     renderTab('home');
   }
 
@@ -7745,9 +7796,9 @@ Store.saveActiveWorkout({
     askFirst({
       title: 'Undo last restore?', body: 'This puts back what was on the phone before the last restore. What the restore brought in goes.', ok: 'Put it back',
       yes: () => {
-        if (!putBack(snap)) { alert('The phone is too full to put everything back. Free up some space and try again.'); renderTab('settings'); return; }
+        if (!putBack(snap)) { tell('The phone is too full to put everything back', 'Free up some space and try again.'); renderTab('settings'); return; }
         Store.remove('preRestore');
-        alert('Done. FORGE is back to how it was before the restore.');
+        tell('Done', 'FORGE is back to how it was before the restore.');
         renderTab('home');
       }
     });
@@ -7783,7 +7834,7 @@ Store.saveActiveWorkout({
     }
 
     if (!todayEntries.length) {
-      alert('Nothing logged today.');
+      tell('Nothing logged today');
       return;
     }
 

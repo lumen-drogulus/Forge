@@ -1,7 +1,7 @@
 // v0.52: the fix release from the Gemini review. One test (or a few) per fix,
 // named by the review point it covers.
 const { test, expect } = require('./no-splash');
-const { sayYes } = require('./ask');
+const { sayYes, sayOK } = require('./ask');
 const fs = require('fs');
 const path = require('path');
 
@@ -24,7 +24,6 @@ async function seeded(page, { logs, settings, raw } = {}) {
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
 }
 const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), key);
-const dialogs = page => { const seen = []; page.on('dialog', d => { seen.push(d.message()); d.accept(); }); return seen; };
 
 async function start(page, dayId) {
   if (dayId) await page.evaluate(d => FORGE.pickDay(d), dayId);
@@ -56,7 +55,6 @@ async function finish(page) {
 // ---- 50: a failed save keeps the workout ----
 test('50: a workout that can\'t be saved stays open, and saves once when space comes back', async ({ page }) => {
   await seeded(page);
-  const seen = dialogs(page);
   await start(page);
   await logBench(page);
   await page.evaluate(() => {
@@ -68,7 +66,7 @@ test('50: a workout that can\'t be saved stays open, and saves once when space c
     };
   });
   await finish(page);
-  await expect.poll(() => seen.some(m => /couldn.t save this workout/i.test(m))).toBe(true);
+  expect(await sayOK(page)).toMatch(/couldn.t save this workout/i);
   await expect(page.locator('.recap')).toHaveCount(0);
   expect(await read(page, 'logs')).toBeNull();
   const active = await read(page, 'activeWorkout');
@@ -94,9 +92,8 @@ test('50: finishing twice saves one workout', async ({ page }) => {
 
 // ---- 49: unreadable history is kept, not overwritten ----
 test('49: unreadable workouts are copied aside, the app says so, and a backup carries the copy', async ({ page }, info) => {
-  const seen = dialogs(page);
   await seeded(page, { raw: { forge_logs: '{"push-a": [broken' } });
-  await expect.poll(() => seen.some(m => /couldn.t read some of your saved data/.test(m))).toBe(true);
+  expect(await sayOK(page)).toMatch(/couldn.t read some of your saved data/);
   const keys = await page.evaluate(() => Object.keys(localStorage));
   const copy = keys.find(k => /^forge_logs_unreadable_\d+$/.test(k));
   expect(copy).toBeTruthy();
@@ -117,11 +114,10 @@ test('59: a damaged backup is turned away and nothing changes', async ({ page },
   const before = await page.evaluate(() => localStorage.getItem('forge_logs'));
   const file = info.outputPath('bad.json');
   fs.writeFileSync(file, JSON.stringify({ logs: { 'push-a': 'not a list' }, settings: {} }));
-  const seen = dialogs(page);
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
-  await expect.poll(() => seen.some(m => /Nothing was changed/.test(m))).toBe(true);
+  expect(await sayOK(page)).toMatch(/Nothing was changed/);
   expect(await page.evaluate(() => localStorage.getItem('forge_logs'))).toBe(before);
   expect(await read(page, 'preRestore')).toBeNull();
 });
@@ -139,12 +135,11 @@ test('59: a restore that runs out of room puts the phone back', async ({ page },
       return orig.call(this, k, v);
     };
   });
-  const seen = dialogs(page);
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
-  await expect.poll(() => seen.some(m => /put back what was on the phone/.test(m))).toBe(true);
+  expect(await sayOK(page)).toMatch(/put back what was on the phone/);
   expect(await page.evaluate(() => localStorage.getItem('forge_logs'))).toBe(before);
   expect(await read(page, 'preRestore')).toBeNull();
 });
@@ -159,6 +154,7 @@ test('59: Undo last restore puts back what was on the phone', async ({ page }, i
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
+  await sayOK(page);
   await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
   expect(Object.keys(await read(page, 'logs'))).toEqual(['pull-a']);
   expect((await read(page, 'settings')).bodyWeight).toBe(230);
@@ -167,6 +163,7 @@ test('59: Undo last restore puts back what was on the phone', async ({ page }, i
   await page.locator('#settings-advanced > summary').click();
   await page.locator('#undo-restore').click();
   await sayYes(page);
+  await sayOK(page);
   expect(Object.keys(await read(page, 'logs'))).toEqual(['push-a']);
   expect((await read(page, 'settings')).bodyWeight).toBe(172);
   expect(await read(page, 'preRestore')).toBeNull();
@@ -188,13 +185,11 @@ test('63: switching kg and lb back and forth never moves body weight', async ({ 
 
 test('27: a body weight that makes no sense is refused', async ({ page }) => {
   await seeded(page);
-  const seen = dialogs(page);
   await page.click('.nav-item[data-tab="settings"]');
   for (const bad of ['5', '9000']) {
     await page.locator('#settings-bw').fill(bad);
     await page.locator('button', { hasText: 'Save settings' }).click();
-    await expect.poll(() => seen.some(m => /between 50 and 800/.test(m))).toBe(true);
-    seen.length = 0;
+    expect(await sayOK(page)).toMatch(/between 50 and 800/);
   }
   expect((await read(page, 'settings')).bodyWeight).toBe(190);
 });

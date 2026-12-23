@@ -1,6 +1,6 @@
 // v0.57: Save settings asks first. Cancel on that pop-up closes it and saves nothing.
 const { test, expect } = require('./no-splash');
-const { sayYes, sayNo } = require('./ask');
+const { sayYes, sayNo, sayOK } = require('./ask');
 
 const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 async function seeded(page) {
@@ -45,11 +45,8 @@ test('A bad body weight is refused before the Save pop-up asks', async ({ page }
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
   await page.fill('#settings-bw', '5');
-  const seen = [];
-  page.on('dialog', d => { seen.push(d.type()); d.accept(); });
   await page.locator('.start-btn', { hasText: 'Save settings' }).click();
-  await expect.poll(() => seen.length).toBe(1);
-  expect(seen).toEqual(['alert']);
+  expect(await sayOK(page)).toMatch(/^Check your body weight/);
   await expect(page.locator('#ask-overlay')).toHaveCount(0);
 });
 

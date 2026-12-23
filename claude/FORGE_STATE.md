@@ -1,8 +1,8 @@
-# FORGE: current state (v0.61.7)
+# FORGE: current state (v0.61.8)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 22, 2026 (v0.61.7, cache v76). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 22, 2026 (v0.61.8, cache v77). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on, and the web testers' feedback button (v0.61.4) is the one exception he made. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.61.7 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.61.8 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -649,6 +649,16 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.61.8 (leftover fixes)
+
+- `tell(title, body, then)`: a message with one OK button, drawn by `askFirst()` with `only: true`. It replaces every `alert()`, which the browser inside another app can block. It returns at once, so anything that must wait until the message is read goes in `then` (at launch: What's new, the quiz and welcome back wait for the unreadable-data message). Never call `alert()` (tests/v0616.spec.js checks).
+- A message is never dropped. One that comes while a question or another message is up waits in `toTell`. `askStale()` leaves an open message alone and asks after its OK. OK, Escape and Android's Back all count as read.
+- `plainRecord(ex, h, cur)`: on a move with two records (`twoRecords()`), the recap looks for a new plain record on its own, against the plain sets of earlier sessions. Both kinds beaten in one workout count as two. The first plain set ever isn't a record. `exerciseHistory()` is unchanged, so the history chart still rings only records on its one scale.
+- Up next uses `findNextExercise()`, the same as Skip and Finish: no skipped or finished moves, an earlier open one when nothing is left after this, and no line when nothing is.
+- `getDefaultReps()`: any "failure" or "max" target opens on 8. "max ea" (Assisted Pistol Squats on Calisthenics Legs) opened on 0. A typed 0 still saves.
+- `recapFx()` no longer reads `REDUCE_MOTION`. What's new and welcome back closing, and two css rules, still do.
+- Tests run with `alert()` blocked as well as `confirm()`; `sayOK(page)` in tests/ask.js reads a message and closes it.
+
 ### v0.61.7 (bigger text, pinned Start)
 
 - Text sizes in `css/styles.css`: 8 px became 10, 9 and 10 became 12, 11 became 13, 12 became 14, 13 became 14.5. Dark `--text-muted` is #A3A9B2 and `--text-secondary` #B4BAC2, also in the dark block for the splash and the PR celebration. Don't add text under 12 px; the two 10 px rules are the PRIMER and FINISHER tags and the numbers on the drawn plates (tests/v0617.spec.js counts them). The text inside the figures (`css/figures.css`, generated) is unchanged.
@@ -664,7 +674,7 @@ Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTe
 - `askFirst({ title, body, ok, cancel, yes, no })` draws the question in the coaching pop-up's look (`coachOverlay`) and returns right away; what follows goes in `yes`. Never call `confirm()` or `prompt()` (tests/v0616.spec.js checks). `askAnswer(yes)` is the buttons. Cancel, Escape, Android's Back and a question that gets replaced (a workout left open) are all No.
 - Both buttons wait 350 ms, so the second half of a double tap answers nothing. That matters most on Clear all data, which asks twice in the same spot.
 - Moved over: End, delete a set, Save settings, change program, restore, undo restore, clear today, clear all data, enter the sandbox, both new-user buttons. `importData()` now only checks the file; `restoreFrom(data)` does the restore.
-- `alert()` can be blocked the same way and is still used for messages, among them "couldn't save this workout" and unreadable saved data. Not changed here.
+- `alert()` can be blocked the same way; messages moved over in v0.61.8.
 - Tests run with `confirm()` blocked (tests/no-splash.js) and answer with tests/ask.js.
 
 ### v0.61.5 (one question reworded)
@@ -684,7 +694,7 @@ Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTe
 
 - `readyToComplete()`: every move completed or in `skippedExercises`, and at least one set. `findNextExercise()` no longer returns a skipped move (two of them used to send you back and forth). A skipped move with no sets is saved with `skipped: true` on its log entry; `recapData()` calls a workout `early` only for moves with no sets and no such mark. Older logs have no mark, so their recaps read as before.
 - A workout left open: `askStale()` runs from `maybeShowWelcome()` (launch, after What's new, back from the background), Resume, Complete and End. `STALE_MS` is 3 hours since the last set or the last Keep going. `finishStale()` calls `completeWorkout(at)`, which stamps `completedAt`, the calendar date and the minutes with that time. `keepStale()` adds to `activeWorkoutLog.away`; `workoutMs()` takes those hours out, and `away` is dropped when the workout is saved. Nothing logged yet: no question, the hours are just left out. Words: `COACH_TEXT.stale`.
-- Two records: `twoRecords(ex)` is true for moves that start on plain body weight. `prs[id]` is the kind set last and the other kind sits in `prs[id].other`. Read with `recIn(pr, mode)` or `recsOf(pr)`, write with `putRec(prs, ex, rec)`, never `prs[id] = ...` for a move. `rebuildRecords()` works out both kinds whatever the move is set to now. `restoreSecondRecords()` (launch, restore) puts back a kind that is in the logs but missing, only ever adding. Dips and pull-ups stay on one scale. The recap still judges a PR on one scale (`exerciseHistory()`), so a plain-reps record on a move that also has weighted sets celebrates in the workout but isn't counted on the recap.
+- Two records: `twoRecords(ex)` is true for moves that start on plain body weight. `prs[id]` is the kind set last and the other kind sits in `prs[id].other`. Read with `recIn(pr, mode)` or `recsOf(pr)`, write with `putRec(prs, ex, rec)`, never `prs[id] = ...` for a move. `rebuildRecords()` works out both kinds whatever the move is set to now. `restoreSecondRecords()` (launch, restore) puts back a kind that is in the logs but missing, only ever adding. Dips and pull-ups stay on one scale. The recap reads the plain kind on its own since v0.61.8 (`plainRecord()`).
 - `applyBwModes()` runs after `setProgram()` too, and puts a move with no saved pick back to `baseMode`.
 - `needsNumber()` replaces `needsWeight()`: blank or negative weight, reps or seconds ask (`#load-need`, `#reps-need`). A typed 0 saves. On signed moves a typed minus means assist; it used to save as "BW+-20".
 - `deleteSet()`: from an open set, with a confirm. Rebuilds the move's records and reopens a finished move that is now short.

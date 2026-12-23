@@ -205,10 +205,10 @@ test('the question puts its words in as plain text', async ({ page }) => {
   await expect(ask(page).locator('b')).toHaveCount(0);
 });
 
-test('nothing in the app leans on the browser\'s confirm() or prompt()', () => {
+test('nothing in the app leans on the browser\'s confirm(), prompt() or alert()', () => {
   for (const f of ['app.js', 'data.js', 'programs.js', 'coach-text.js', 'config.js']) {
     const code = fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-    expect(code, f).not.toMatch(/\b(confirm|prompt)\(/);
+    expect(code, f).not.toMatch(/\b(confirm|prompt|alert)\(/);
   }
 });
 

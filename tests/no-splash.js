@@ -1,6 +1,6 @@
 // The `test` nearly every spec file uses: the real app in the real browser,
 // minus the 2.6 s wait for the opening logo on every open and with the browser's
-// confirm() blocked.
+// confirm() and alert() blocked.
 //
 // Only the tests' browser is changed, before the page loads: the two timers
 // that hold the splash up and fade it out run at once, in the app's own order.
@@ -23,13 +23,14 @@ function skipSplash() {
 // v0.61.6: the browser inside another app can block confirm(), which then
 // answers No at once. Every test runs that way, so a button that leans on it
 // again fails here. FORGE asks with its own pop-up (tests/ask.js answers it).
-function blockConfirm() { window.confirm = () => false; }
+// v0.61.8: alert() is blocked the same way and shows nothing at all.
+function blockPopups() { window.confirm = () => false; window.alert = () => {}; }
 
 const test = base.extend({
   realSplash: [false, { option: true }],
   page: async ({ page, realSplash }, use) => {
     if (!realSplash) await page.addInitScript(skipSplash);
-    await page.addInitScript(blockConfirm);
+    await page.addInitScript(blockPopups);
     await use(page);
   }
 });
