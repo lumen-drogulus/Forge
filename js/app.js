@@ -7064,7 +7064,8 @@ Store.saveActiveWorkout({
   // through noteEsc() or as a value, never as markup.
   const NOTE_MAX = 140;
   const noteEsc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const cleanNote = t => [...String(t || '').replace(/\s+/g, ' ').trim()].slice(0, NOTE_MAX).join('').trim();
+  const cleanNote = t => [...String(t || '').replace(/\s+/g, ' ').trim()].slice(0, NOTE_MAX).join('')
+    .replace(/[\uD800-\uDBFF]$/, '').trim();   // half an emoji, if the box cut one
   function noteOf(id) {
     const n = Store.getNotes();
     return Object.prototype.hasOwnProperty.call(n, id) ? cleanNote(n[id]) : '';

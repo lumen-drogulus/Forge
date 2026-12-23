@@ -109,11 +109,18 @@ test('odd characters show as typed and never run', async ({ page }) => {
 test('a long note stops at 140 characters, on one line, without cutting a character in half', async ({ page }) => {
   await seeded(page);
   await bench(page);
-  await write(page, 'Seat 3\n\nback   pad 2 ' + '💪'.repeat(200));
+  // The box itself stops at 140, where an emoji counts as two, so it holds
+  // fewer of them. The app's own cut is the backstop for a restored backup.
+  await write(page, 'Seat 3\n\nback   pad 2 ' + 'x'.repeat(200));
   const kept = (await read(page, 'notes'))['bb-flat-bench'];
-  expect([...kept].length).toBe(140);
-  expect(kept.startsWith('Seat 3 back pad 2 💪')).toBe(true);
-  expect(kept.endsWith('💪')).toBe(true);
+  expect(kept.startsWith('Seat 3 back pad 2 xxx')).toBe(true);
+  expect(kept.length).toBeLessThanOrEqual(140);
+  expect(kept.length).toBeGreaterThan(130);   // the squeezed spaces were counted while typing
+
+  await write(page, 'Seat 3 ' + '\u{1F4AA}'.repeat(200));
+  const emoji = (await read(page, 'notes'))['bb-flat-bench'];
+  expect([...emoji].length).toBeLessThanOrEqual(140);
+  expect(emoji).toMatch(/^Seat 3 \u{1F4AA}+$/u);   // whole ones only
 });
 
 test('writing a note leaves a weight that isn\'t saved yet alone', async ({ page }) => {
