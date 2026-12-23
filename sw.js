@@ -11,10 +11,10 @@
 //     until the open page has loaded (app.js then sends SKIP_WAITING) and takes
 //     over. The next open is the new release.
 //   - Old and new files never mix. A release's files come only from its own
-//     cache, and a page asks for its css and js by version (?v=79), so a page
+//     cache, and a page asks for its css and js by version (?v=80), so a page
 //     caught loading during a takeover still gets the version it started with.
 //     That is why the cache before this one is kept.
-const CACHE_VERSION = 'v79';
+const CACHE_VERSION = 'v80';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -39,10 +39,11 @@ const ASSETS = [
   './js/coach-text.js',
   './js/figures.js',
   './js/moves.js',
+  './js/logo.js',
   './js/app.js',
   './manifest.json',
-  './icon-192.png',
-  './favicon-32.png'
+  './icon-v4-192.png',
+  './favicon-v4-32.png'
 ];
 
 const HOME = new URL('./', self.location).pathname;
