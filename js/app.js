@@ -1589,6 +1589,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.61.10', items: [
+      ['New demo videos', 'Nearly every move has a new demo video. They come from the same few channels now, and most run a minute or less.'],
+    ] },
     { id: 'v0.61.9', items: [
       ['The button says where it goes', 'After your last set, the button says Next exercise only when there\u2019s a move left to do, even one earlier in the list. When there isn\u2019t, it says Finish last exercise.'],
     ] },
@@ -1817,7 +1820,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.9';
+  const APP_VERSION = 'v0.61.10';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
