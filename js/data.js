@@ -962,9 +962,6 @@ const MOVES = {
 const FORGE_DATA = {
   // programName, cycleDays, alternates and workouts are built from the program
   // in js/programs.js (v0.42), which loads next.
-  // Sheets addresses live in js/config.js (v0.22), so copies differ by one file.
-  sheetsWebhookUrl: (typeof FORGE_CONFIG !== 'undefined' && FORGE_CONFIG.sheetsWebhookUrl) || '',
-  sheetsViewUrl: (typeof FORGE_CONFIG !== 'undefined' && FORGE_CONFIG.sheetsViewUrl) || '',
 
   // Cable attachment for each cable move, by exercise id (v0.30). Shown on the Tips sheet
   // under the figure. kind picks the icon and name in app.js (ATTACHMENTS); count 2 = one each side.

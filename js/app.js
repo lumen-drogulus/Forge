@@ -25,7 +25,6 @@
     workoutSize: 'normal',   // light | normal | extended -> which tiers load
     pickedDayId: null,       // an alternate chosen from the picker; null = scheduled
     countsAsSlot: null,      // true/false override for "counts toward the cycle"
-    sheetsUrl: '',           // Google Sheets webhook URL
     weightUnit: 'lbs',      // 'lbs' or 'kg': how weights show (storage is always lb), v0.45
     distUnit: 'mi',         // 'mi' or 'km': how cardio distance shows (v0.45; rower too from v0.46)
     inputDraft: null,       // typed values kept across a tab switch, v0.46
@@ -43,8 +42,8 @@
   // ===== SANDBOX =====
   // A throwaway copy of your data for showing the app off. While it's on, every
   // read and write goes to the copy, held in sessionStorage: it survives a reload
-  // but dies when the app is closed. Real localStorage is never touched and
-  // nothing syncs to Sheets. On or off is decided once, at boot.
+  // but dies when the app is closed. Real localStorage is never touched.
+  // On or off is decided once, at boot.
   const Sandbox = {
     on: false,
     data: null,      // { key: JSON string }, mirrors how localStorage holds it
@@ -204,7 +203,7 @@
 
   // ===== CYCLE DERIVATION =====
   // Cycle position is no longer a stored counter. It is recomputed from what
-  // you actually logged, so it self-heals after a cache clear, a Sheets
+  // you actually logged, so it self-heals after a cache clear, a
   // restore, or a manual calendar edit. Nothing to count, nothing to drift.
 
 
@@ -873,8 +872,6 @@
     state.workoutSize = settings.workoutSize || 'normal';
     state.weightUnit = settings.weightUnit || 'lbs';
     state.distUnit = settings.distUnit === 'km' ? 'km' : 'mi';
-    state.sheetsUrl = FORGE_DATA.sheetsWebhookUrl || '';   // config.js only (v0.34)
-    if (Sandbox.on) state.sheetsUrl = '';   // sandbox never talks to Sheets
     applyTheme();
     setupSandboxChrome();
     requestPersist();
@@ -887,35 +884,6 @@
     restoreSecondRecords();
     migratePerHand();
     refreshCycle();
-
-    // If localStorage is empty, try restoring from Sheets backup
-    var logs = Store.getLogs();
-    if (Object.keys(logs).length === 0 && FORGE_DATA.sheetsWebhookUrl && !Sandbox.on) {
-      restoreFromSheets().then(function(restored) {
-        if (restored) {
-          var s = Store.getSettings();
-          migrateSizeShift();
-          s = Store.getSettings();
-          state.bodyWeight = s.bodyWeight || 180;
-          state.weightUnit = s.weightUnit || 'lbs';
-          state.distUnit = s.distUnit === 'km' ? 'km' : 'mi';
-          state.workoutSize = s.workoutSize || 'normal';
-        }
-        migrateCompletedDays(); // restored backup may contain old poisoned entries
-        applyBwModes();
-        migratePRs();
-        rebuildBwPRs();
-        restoreSecondRecords();
-        migratePerHand();
-        refreshCycle();
-        setupNavigation();
-        restoreActiveWorkout();
-        renderTab('home');
-        hideSplash();
-        registerSW();
-      });
-      return;
-    }
 
     setupNavigation();
     restoreActiveWorkout();
@@ -946,24 +914,6 @@
       if (!document.getElementById('splash')) maybeShowWelcome();
     }
   });
-
-  function restoreFromSheets() {
-    return fetch(FORGE_DATA.sheetsWebhookUrl)
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
-        if (data.status === 'empty') return false;
-        if (data.logs) Store.saveLogs(data.logs);
-        if (data.prs) Store.savePRs(data.prs);
-        if (data.settings) Store.saveSettings(data.settings);
-        if (data.completedDays) Store.set('completedDays', data.completedDays);
-        console.log('FORGE: Restored from Sheets backup');
-        return true;
-      })
-      .catch(function(e) {
-        console.error('FORGE: Restore failed:', e);
-        return false;
-      });
-  }
 
   function restoreActiveWorkout() {
     const saved = Store.getActiveWorkout();
@@ -1639,6 +1589,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.61.9', items: [
+      ['The button says where it goes', 'After your last set, the button says Next exercise only when there\u2019s a move left to do, even one earlier in the list. When there isn\u2019t, it says Finish last exercise.'],
+    ] },
     { id: 'v0.61.8', items: [
       ['Messages always show', 'Inside another app, like from a link in an email, FORGE\u2019s messages could be blocked, even \u201ccouldn\u2019t save this workout\u201d. They\u2019re FORGE\u2019s own pop-ups now.'],
       ['Every record counts', 'The recap now counts a new push-up record without weight on a move you\u2019ve also done with weight.'],
@@ -1864,7 +1817,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.8';
+  const APP_VERSION = 'v0.61.9';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3253,6 +3206,7 @@ Store.saveActiveWorkout({
     };
 
     // v0.61.8: the move Finish and Skip really go to, so never a skipped or finished one.
+    // Up next and the Finish button's label (v0.61.9) both read it.
     const nextIdx = findNextExercise();
     const nextEx = nextIdx !== -1 && nextIdx !== state.currentExerciseIndex ? plan[nextIdx] : null;
     const running = state.timerRunning;
@@ -3322,7 +3276,7 @@ Store.saveActiveWorkout({
       ${allSetsDone && state.editingSetIndex === null ? `
         <div class="set-indicators ${typeClass}">${setIndicators}</div>
         <button class="save-set-btn ${typeClass}" onclick="FORGE.finishExercise()">
-          ${state.currentExerciseIndex < totalExercises - 1 ? 'Next exercise' : 'Finish last exercise'} <i class="ti ti-arrow-right"></i>
+          ${nextEx ? 'Next exercise' : 'Finish last exercise'} <i class="ti ti-arrow-right"></i>
         </button>
         <button class="skip-btn add-set-btn" onclick="FORGE.addSet()"><i class="ti ti-plus"></i> Add a set</button>
       ` : `
@@ -4648,9 +4602,9 @@ Store.saveActiveWorkout({
     persistWorkoutState();
   }
 
-  // ===== STORAGE & SYNC =====
-  // Returns true only when the workout is in the log. The calendar mark and
-  // the Sheets copy follow; the log is the record that counts.
+  // ===== STORAGE =====
+  // Returns true only when the workout is in the log. The calendar mark
+  // follows; the log is the record that counts.
   // at (v0.61.3): when it was finished, for a workout left open. Otherwise now.
   function saveWorkoutToStorage(at) {
     const logs = Store.getLogs();
@@ -4701,52 +4655,7 @@ Store.saveActiveWorkout({
     });
     completed.sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
     Store.set('completedDays', completed);
-
-    // Sync to Google Sheets
-    syncToSheets(logEntry);
-    if (!Store.moved.some(k => k.indexOf('logs_') === 0)) backupToSheets();   // never overwrite the remote copy with a partial history
     return true;
-  }
-
-  function syncToSheets(logEntry) {
-    if (!state.sheetsUrl || Sandbox.on) return;
-    try {
-     const rows = [];
-      logEntry.exercises.forEach(ex => {
-        ex.sets.forEach((set, i) => {
-          rows.push({
-            date: logEntry.completedAt,
-            day: logEntry.dayId,
-            exercise: ex.name,
-            set: i + 1,
-            weight: set.weight,
-            reps: set.reps,
-            display: set.display,
-            durationMin: logEntry.durationMin || 0
-          });
-        });
-      });
-      fetch(state.sheetsUrl, {
-        method: 'POST',
-        body: JSON.stringify({ rows })
-      }).catch(e => console.error('Sheets sync failed:', e));
-    } catch(e) {}
-  }
-
-  function backupToSheets() {
-    if (!state.sheetsUrl || Sandbox.on) return;
-    try {
-      var backup = {
-        logs: Store.getLogs(),
-        prs: Store.getPRs(),
-        settings: Store.getSettings(),
-        completedDays: Store.getCompletedDays()
-      };
-      fetch(state.sheetsUrl, {
-        method: 'POST',
-        body: JSON.stringify({ backup: backup })
-      }).catch(function(e) { console.error('Backup failed:', e); });
-    } catch(e) {}
   }
 
   // ===== PR TRACKING =====
@@ -7154,10 +7063,6 @@ Store.saveActiveWorkout({
     el.innerHTML = `
       <h1 class="page-title">Tracker</h1>
       ${renderCalendar()}
-      ${FORGE_DATA.sheetsViewUrl ? `
-      <button class="sheet-link-btn" onclick="window.open('${FORGE_DATA.sheetsViewUrl}', '_blank')">
-        <i class="ti ti-table"></i> Open Google Sheet <i class="ti ti-external-link"></i>
-      </button>` : ''}
       ${renderRecentWorkouts()}
     `;
   }
@@ -7622,10 +7527,9 @@ Store.saveActiveWorkout({
     <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, and settings, including age, body weight and units.</div>`;
   }
 
-  // Home nudge: only for copies with no Google Sheet behind them (the sheet
-  // already is the backup), never in the sandbox, and only when overdue.
+  // Home nudge: never in the sandbox or during a workout, and only when overdue.
   function renderBackupNudge() {
-    if (FORGE_DATA.sheetsWebhookUrl || Sandbox.on || state.workoutActive) return '';
+    if (Sandbox.on || state.workoutActive) return '';
     const b = backupInfo();
     if (!b.overdue) return '';
     const text = b.last ? 'No backup in ' + b.days + ' days' : 'Not backed up yet';
@@ -7706,7 +7610,6 @@ Store.saveActiveWorkout({
       state.bodyWeight = data.settings.bodyWeight || 180;
       state.weightUnit = data.settings.weightUnit || 'lbs';
       state.distUnit = data.settings.distUnit === 'km' ? 'km' : 'mi';
-      state.sheetsUrl = Sandbox.on ? '' : (FORGE_DATA.sheetsWebhookUrl || '');
     }
     if (ok.some(x => !x)) throw new Error('write failed');   // before anything reads the half-written mix
 

@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 22, 2026 · this PR is v0.61.8, cache v77 (main was v0.61.7)
+Last updated: December 22, 2026 · this PR is v0.61.9, cache v78 (main was v0.61.8)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -61,6 +61,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 22, v0.61.6): End did nothing for a tester who opened FORGE from an email. FORGE asks with its own pop-up now, everywhere it used the browser's.
 - Easier to read and start (Dec 22, v0.61.7): a tester found dark mode hard to read, so small print is bigger in both themes and the dark greys are brighter. Start workout is pinned above the tabs on Home, with the sizes above the list ("Build B"), and a slim bar on the right shows there is more below ("a slider on the side to indicate that you can scroll down and see more").
 - Fix release (Dec 22, v0.61.8): FORGE's messages are its own pop-ups too, so none can be blocked inside another app. The recap counts a plain record on a move that also has weighted sets. The finish banner plays with Reduce Motion on, like the logo and the PR celebration.
+- Fix release (Dec 22, v0.61.9): the button after a move's last set says Next exercise only when there is one to go to. The unused Google Sheets code is out.
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 
