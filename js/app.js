@@ -171,15 +171,15 @@
   function showFull() {
     const bar = document.getElementById('full-warning');
     if (!Store.unsaved.size) { if (bar) bar.remove(); return; }
-    const main = document.getElementById('main-content');
-    if (bar || !main) return;
+    const page = document.querySelector('.main-wrap');
+    if (bar || !page) return;
     const el = document.createElement('div');
     el.id = 'full-warning';
     el.className = 'full-warning';
     el.setAttribute('role', 'alert');
     el.innerHTML = `<span><b>Not saved.</b> This phone\u2019s storage is full, so FORGE can\u2019t keep what you just did. Keep the app open, free up some space, then tap Try again.</span>
       <button class="action-btn" id="full-retry" onclick="FORGE.retryFull()">Try again</button>`;
-    main.parentNode.insertBefore(el, main);
+    page.parentNode.insertBefore(el, page);
   }
   // Only the workout in progress is held in memory; anything else that failed
   // is saved again by doing it again.
@@ -1468,7 +1468,7 @@ Store.saveActiveWorkout({
           <div class="settings-help">
             Switch any time, even mid-workout: your history and records are stored once and shown in whichever you pick. Distance covers the rower too (yards or meters). The stair stepper stays in floors.
           </div>
-          <div class="settings-row">
+          <div class="settings-row plate-sizes">
             <span class="settings-k">${COACH_TEXT.plates.label}</span>
             <span class="fig-pick" id="units-plate">
               ${SMALL_PLATES[wUnit()].map(v => btn(smallestPlate() === v, `FORGE.setSmallestPlate(${v})`, `${v} ${wUnit()}`)).join('')}
@@ -1635,6 +1635,12 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.61.7', items: [
+      ['Easier to read', 'Small print is bigger on every screen, in dark and light. The greys in dark mode are brighter too.'],
+      ['Start is always there', 'Start workout stays above the bottom tabs, however long the list is. So does Resume.'],
+      ['Sizes on top', 'Light, Normal and Extended moved above the list on Home.'],
+      ['More below', 'A slim bar on the right of Home shows how far down you are, whenever there\u2019s more to see.'],
+    ] },
     { id: 'v0.61.6', items: [
       ['End works everywhere', 'End did nothing when FORGE was opened inside another app, like from a link in an email. FORGE now asks with its own pop-up, there and for every other button that asks first.'],
     ] },
@@ -1848,7 +1854,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.6';
+  const APP_VERSION = 'v0.61.7';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2141,6 +2147,8 @@ Store.saveActiveWorkout({
       if (['weight-input', 'reps-input', 'seconds-input'].includes(e.target.id)) numberGiven(e.target.id);
     });
 
+    document.getElementById('main-content').addEventListener('scroll', updateScrollCue, { passive: true });
+
     trackKeyboard();
     document.querySelectorAll('.info-panel').forEach(setupSheetSwipe);
   }
@@ -2177,6 +2185,7 @@ Store.saveActiveWorkout({
 
     const main = document.getElementById('main-content');
     captureDraft();
+    leaveHome();
     main.scrollTop = 0;
     switch(tab) {
       case 'home': renderHome(main); break;
@@ -2228,10 +2237,51 @@ Store.saveActiveWorkout({
       ${renderBackupNudge()}
       ${renderWeekStrip(typeClass)}
       ${renderDayPicker(scheduled, day, typeClass)}
-      ${renderMoveTable(exs, typeClass)}
       ${renderSizePicker(workout, typeClass)}
-      ${buildActionArea(typeClass)}
+      ${renderMoveTable(exs, typeClass)}
     `;
+    const dock = document.getElementById('home-dock');
+    dock.innerHTML = buildActionArea(typeClass);
+    dock.hidden = false;
+    watchHomeScroll(el);
+  }
+
+  // ===== HOME'S SCROLL BAR AND PINNED BUTTON (v0.61.7) =====
+  // Start workout sits in #home-dock above the tabs, outside the page that
+  // scrolls. #scroll-cue shows how far down Home is, for as long as Home is
+  // taller than the screen. Both belong to Home only: every other screen is
+  // drawn through renderTab() or renderWorkoutView(), which put them away here.
+  let homeSizes = null;
+  function leaveHome() {
+    const dock = document.getElementById('home-dock');
+    if (dock.hidden) return;
+    if (homeSizes) homeSizes.disconnect();
+    dock.innerHTML = '';   // no second Start or Resume button behind other screens
+    dock.hidden = document.getElementById('scroll-cue').hidden = true;
+    document.getElementById('main-content').scrollTop = 0;   // Start works from anywhere on Home; the workout opens at its top
+  }
+
+  function watchHomeScroll(main) {
+    if (window.ResizeObserver) {
+      if (!homeSizes) homeSizes = new ResizeObserver(updateScrollCue);
+      homeSizes.disconnect();
+      [main, ...main.children].forEach(n => homeSizes.observe(n));   // a font arriving late or a turned phone changes the length
+    }
+    updateScrollCue();
+  }
+
+  const CUE_THUMB_MIN = 32;
+  function updateScrollCue() {
+    const main = document.getElementById('main-content'), cue = document.getElementById('scroll-cue');
+    if (document.getElementById('home-dock').hidden) return;   // not on Home
+    const more = main.scrollHeight - main.clientHeight;
+    cue.hidden = more < 2;
+    if (cue.hidden) return;
+    const track = cue.clientHeight;
+    const thumb = Math.max(CUE_THUMB_MIN, Math.round(track * main.clientHeight / main.scrollHeight));
+    const at = Math.min(1, Math.max(0, main.scrollTop / more));   // iPhones scroll past both ends and bounce back
+    cue.firstElementChild.style.height = thumb + 'px';
+    cue.firstElementChild.style.transform = `translateY(${Math.round((track - thumb) * at)}px)`;
   }
 
   // ===== v0.16 HOME HELPERS =====
@@ -2450,8 +2500,8 @@ Store.saveActiveWorkout({
     `;
   }
 
-  // Decides what sits below the today card: a resume card if a workout is
-  // in progress, otherwise the normal START / REST button.
+  // What sits in the pinned strip above the tabs on Home: a resume card if a
+  // workout is in progress, otherwise the START button.
   function buildActionArea(typeClass) {
     if (state.workoutActive && state.activeWorkoutLog) {
       const wLog = state.activeWorkoutLog;
@@ -2703,6 +2753,7 @@ Store.saveActiveWorkout({
 
   function renderWorkoutView() {
     const main = document.getElementById('main-content');
+    leaveHome();
     setAppTone(toneClass(activeDay()));
     switch(state.workoutPhase) {
       case 'overview': renderWorkoutOverview(main); break;
@@ -6950,7 +7001,7 @@ Store.saveActiveWorkout({
       <div id="info-figure"></div>
       ${attachmentHTML(ex.id)}
       <div class="info-panel-tip">${ex.tip}</div>
-      ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:12px;color:var(--amber-ink);margin-bottom:12px;">${ex.isPrimer ? '\u26a1' : '\ud83d\udd25'} ${ex.finisherProgression}</div>` : ''}
+      ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:14px;color:var(--amber-ink);margin-bottom:12px;">${ex.isPrimer ? '\u26a1' : '\ud83d\udd25'} ${ex.finisherProgression}</div>` : ''}
       <button class="info-panel-video-btn" onclick="window.open('${ex.video}', '_blank')">
         <i class="ti ti-player-play"></i> Watch demo video
       </button>

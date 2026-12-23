@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 22, 2026 · this PR is v0.61.6, cache v75 (main was v0.61.5)
+Last updated: December 22, 2026 · this PR is v0.61.7, cache v76 (main was v0.61.6)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -59,6 +59,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 22, v0.61.3, before outside testers log real workouts): every move finished or skipped counts as a completed workout. A workout left open 3 hours or more after its last set asks to finish at that set's time and date, or to keep going; it never finishes itself. Body weight moves that start plain (push-ups and the like) keep a weighted and a plain record. A set can be deleted during the workout; a finished workout still can't be edited (ledger 10). Pinch zoom is on.
 - Feedback on the recap (Dec 22, v0.61.4): a finished workout asks web testers for feedback, and a button opens an email with the questions in it. The one exception to the freeze: "let's definitely ignore the freeze for this one because it should be part of the web app tester procedures." It goes when web testing ends (blank `feedbackEmail` in `js/config.js`); the closed beta gets its own version with a name box.
 - Fix release (Dec 22, v0.61.6): End did nothing for a tester who opened FORGE from an email. FORGE asks with its own pop-up now, everywhere it used the browser's.
+- Easier to read and start (Dec 22, v0.61.7): a tester found dark mode hard to read, so small print is bigger in both themes and the dark greys are brighter. Start workout is pinned above the tabs on Home, with the sizes above the list ("Build B"), and a slim bar on the right shows there is more below ("a slider on the side to indicate that you can scroll down and see more").
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 

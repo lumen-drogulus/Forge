@@ -1,8 +1,8 @@
-# FORGE: current state (v0.61.6)
+# FORGE: current state (v0.61.7)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 22, 2026 (v0.61.6, cache v75). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 22, 2026 (v0.61.7, cache v76). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on, and the web testers' feedback button (v0.61.4) is the one exception he made. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.61.6 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.61.7 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -648,6 +648,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.61.7 (bigger text, pinned Start)
+
+- Text sizes in `css/styles.css`: 8 px became 10, 9 and 10 became 12, 11 became 13, 12 became 14, 13 became 14.5. Dark `--text-muted` is #A3A9B2 and `--text-secondary` #B4BAC2, also in the dark block for the splash and the PR celebration. Don't add text under 12 px; the two 10 px rules are the PRIMER and FINISHER tags and the numbers on the drawn plates (tests/v0617.spec.js counts them). The text inside the figures (`css/figures.css`, generated) is unchanged.
+- On the exercise screen the letters grew but the lines kept their height (fixed `line-height`), so Save set sits where it did. Check that button's place when changing a size there.
+- `#home-dock` in `index.html` sits between the scrolling page and the tabs and holds `buildActionArea()`: Start workout, or the Resume card during a workout. It is outside `#main-content`, so a test looks for `.start-btn` there. `renderHome()` fills it; `leaveHome()` empties it, called by `renderTab()` and `renderWorkoutView()`. A new full screen that is drawn any other way must call it too.
+- `#scroll-cue` is the bar. `updateScrollCue()` sizes it on scroll and when Home or the screen changes size (ResizeObserver), and hides it when everything fits. Taps go through it, and nothing on it animates.
+- `#main-content` is inside `.main-wrap` now; the storage-full warning goes in front of the wrap.
+- `renderSizePicker()` is above the list on Home. The start sheet is unchanged.
 
 ### v0.61.6 (FORGE's own question)
 
