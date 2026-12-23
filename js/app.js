@@ -3411,8 +3411,8 @@ Store.saveActiveWorkout({
     if (!asking) return;
     const { q, from, watch } = asking;
     asking = null;
-    if (watch) { watch.onclose = null; watch.destroy(); }
-    closeCoach('ask-overlay');
+    closeCoach('ask-overlay');   // first, so nothing below can leave it stuck on screen
+    try { if (watch) { watch.onclose = null; watch.destroy(); } } catch (e) {}
     if (from && from.isConnected && from.matches('button')) from.focus({ preventScroll: true });
     if (yes === true) q.yes();
     else if (q.no) q.no();
