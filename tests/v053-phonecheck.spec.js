@@ -1,7 +1,7 @@
 // v0.53 phone check: the five steps from the release report, run on this
 // build at the uncle's Moto G size (360 × 800, the config's default), in the
 // sandbox, the way Jonny would tap through them.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();

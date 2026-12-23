@@ -1,6 +1,6 @@
 // v0.52: the fix release from the Gemini review. One test (or a few) per fix,
 // named by the review point it covers.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 

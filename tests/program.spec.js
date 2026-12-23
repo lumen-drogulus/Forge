@@ -12,7 +12,7 @@
 // is kept and V053 below lists every change, so the test still proves that
 // nothing else moved: small-lift rep ranges, the arm moves swapped onto their
 // matching days, and Volume Push / Volume Pull extended minutes.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

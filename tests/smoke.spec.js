@@ -8,7 +8,8 @@ const { test, expect } = require('@playwright/test');
 // program chosen and nothing else saved.
 const PH_PPL_SETTINGS = { bodyWeight: 180, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 
-// Open the app and wait for the splash (2 s, then a 0.6 s fade) to go.
+// Open the app and wait for the splash (2 s, then a 0.6 s fade) to go. The real
+// one, on purpose: the other files skip it (tests/no-splash.js).
 async function openApp(page) {
   await page.addInitScript(s => {
     if (localStorage.getItem('forge_settings')) return;

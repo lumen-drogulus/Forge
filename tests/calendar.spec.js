@@ -1,7 +1,7 @@
 // The calendar (v0.48): one marker, a check for a day worked out. A marked
 // day shows its stats, read only. Everything else is blank and does nothing.
 // A rest mark stored before v0.48 stays in the data but isn't shown.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 function ymd(off) {
   const d = new Date(); d.setDate(d.getDate() + off);

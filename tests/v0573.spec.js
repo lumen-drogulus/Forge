@@ -1,6 +1,6 @@
 // v0.57.3: Plank and Side Plank take Dead Bug's slots. Dead Bug stays in Add
 // exercise (More moves) and keeps its history.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const SETTINGS = { bodyWeight: 190, workoutSize: 'light', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 
@@ -16,7 +16,7 @@ async function start(page, day) {
   }, [SETTINGS, { 'pull-a': [{ dayId: 'pull-a', slotId: 'pull-a', size: 'light', date: at, completedAt: at, durationMin: 60, exercises: [bug] }] }]);
   await page.goto('/index.html');
   await page.waitForFunction(() => window.FORGE || typeof FORGE !== 'undefined');
-  await page.waitForTimeout(2500);   // splash
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
   await page.evaluate(d => { FORGE.pickDay(d); FORGE.startWorkout(); }, day);
 }
 

@@ -1,6 +1,6 @@
 // Carries (v0.48): a set is a timed walk, weight plus seconds, no reps.
 // History logged as reps before v0.48 must read and rank exactly as before.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const at = new Date(Date.now() - 86400000).toISOString();
 const OLD_FARMER = { weight: 50, entered: 50, reps: 40, repsDisplay: '40', display: '2×50 × 40', timestamp: 1, perHand: true };

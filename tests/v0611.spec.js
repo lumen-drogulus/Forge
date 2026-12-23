@@ -1,6 +1,6 @@
 // v0.61.1: a fix release, from the full review of December 21, 2026. One
 // block per bug, numbered as in that review. No features.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 

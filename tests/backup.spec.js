@@ -1,6 +1,6 @@
 // Backups (v0.51): Back up / Restore under Advanced in Settings, a version
 // line, and body weight plus units carried through a backup and restore.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 const fs = require('fs');
 const path = require('path');
 

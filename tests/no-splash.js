@@ -1,0 +1,30 @@
+// The `test` nearly every spec file uses: the real app in the real browser,
+// minus the 2.6 s wait for the opening logo on every open.
+//
+// Only the tests' browser is changed, before the page loads: the two timers
+// that hold the splash up and fade it out run at once, in the app's own order.
+// Nothing in the app knows about it, so no phone can ever land in it.
+//
+// The real splash still runs in smoke.spec.js and v0611-sw.spec.js, which use
+// Playwright's own `test`, and wherever a file says
+// test.use({ realSplash: true }) (the opening logo tests in v0612.spec.js).
+const { test: base, expect } = require('@playwright/test');
+
+function skipSplash() {
+  const later = window.setTimeout;
+  // hideSplash() in app.js: `splash.classList.add('hidden')`, then `splash.remove()`.
+  const holdsSplash = fn => typeof fn === 'function' && /\bsplash\.(classList|remove)\b/.test(String(fn));
+  window.setTimeout = function (fn, ms, ...args) {
+    return later.call(window, fn, holdsSplash(fn) ? 0 : ms, ...args);
+  };
+}
+
+const test = base.extend({
+  realSplash: [false, { option: true }],
+  page: async ({ page, realSplash }, use) => {
+    if (!realSplash) await page.addInitScript(skipSplash);
+    await use(page);
+  }
+});
+
+module.exports = { test, expect };

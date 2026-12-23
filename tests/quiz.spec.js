@@ -1,6 +1,6 @@
 // The first-run quiz and program switching (v0.43).
 // A phone with nothing on it gets the quiz; a phone with history never does.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 async function waitSplash(page) {
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });

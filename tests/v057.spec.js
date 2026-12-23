@@ -1,6 +1,6 @@
 // v0.57: the recap's finish banner, the PR-day banner, calories burned and
 // the PR sounds switch. Mockup approved by Jonny Dec 20 ("mockup looks good").
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();

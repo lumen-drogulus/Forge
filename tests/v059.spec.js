@@ -2,7 +2,7 @@
 // Recommended the bottom of the researched range for each kind of lift, Long
 // the top. Kept apart from the session length, and short rest can't set off a
 // false stall.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();

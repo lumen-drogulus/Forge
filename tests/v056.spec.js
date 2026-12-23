@@ -1,7 +1,7 @@
 // v0.56: light mode (Settings > Appearance: Dark default, Light, Match phone),
 // figures on a light plate, brighter grey labels in dark, and Start as a new
 // user in the sandbox. Runs at the uncle's Moto G size (the config's default).
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 // Always 2 days ago: a fixed date ages into the Welcome back pop-up, which covers the tabs.

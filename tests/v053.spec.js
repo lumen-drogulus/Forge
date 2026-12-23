@@ -1,6 +1,6 @@
 // v0.53: smarter weight steps (wider ranges on small lifts, a deload after a
 // stall, typed-in weights like 17.5) and PH-PPL's arm moves on matching days.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./no-splash');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();
