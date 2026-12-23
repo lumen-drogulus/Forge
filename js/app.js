@@ -1563,9 +1563,13 @@ Store.saveActiveWorkout({
     if (p.askDays) { openProgramDays(id); return; }
     if (id === c.id && (id === 'ph-ppl' || goal === c.goal)) { closeInfoPanel(); return; }
     const what = (p.title || p.name) + (id === 'ph-ppl' ? '' : ' (' + goalLabel(goal) + ')');
-    if (!confirm('Switch to ' + what + '? Your history and records stay as they are.')) return;
-    closeInfoPanel();
-    setProgram(id === 'ph-ppl' ? { id: id } : { id: id, goal: goal, days: c.days, experience: c.experience });
+    askFirst({
+      title: 'Switch to ' + what + '?', body: 'Your history and records stay as they are.', ok: 'Switch',
+      yes: () => {
+        closeInfoPanel();
+        setProgram(id === 'ph-ppl' ? { id: id } : { id: id, goal: goal, days: c.days, experience: c.experience });
+      }
+    });
   }
 
   // v0.61: the body-part splits ask how many days a week before they start. The
@@ -1631,6 +1635,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.61.6', items: [
+      ['End works everywhere', 'End did nothing when FORGE was opened inside another app, like from a link in an email. FORGE now asks with its own pop-up, there and for every other button that asks first.'],
+    ] },
     ...(feedbackTo() ? [{ id: 'v0.61.5', items: [
       ['Clearer phone question', 'The feedback email now tells you which phone FORGE detected and asks if that\u2019s correct.'],
     ] }, { id: 'v0.61.4', items: [
@@ -1841,7 +1848,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.61.5';
+  const APP_VERSION = 'v0.61.6';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1925,9 +1932,10 @@ Store.saveActiveWorkout({
     if (brandTaps.length < 5) return;
     brandTaps = [];
     if (Sandbox.on) return;   // already in; the header pill is the way out
-    if (confirm('Enter sandbox?\n\nA copy of your data to play with. Nothing you log is saved or synced. Exit from the header.')) {
-      enterSandbox();
-    }
+    askFirst({
+      title: 'Enter sandbox?', body: 'A copy of your data to play with. Nothing you log is saved or synced. Exit from the header.', ok: 'Enter sandbox',
+      yes: enterSandbox
+    });
   }
 
   function enterSandbox() {
@@ -1953,11 +1961,15 @@ Store.saveActiveWorkout({
   // FORGE. Real localStorage is never read or written here.
   function sandboxNewUser() {
     if (!Sandbox.on) return;
-    if (!confirm('Start as a new user?\n\nThis clears the sandbox copy and opens FORGE as a first-time user. Your real workouts are not touched.')) return;
-    Sandbox.frozen = true;   // the reload below must not write anything
-    try { sessionStorage.setItem('forge_sandbox', '{}'); }
-    catch (e) { Sandbox.frozen = false; alert('Could not reset the sandbox on this device.'); return; }
-    location.reload();
+    askFirst({
+      title: 'Start as a new user?', body: 'This clears the sandbox copy and opens FORGE as a first-time user. Your real workouts are not touched.', ok: 'Start over',
+      yes: () => {
+        Sandbox.frozen = true;   // the reload below must not write anything
+        try { sessionStorage.setItem('forge_sandbox', '{}'); }
+        catch (e) { Sandbox.frozen = false; alert('Could not reset the sandbox on this device.'); return; }
+        location.reload();
+      }
+    });
   }
 
   // v0.57 (Jonny): the same new-user view in one tap from
@@ -1965,12 +1977,16 @@ Store.saveActiveWorkout({
   // and real localStorage is never read or written by it. Exit from the header.
   function seeAsNewUser() {
     if (Sandbox.on) return;
-    if (!confirm('See FORGE as a new user?\n\nOpens a practice copy of FORGE from the very first screen, the way someone new sees it. Your real workouts are not touched. Exit from the header to come back.')) return;
-    persistWorkoutState();   // a live workout is safe in the real store first
-    try { sessionStorage.setItem('forge_sandbox', '{}'); }
-    catch (e) { alert('Could not open the practice copy on this device.'); return; }
-    Sandbox.frozen = true;   // the reload below must not write anything
-    location.reload();
+    askFirst({
+      title: 'See FORGE as a new user?', body: 'Opens a practice copy of FORGE from the very first screen, the way someone new sees it. Your real workouts are not touched. Exit from the header to come back.', ok: 'Open it',
+      yes: () => {
+        persistWorkoutState();   // a live workout is safe in the real store first
+        try { sessionStorage.setItem('forge_sandbox', '{}'); }
+        catch (e) { alert('Could not open the practice copy on this device.'); return; }
+        Sandbox.frozen = true;   // the reload below must not write anything
+        location.reload();
+      }
+    });
   }
 
   function setupSandboxChrome() {
@@ -2094,6 +2110,7 @@ Store.saveActiveWorkout({
   }
 
   window.addEventListener('popstate', function() {
+    askAnswer(false);          // a question over the sheet goes with it, as a No
     if (panelPushed) {
       panelPushed = false;
       hidePanels();
@@ -3352,6 +3369,55 @@ Store.saveActiveWorkout({
     if (el) el.remove();
   }
 
+  // ===== FORGE'S OWN QUESTION (v0.61.6) =====
+  // Never the browser's confirm(). The browser inside another app (a mail app,
+  // say) can block it, and a blocked confirm() answers No at once: End did
+  // nothing at all for a tester who opened FORGE from an email.
+  // askFirst() returns right away and yes() runs only when its button is tapped.
+  // Cancel, Escape, Android's Back and a question that is replaced all mean No.
+  // q: { title, body, ok, cancel, yes, no }. The words are put in as plain text,
+  // since a day or set name can come out of a backup file.
+  const ASK_WAIT_MS = 350;   // the second half of a double tap answers nothing
+  let asking = null;
+  function askFirst(q) {
+    if (asking && document.getElementById('ask-overlay')) return;
+    const from = document.activeElement;
+    const el = coachOverlay('ask-overlay', `
+      <h2 class="release-title" id="ask-overlay-title"></h2>
+      <p class="ask-body" id="ask-body"></p>
+      <button class="release-btn" id="ask-yes" onclick="FORGE.askAnswer(true)" disabled><span></span> <i class="ti ti-check"></i></button>
+      <button class="action-btn quiz-own" id="ask-no" onclick="FORGE.askAnswer(false)" disabled></button>`);
+    if (!el) return;
+    const part = sel => el.querySelector(sel);
+    part('#ask-overlay-title').textContent = q.title;
+    part('#ask-body').textContent = q.body || '';
+    part('#ask-body').hidden = !q.body;
+    part('#ask-yes span').textContent = q.ok;
+    part('#ask-no').textContent = q.cancel || 'Cancel';
+    el.setAttribute('aria-describedby', 'ask-body');
+    asking = { q: q, from: from, watch: null };
+    setTimeout(() => el.querySelectorAll('button').forEach(b => { b.disabled = false; }), ASK_WAIT_MS);
+    el.addEventListener('keydown', e => { if (e.key === 'Escape') askAnswer(false); });
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });   // read out, and the phone keyboard goes away
+    try {
+      if (window.CloseWatcher) {
+        asking.watch = new CloseWatcher();   // Back on Android means No, as it did on the browser's own
+        asking.watch.onclose = () => askAnswer(false);
+      }
+    } catch (e) {}
+  }
+  function askAnswer(yes) {
+    if (!asking) return;
+    const { q, from, watch } = asking;
+    asking = null;
+    closeCoach('ask-overlay');   // first, so nothing below can leave it stuck on screen
+    try { if (watch) { watch.onclose = null; watch.destroy(); } } catch (e) {}
+    if (from && from.isConnected && from.matches('button')) from.focus({ preventScroll: true });
+    if (yes === true) q.yes();
+    else if (q.no) q.no();
+  }
+
   // The boxed "why" line every pop-up carries.
   function coachWhy(text) {
     return `<div class="coach-why"><span class="coach-why-k">Why</span>${text}</div>`;
@@ -3546,7 +3612,7 @@ Store.saveActiveWorkout({
   }
   function maybeShowWelcome() {
     if (state.workoutActive && !document.getElementById('release-overlay')) { askStale(); return; }
-    if (state.needsQuiz || state.workoutActive || ['quiz-overlay', 'release-overlay', 'welcome-overlay', 'coach-overlay', 'coach-down-overlay'].some(id => document.getElementById(id))) return;
+    if (state.needsQuiz || state.workoutActive || ['quiz-overlay', 'release-overlay', 'welcome-overlay', 'coach-overlay', 'coach-down-overlay', 'ask-overlay'].some(id => document.getElementById(id))) return;
     const last = lastWorkoutAt();
     if (!isFinite(last) || Date.now() - last < WELCOME_DAYS * 864e5) return;
     const key = new Date(last).toISOString();
@@ -3817,15 +3883,19 @@ Store.saveActiveWorkout({
     const idx = state.editingSetIndex;
     if (!ex || !log || idx === null || !log.sets[idx]) { cancelEdit(); return; }
     const what = isCardio(ex) ? 'this entry' : `set ${idx + 1}`;
-    if (!confirm(`Delete ${what} (${showSet(log.sets[idx], ex)})?`)) return;
-    log.sets.splice(idx, 1);
-    if (log.sets.length < slotCount(ex, log)) log.completed = false;
-    if (!log.sets.length) { delete log.coachDown; delete log.fewerSets; }   // set 1 starts over
-    state.editingSetIndex = null;
-    state.currentSetIndex = log.sets.length;
-    rebuildRecords([ex.id]);
-    renderExercise(document.getElementById('main-content'));
-    persistWorkoutState();
+    askFirst({
+      title: `Delete ${what} (${showSet(log.sets[idx], ex)})?`, ok: 'Delete',
+      yes: () => {
+        log.sets.splice(idx, 1);
+        if (log.sets.length < slotCount(ex, log)) log.completed = false;
+        if (!log.sets.length) { delete log.coachDown; delete log.fewerSets; }   // set 1 starts over
+        state.editingSetIndex = null;
+        state.currentSetIndex = log.sets.length;
+        rebuildRecords([ex.id]);
+        renderExercise(document.getElementById('main-content'));
+        persistWorkoutState();
+      }
+    });
   }
 
   function cancelEdit() {
@@ -3954,13 +4024,17 @@ Store.saveActiveWorkout({
   // End goes to the recap too (v0.35), as long as something was logged.
   function endWorkout() {
     if (askStale()) return;
-    if (!confirm('End workout? Logged sets will be saved.')) return;
-    if (state.activeWorkoutLog.exercises.some(e => e.sets.length > 0)) {
-      completeWorkout();
-    } else {
-      resetWorkoutState();
-      renderTab('home');
-    }
+    askFirst({
+      title: 'End workout?', body: 'Logged sets will be saved.', ok: 'End workout', cancel: 'Keep going',
+      yes: () => {
+        if (state.activeWorkoutLog.exercises.some(e => e.sets.length > 0)) {
+          completeWorkout();
+        } else {
+          resetWorkoutState();
+          renderTab('home');
+        }
+      }
+    });
   }
 
   // ===== A WORKOUT LEFT OPEN (v0.61.3) =====
@@ -3993,6 +4067,7 @@ Store.saveActiveWorkout({
     const from = Math.max(last, back, last ? 0 : state.workoutStartTime || 0);
     if (!from || Date.now() - from < STALE_MS) return false;
     if (!last) { cameBack(from); return false; }   // nothing logged yet, so nothing to ask
+    askAnswer(false);   // End left open since then: this question takes its place
     const T = COACH_TEXT.stale;
     const day = dayById(log.dayId);
     const when = new Date(last);
@@ -7325,26 +7400,30 @@ Store.saveActiveWorkout({
     }
     // v0.57: ask first, so a stray tap on Save settings changes nothing.
     // Cancel closes the pop-up and leaves you on Settings, nothing saved.
-    if (!confirm('Save your settings?')) {
-      // v0.57.1 (Jonny's phone check): Cancel also puts the boxes back to
-      // what's saved, so nothing typed lingers looking as if it was kept.
-      const saved = Store.getSettings();
-      const bwBox = document.getElementById('settings-bw');
-      if (bwBox) bwBox.value = shownW(saved.bodyWeight);
-      if (ageBox) ageBox.value = saved.age > 0 ? saved.age : '';
-      return;
-    }
-    state.bodyWeight = bw;
+    askFirst({
+      title: 'Save your settings?', ok: 'Save',
+      no: () => {
+        // v0.57.1 (Jonny's phone check): Cancel also puts the boxes back to
+        // what's saved, so nothing typed lingers looking as if it was kept.
+        const saved = Store.getSettings();
+        const bwBox = document.getElementById('settings-bw');
+        if (bwBox) bwBox.value = shownW(saved.bodyWeight);
+        if (ageBox) ageBox.value = saved.age > 0 ? saved.age : '';
+      },
+      yes: () => {
+        state.bodyWeight = bw;
 
-    // Merge into the saved settings. The old version wrote only these two
-    // fields, which silently wiped the saved workout size.
-    const settings = Store.getSettings();
-    settings.bodyWeight = bw;
-    settings.bwSet = true;   // v0.57: saved from the box, so it's theirs
-    settings.weightUnit = state.weightUnit;
-    if (age === null) delete settings.age; else settings.age = age;
-    Store.saveSettings(settings);
-    renderTab('home');
+        // Merge into the saved settings. The old version wrote only these two
+        // fields, which silently wiped the saved workout size.
+        const settings = Store.getSettings();
+        settings.bodyWeight = bw;
+        settings.bwSet = true;   // v0.57: saved from the box, so it's theirs
+        settings.weightUnit = state.weightUnit;
+        if (age === null) delete settings.age; else settings.age = age;
+        Store.saveSettings(settings);
+        renderTab('home');
+      }
+    });
   }
 
   // ===== BACKUP (v0.22) =====
@@ -7477,78 +7556,83 @@ Store.saveActiveWorkout({
         if (data.settings) parts.push('settings');
         if (data.completedDays) parts.push('calendar history');
 
-        if (!confirm(`This will replace your current: ${parts.join(', ')}.\n\nWhat's on the phone now is kept, and Undo last restore in Settings brings it back.\n\nContinue?`)) {
-          input.value = '';
-          return;
-        }
-
-        // The phone's own data, kept whole before the first write.
-        const before = snapshotData();
-        if (!Store.set('preRestore', before)) {
-          alert('FORGE couldn\u2019t keep a copy of what\u2019s on the phone, so nothing was restored. Free up some space and try again.');
-          input.value = '';
-          return;
-        }
-        try {
-        const ok = [];
-        if (data.logs) ok.push(Store.saveLogs(data.logs));
-        if (data.prs) ok.push(Store.savePRs(data.prs));
-        if (data.completedDays) ok.push(Store.set('completedDays', data.completedDays));
-        if (data.settings) {
-          // A backup from before v0.43 has no program or figure: keep this phone's.
-          const mine = Store.getSettings();
-          // v0.52.1: the borrowed choice drops its start date, or the backup's
-          // older workouts would sit before it and not count toward the cycle.
-          if (!data.settings.program && mine.program) {
-            data.settings.program = Object.assign({}, mine.program);
-            delete data.settings.program.startedAt;
+        askFirst({
+          title: 'Restore from backup?', ok: 'Restore',
+          body: `This will replace your current: ${parts.join(', ')}.\n\nWhat's on the phone now is kept, and Undo last restore in Settings brings it back.`,
+          yes: () => {
+            try { restoreFrom(data); }
+            catch (err) { alert('Could not read that file. Pick a FORGE backup (.txt or .json).'); }
           }
-          if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
-          // v0.51: one without body weight or units keeps this phone's, rather
-          // than falling back to 180 lb.
-          ['bodyWeight', 'weightUnit', 'distUnit', 'age', 'smallestPlate', 'restPreset'].forEach(k => {   // v0.55: age and smallest plate too; v0.59: rest preset
-            if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
-          });
-          ok.push(Store.saveSettings(data.settings));
-          state.bodyWeight = data.settings.bodyWeight || 180;
-          state.weightUnit = data.settings.weightUnit || 'lbs';
-          state.distUnit = data.settings.distUnit === 'km' ? 'km' : 'mi';
-          state.sheetsUrl = Sandbox.on ? '' : (FORGE_DATA.sheetsWebhookUrl || '');
-        }
-        if (ok.some(x => !x)) throw new Error('write failed');   // before anything reads the half-written mix
-
-        migrateSizeShift();   // a backup from before v0.33 carries the old size names
-        state.workoutSize = Store.getSettings().workoutSize || 'normal';
-        stampLegacyProgram();
-        applyProgram(Store.getSettings().program);
-        state.pickedDayId = null;
-        const healed = dropEmptySets();   // v0.61.1: a damaged phone's backup carries the damage
-        migrateCompletedDays(); // imported backups may contain old poisoned entries
-        applyBwModes();
-        migratePRs();
-        rebuildBwPRs();
-        restoreSecondRecords();
-        migratePerHand();
-        if (healed.length) rebuildRecords(healed, true);
-        refreshCycle();
-        } catch (err) {
-          Store.remove('preRestore');   // frees the room the put-back needs; before is still in memory
-          const back = putBack(before);
-          if (!back) Store.set('preRestore', before);
-          alert(back ? 'The restore didn\u2019t finish, so FORGE put back what was on the phone.'
-            : 'The restore didn\u2019t finish and the phone is too full to put everything back. Free up some space, then tap Undo last restore under Advanced.');
-          input.value = '';
-          renderTab('settings');
-          return;
-        }
-        alert('Data imported successfully.');
-        renderTab('home');
+        });
       } catch (err) {
         alert('Could not read that file. Pick a FORGE backup (.txt or .json).');
       }
       input.value = '';
     };
     reader.readAsText(file);
+  }
+
+  // The restore itself, once the file is checked and the question answered.
+  function restoreFrom(data) {
+    // The phone's own data, kept whole before the first write.
+    const before = snapshotData();
+    if (!Store.set('preRestore', before)) {
+      alert('FORGE couldn\u2019t keep a copy of what\u2019s on the phone, so nothing was restored. Free up some space and try again.');
+      return;
+    }
+    try {
+    const ok = [];
+    if (data.logs) ok.push(Store.saveLogs(data.logs));
+    if (data.prs) ok.push(Store.savePRs(data.prs));
+    if (data.completedDays) ok.push(Store.set('completedDays', data.completedDays));
+    if (data.settings) {
+      // A backup from before v0.43 has no program or figure: keep this phone's.
+      const mine = Store.getSettings();
+      // v0.52.1: the borrowed choice drops its start date, or the backup's
+      // older workouts would sit before it and not count toward the cycle.
+      if (!data.settings.program && mine.program) {
+        data.settings.program = Object.assign({}, mine.program);
+        delete data.settings.program.startedAt;
+      }
+      if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
+      // v0.51: one without body weight or units keeps this phone's, rather
+      // than falling back to 180 lb.
+      ['bodyWeight', 'weightUnit', 'distUnit', 'age', 'smallestPlate', 'restPreset'].forEach(k => {   // v0.55: age and smallest plate too; v0.59: rest preset
+        if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
+      });
+      ok.push(Store.saveSettings(data.settings));
+      state.bodyWeight = data.settings.bodyWeight || 180;
+      state.weightUnit = data.settings.weightUnit || 'lbs';
+      state.distUnit = data.settings.distUnit === 'km' ? 'km' : 'mi';
+      state.sheetsUrl = Sandbox.on ? '' : (FORGE_DATA.sheetsWebhookUrl || '');
+    }
+    if (ok.some(x => !x)) throw new Error('write failed');   // before anything reads the half-written mix
+
+    migrateSizeShift();   // a backup from before v0.33 carries the old size names
+    state.workoutSize = Store.getSettings().workoutSize || 'normal';
+    stampLegacyProgram();
+    applyProgram(Store.getSettings().program);
+    state.pickedDayId = null;
+    const healed = dropEmptySets();   // v0.61.1: a damaged phone's backup carries the damage
+    migrateCompletedDays(); // imported backups may contain old poisoned entries
+    applyBwModes();
+    migratePRs();
+    rebuildBwPRs();
+    restoreSecondRecords();
+    migratePerHand();
+    if (healed.length) rebuildRecords(healed, true);
+    refreshCycle();
+    } catch (err) {
+      Store.remove('preRestore');   // frees the room the put-back needs; before is still in memory
+      const back = putBack(before);
+      if (!back) Store.set('preRestore', before);
+      alert(back ? 'The restore didn\u2019t finish, so FORGE put back what was on the phone.'
+        : 'The restore didn\u2019t finish and the phone is too full to put everything back. Free up some space, then tap Undo last restore under Advanced.');
+      renderTab('settings');
+      return;
+    }
+    alert('Data imported successfully.');
+    renderTab('home');
   }
 
   // ===== RESTORE SAFETY (v0.52) =====
@@ -7607,11 +7691,15 @@ Store.saveActiveWorkout({
   function undoRestore() {
     const snap = Store.get('preRestore');
     if (!snap) return;
-    if (!confirm('Put back what was on the phone before the last restore? What the restore brought in goes.')) return;
-    if (!putBack(snap)) { alert('The phone is too full to put everything back. Free up some space and try again.'); renderTab('settings'); return; }
-    Store.remove('preRestore');
-    alert('Done. FORGE is back to how it was before the restore.');
-    renderTab('home');
+    askFirst({
+      title: 'Undo last restore?', body: 'This puts back what was on the phone before the last restore. What the restore brought in goes.', ok: 'Put it back',
+      yes: () => {
+        if (!putBack(snap)) { alert('The phone is too full to put everything back. Free up some space and try again.'); renderTab('settings'); return; }
+        Store.remove('preRestore');
+        alert('Done. FORGE is back to how it was before the restore.');
+        renderTab('home');
+      }
+    });
   }
   
   function clearToday() {
@@ -7628,15 +7716,18 @@ Store.saveActiveWorkout({
     const setsIn = e => ((e && e.exercises) || []).reduce((n, x) => n + ((x && x.sets) || []).length, 0);
     const live = state.workoutActive && state.workoutPhase !== 'complete' && state.activeWorkoutLog;
     const liveLine = live ? `\u2022 ${(dayById(live.dayId) || { name: 'Workout' }).name}, still in progress: ${count(setsIn(live))}` : '';
-    const ask = lines => confirm(`This deletes:\n${lines.filter(Boolean).join('\n')}\n\nRecords set in ${lines.filter(Boolean).length === 1 ? 'it' : 'them'} go too. This can\u2019t be undone.`);
+    const ask = (lines, yes) => askFirst({
+      title: 'Clear today\u2019s workout?', ok: 'Delete', yes: yes,
+      body: `This deletes:\n${lines.filter(Boolean).join('\n')}\n\nRecords set in ${lines.filter(Boolean).length === 1 ? 'it' : 'them'} go too. This can\u2019t be undone.`
+    });
 
     if (!todayEntries.length && state.workoutActive) {
-      if (ask([liveLine])) {
+      ask([liveLine], () => {
         const ids = activeIds();
         resetWorkoutState();
         rebuildRecords(ids);
         renderTab('home');
-      }
+      });
       return;
     }
 
@@ -7646,7 +7737,7 @@ Store.saveActiveWorkout({
     }
 
     const lines = todayEntries.map(c => { const e = logForEntry(c); return `\u2022 ${entryName(c)}${e ? ': ' + count(setsIn(e)) : ''}`; });
-    if (ask(lines.concat([liveLine]))) {
+    ask(lines.concat([liveLine]), () => {
       const logs = Store.getLogs();
       const touched = activeIds();
       todayEntries.forEach(c => {
@@ -7668,12 +7759,14 @@ Store.saveActiveWorkout({
       resetWorkoutState();
       rebuildRecords(touched);
       renderTab('home');
-    }
+    });
   }
 
   function clearData() {
-    if (confirm('This will delete ALL workout data, PRs, and settings. Are you sure?')) {
-      if (confirm('Really? This cannot be undone.')) {
+    // Two questions, one after the other, each with its own tap.
+    askFirst({
+      title: 'Clear all data?', body: 'This will delete ALL workout data, PRs, and settings. Are you sure?', ok: 'Delete everything',
+      yes: () => askFirst({ title: 'Really?', body: 'This cannot be undone.', ok: 'Yes, delete it all', yes: () => {
         Store.clearAll();   // in the sandbox, this wipes only the copy
         Store.set('seenRelease', RELEASE.id);   // a fresh start has nothing "new" to read
         // v0.61.3 (ledger 44): what's on screen goes back too, not after a restart.
@@ -7690,8 +7783,8 @@ Store.saveActiveWorkout({
         resetWorkoutState();
         renderTab('home');
         showQuiz();   // a cleared phone is a fresh phone (v0.43)
-      }
-    }
+      } })
+    });
   }
 
   // ===== PUBLIC API =====
@@ -7764,6 +7857,7 @@ Store.saveActiveWorkout({
     openLegal,
     clearData,
     clearToday,
+    askAnswer,
     toggleWorkoutDetail,
     importData,
     undoRestore,

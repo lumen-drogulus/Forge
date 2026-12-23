@@ -2,6 +2,7 @@
 // feedback and opens an email with the questions in it. FORGE sends nothing
 // itself. The switch is FORGE_CONFIG.feedbackEmail; the words are COACH_TEXT.feedback.
 const { test, expect } = require('./no-splash');
+const { sayYes } = require('./ask');
 const fs = require('fs');
 const path = require('path');
 
@@ -113,8 +114,8 @@ test('a workout ended early asks too, and says how much of it was done', async (
   await openWith(page, raw);
   if (await page.locator('#welcome-go').count()) await page.locator('#welcome-go').click();
   await page.locator('.resume-card').click();
-  page.once('dialog', d => d.accept());
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
   await expect(page.locator('.recap .rc-feedback')).toHaveCount(1);
   expect((await mail(page)).body).toContain('Heavy Push, 2 of 3 moves, 2 sets');
 });

@@ -1,6 +1,7 @@
 // v0.53: smarter weight steps (wider ranges on small lifts, a deload after a
 // stall, typed-in weights like 17.5) and PH-PPL's arm moves on matching days.
 const { test, expect } = require('./no-splash');
+const { sayYes } = require('./ask');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();
@@ -31,7 +32,6 @@ const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem('
 // stalls below run on Recommended.
 const REC = Object.assign({}, PPL, { restPreset: 'recommended' });
 const onRest = (logs, rest) => { Object.values(logs).forEach(l => l.forEach(e => { e.rest = rest; })); return logs; };
-const dialogs = page => { page.on('dialog', d => d.accept()); };
 async function open(page, dayId, name) {
   await page.evaluate(d => FORGE.pickDay(d), dayId);
   await page.locator('.start-btn').click();
@@ -196,7 +196,6 @@ test('stall: on kg the drop rounds to 2.5 kg', async ({ page }) => {
 
 // ---- Rule 4: arm moves moved, and a workout in progress survives the update ----
 test('arm fix: a Volume Push started before the update keeps its sets on the right moves', async ({ page }) => {
-  dialogs(page);
   // v0.52's Volume Push, Extended, in progress: the curls sat at rows 7 and 8.
   const old = ['pike-pushup', 'db-incline-press', 'cable-flyes', 'db-lateral-raise', 'tricep-pushdown', 'cable-oh-tricep-ext',
     'cable-curl-behind', 'ez-reverse-curl', 'back-extension', 'crunch-machine', 'cable-lateral-raise'];
@@ -225,6 +224,7 @@ test('arm fix: a Volume Push started before the update keeps its sets on the rig
   // Finish: the saved workout keeps every set on its own move.
   await page.locator('.back-btn').first().click();
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
   await page.locator('.complete-btn').click();
   const done = (await read(page, 'logs'))['push-b'][0].exercises;
   expect(done.find(e => e.id === 'cable-curl-behind').sets.map(x => x.weight)).toEqual([25]);

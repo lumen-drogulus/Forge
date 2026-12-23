@@ -1,6 +1,7 @@
 // FORGE smoke tests. Five checks that the app's core path still works.
 // Every test starts in a fresh browser: no real phone data is touched.
 const { test, expect } = require('@playwright/test');
+const { sayYes } = require('./ask');
 
 // Since v0.43 a phone with nothing on it opens on the program quiz
 // (tests/quiz.spec.js). These checks are about the core path on a phone that
@@ -38,9 +39,9 @@ async function logSet(page) {
 
 // Back to the overview, End, accept the "End workout?" question.
 async function endWorkout(page) {
-  page.once('dialog', d => d.accept());
   await page.locator('.back-btn').first().click();
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
   await expect(page.locator('.recap')).toBeVisible();
 }
 

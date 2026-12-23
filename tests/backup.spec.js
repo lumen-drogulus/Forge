@@ -1,6 +1,7 @@
 // Backups (v0.51): Back up / Restore under Advanced in Settings, a version
 // line, and body weight plus units carried through a backup and restore.
 const { test, expect } = require('./no-splash');
+const { sayYes } = require('./ask');
 const fs = require('fs');
 const path = require('path');
 
@@ -66,10 +67,10 @@ test('a backup carries body weight and units, and restore brings them back', asy
 
   // A different phone: other weight, lb and miles, no history.
   await seeded(page, { settings: { bodyWeight: 200, workoutSize: 'normal', weightUnit: 'lbs', distUnit: 'mi', program: { id: 'ph-ppl' } } });
-  page.on('dialog', d => d.accept());
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
+  await sayYes(page);
   await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
   const s = await settingsNow(page);
   expect(s.bodyWeight).toBe(172);
@@ -94,6 +95,7 @@ test('an older backup with no body weight or units restores cleanly and keeps th
   await page.click('.nav-item[data-tab="settings"]');
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
+  await sayYes(page);
   await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
   expect(alerts.some(a => /imported successfully/i.test(a))).toBe(true);
   expect(errs).toEqual([]);

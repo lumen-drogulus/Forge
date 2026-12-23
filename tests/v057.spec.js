@@ -1,6 +1,7 @@
 // v0.57: the recap's finish banner, the PR-day banner, calories burned and
 // the PR sounds switch. Mockup approved by Jonny Dec 20 ("mockup looks good").
 const { test, expect } = require('./no-splash');
+const { sayYes, sayNo } = require('./ask');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();
@@ -44,9 +45,9 @@ async function endWorkout(page) {
     await page.locator('#pr-overlay').click();
     await expect(page.locator('#pr-overlay.active')).toHaveCount(0);
   }
-  page.once('dialog', d => d.accept());
   await page.locator('.back-btn').first().click();
   await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
   await expect(page.locator('.recap')).toBeVisible();
 }
 async function pastRecap(page) {
@@ -205,8 +206,8 @@ test('calories: the 180 lb a skipped quiz leaves behind is not a body weight', a
   // Saving Settings marks the weight as theirs.
   await page.locator('.complete-btn').click();
   await page.click('.nav-item[data-tab="settings"]');
-  page.once('dialog', d => d.accept());
   await page.locator('button', { hasText: 'Save settings' }).click();
+  await sayYes(page);
   await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')))).bwSet).toBe(true);
 });
 
@@ -254,8 +255,8 @@ test('See FORGE as a new user: one tap from normal Settings opens the first-run 
   const before = await real();
   await page.click('.nav-item[data-tab="settings"]');
   await expect(page.locator('#sandbox-new-user')).toHaveCount(0);   // the sandbox's own button stays in the sandbox
-  page.once('dialog', d => d.accept());
   await page.locator('#see-new-user').click();
+  await sayYes(page);
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
   await expect(page.locator('#quiz-overlay')).toBeVisible();
   await expect(page.locator('#sandbox-pill')).toBeVisible();
@@ -273,8 +274,8 @@ test('See FORGE as a new user: one tap from normal Settings opens the first-run 
 test('See FORGE as a new user: Cancel on the question opens nothing', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
-  page.once('dialog', d => d.dismiss());
   await page.locator('#see-new-user').click();
+  await sayNo(page);
   await expect(page.locator('#sandbox-pill')).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('forge_sandbox'))).toBeNull();
 });
