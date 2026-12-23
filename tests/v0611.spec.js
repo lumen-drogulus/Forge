@@ -1,7 +1,7 @@
 // v0.61.1: a fix release, from the full review of December 21, 2026. One
 // block per bug, numbered as in that review. No features.
 const { test, expect } = require('./no-splash');
-const { sayYes } = require('./ask');
+const { sayYes, sayOK } = require('./ask');
 const fs = require('fs');
 const path = require('path');
 
@@ -158,6 +158,7 @@ test('1: restoring a backup that holds an empty set heals it', async ({ page }, 
   await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
+  await sayOK(page);
   await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
   expect((await read(page, 'logs'))['push-a'][1].exercises[0].sets.map(s => s && s.entered)).toEqual([305]);
   await page.locator('.nav-item[data-tab="prs"]').click();

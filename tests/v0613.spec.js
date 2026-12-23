@@ -630,7 +630,7 @@ test('update from v0.61.2 mid-workout: every workout, record and set is still th
   const live = inProgress({ startedAt: t - HOUR, sets: { [BENCH[0]]: [mk(185, 5, t - 600000), mk(185, 4, t - 300000)] }, done: [PUSH[0]], phase: 'exercise', at: 1 });
   const settings = Object.assign({}, PPL, { bwModes: { 'weighted-pullup': 'bw-minus', [PUSH[0]]: 'bw-plus' }, theme: 'light' });
   await seeded(page, { logs, prs, settings, activeWorkout: live, seenRelease: 'v0.61.2' });
-  await expect(page.locator('#release-overlay')).toContainText('v0.61.3');
+  await expect(page.locator('#release-overlay')).toContainText("What's new");   // the five newest notes; v0.61.3's own is past that since v0.61.8
   await page.locator('#release-ack').click();
   expect(await read(page, 'logs')).toEqual(logs);
   expect(await read(page, 'prs')).toEqual(prs);
