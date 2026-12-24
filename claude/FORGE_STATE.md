@@ -1,8 +1,8 @@
-# FORGE: current state (v0.62)
+# FORGE: current state (v0.62.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 23, 2026 (v0.62, cache v80). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 23, 2026 (v0.62.1, cache v81). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), and the new logo and pinned exercise notes (v0.62, December 23). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.62 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.62.1 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -647,6 +647,11 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.62.1 (a taller note box)
+
+- `.note-input` sat above `.add-search` in `styles.css`, so the search box's 44 px height and padding won. The rule is `.add-search.note-input` now, and the box is four lines: a full 140 characters fits on a 360 px phone.
+- `noteLine()` adds a full stop to its screen reader label only when the note doesn't end with one.
 
 ### v0.62 (new logo, pinned exercise notes)
 
