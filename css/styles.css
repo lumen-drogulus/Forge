@@ -86,9 +86,9 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+/* Only body has a background: with one on html too, body's would cover .app-bg. */
 html, body {
   height: 100%;
-  background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 16px;
@@ -96,6 +96,7 @@ html, body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
+body { background: var(--bg-primary); }
 /* v0.61.2: fast taps on + and - zoomed the page on iPhone (double-tap zoom, which
    Safari allows whatever the viewport tag says). "manipulation" turns off only
    that; scrolling and pinch zoom work. Pinch zoom was off on Android until
@@ -112,6 +113,27 @@ button { font: inherit; color: inherit; }
   max-width: 480px;
   margin: 0 auto;
 }
+
+/* ===== BACKGROUND (v0.63) =====
+   Cut-metal triangles behind everything, in one of three looks that app.js picks
+   (setBackdrop): "glow" on Home, "color" in a workout, "gray" everywhere else.
+   The two tiles hold only light and shade (claude/bg-src/build.js); the colors
+   are painted through them here, so a theme or a workout type changes with
+   nothing to load. It has a layer of its own, so scrolling never redraws it. */
+.app-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; will-change: transform;
+  --bg-lit: #fff; --bg-lit-a: .032; --bg-shade: #000; --bg-shade-dim: transparent; --bg-shade-a: .083; }
+.app-bg[data-look="color"] { --bg-lit: var(--acc); --bg-lit-a: .066; }
+:root[data-theme="light"] .app-bg { --bg-lit: #fff; --bg-lit-a: .07; --bg-shade-a: .07; }
+:root[data-theme="light"] .app-bg[data-look="color"] { --bg-shade: var(--acc); --bg-shade-dim: rgba(0, 0, 0, .28); --bg-shade-a: .118; }
+.app-bg i { position: absolute; inset: 0; }
+.app-bg .bg-lit { background: var(--bg-lit); opacity: var(--bg-lit-a); -webkit-mask: url(../img/facets-lit.png) 0 0 / 336px 336px; mask: url(../img/facets-lit.png) 0 0 / 336px 336px; }
+.app-bg .bg-shade { background: linear-gradient(var(--bg-shade-dim), var(--bg-shade-dim)), var(--bg-shade); opacity: var(--bg-shade-a); -webkit-mask: url(../img/facets-shade.png) 0 0 / 336px 336px; mask: url(../img/facets-shade.png) 0 0 / 336px 336px; }
+/* The glow comes from the top edge, and a little from the bottom one. */
+.app-bg .bg-glow { display: none; background: var(--acc); --glow-top: rgba(0, 0, 0, .15); --glow-low: rgba(0, 0, 0, .08);
+  -webkit-mask-image: radial-gradient(130% 46% at 50% -6%, var(--glow-top), transparent), radial-gradient(120% 34% at 50% 108%, var(--glow-low), transparent);
+  mask-image: radial-gradient(130% 46% at 50% -6%, var(--glow-top), transparent), radial-gradient(120% 34% at 50% 108%, var(--glow-low), transparent); }
+:root[data-theme="light"] .app-bg .bg-glow { --glow-top: rgba(0, 0, 0, .24); --glow-low: rgba(0, 0, 0, .14); }
+.app-bg[data-look="glow"] .bg-glow { display: block; }
 
 /* v0.61.3: the phone's storage is full and something didn't save. */
 .full-warning { flex-shrink: 0; display: flex; align-items: center; gap: 12px; margin: 8px 16px 0; padding: 10px 12px; background: var(--bg-surface); border: 2px solid var(--red-ink); border-radius: var(--radius); font-size: 14px; line-height: 1.4; color: var(--text-primary); }

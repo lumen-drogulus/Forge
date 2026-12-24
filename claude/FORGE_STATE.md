@@ -1,8 +1,8 @@
-# FORGE: current state (v0.62.4)
+# FORGE: current state (v0.63)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 24, 2026 (v0.62.4, cache v84). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 24, 2026 (v0.63, cache v85). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), and the new logo and pinned exercise notes (v0.62, December 23). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.62.4 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.63 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -647,6 +647,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.63 (triangles behind the app)
+
+- `#app-bg` sits behind everything (`z-index: -1`, fixed, its own layer, no taps) and never moves. `setBackdrop(look)` sets its `data-look`: `glow` in `renderHome()`, `color` in `renderWorkoutView()` (list, warm-up, exercises, recap), `gray` in `renderTab()` for Tracker, PRs and Settings. The color is `--acc`, which `setAppTone()` puts on `#app`, so call that first.
+- Only two small pictures: `img/facets-lit.png` and `img/facets-shade.png` say how strongly each triangle faces the light or away from it, with no color. `.app-bg` paints white, black or `--acc` through them (CSS masks), so a theme or a workout type changes with nothing to load. `claude/bg-src/build.js` draws them. Both are in `sw.js`.
+- `html` has no background any more, only `body`: with both, body's would cover the layer.
+- `paintStatusBar()` (was in `applyTheme()`) adds the glow's share of the color to `theme-color` on Home, or Android's status bar would end in a hard edge over it.
+- The quiz, the pop-ups and the PR celebration keep their own plain backgrounds.
+- Test: `tests/v063.spec.js`, contrast of text on the lightest and darkest triangle included.
 
 ### v0.62.4 (blur behind the sheets)
 

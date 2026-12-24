@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 24, 2026 · this PR is v0.62.4, cache v84 (main was v0.62.3)
+Last updated: December 24, 2026 · this PR is v0.63, cache v85 (main was v0.62.4)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -68,6 +68,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Timer only (Dec 24, v0.62.2): holds and carries take their time from the stopwatch. No seconds filled in, no picker until it has run; after that the time can be fixed. "It's one or the other. And I think timing it is the correct thing."
 - Button order on a move (Dec 24, v0.62.3): Tips, Demo, Note, Plates. "plates last". Note is last where a move has no Plates.
 - Blur behind sheets (Dec 24, v0.62.4): "Soft looks best", picked from a mockup of three strengths, with the sheets about 10% slower. Only the slide-up sheets, not the centred pop-ups.
+- Background (Dec 24, v0.63): faint cut-metal triangles, picked from mockups of eleven ("Plain, not strong"; the drift was "too much going on"). Home glows in the color of the workout it shows, a workout is tinted in its own color, "the no color for pages that don't have to do with that day". No setting for it.
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 
