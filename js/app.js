@@ -1377,10 +1377,24 @@ Store.saveActiveWorkout({
     const light = t === 'light' || (t === 'system' && !!LIGHT_QUERY && LIGHT_QUERY.matches);
     const root = document.documentElement;
     if (light) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
-    // The splash and the PR celebration are dark in both themes: so is the bar.
-    const darkOver = document.getElementById('splash') || document.querySelector('#pr-overlay.active');
+    paintStatusBar();
+  }
+  // Android paints the phone's status bar in this color, so it has to match the
+  // top of the page under it. On Home that is the glow (v0.63): the share of the
+  // workout's color in it is what .bg-glow has along the top edge.
+  // The splash and the PR celebration are dark in both themes: so is the bar.
+  const BAR_GLOW = { dark: 0.11, light: 0.17 };
+  function paintStatusBar() {
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', light && !darkOver ? '#D6DADF' : '#0E0F11');
+    if (!meta) return;
+    const darkOver = document.getElementById('splash') || document.querySelector('#pr-overlay.active');
+    const light = document.documentElement.getAttribute('data-theme') === 'light' && !darkOver;
+    const base = light ? '#D6DADF' : '#0E0F11';
+    const bg = document.getElementById('app-bg');
+    const acc = !darkOver && bg && bg.dataset.look === 'glow' ? getComputedStyle(bg).getPropertyValue('--acc').trim() : '';
+    if (!/^#[0-9a-f]{6}$/i.test(acc)) { meta.setAttribute('content', base); return; }
+    const part = (hex, i) => parseInt(hex.slice(i, i + 2), 16), k = BAR_GLOW[light ? 'light' : 'dark'];
+    meta.setAttribute('content', '#' + [1, 3, 5].map(i => Math.round(part(base, i) + (part(acc, i) - part(base, i)) * k).toString(16).padStart(2, '0')).join('').toUpperCase());
   }
   if (LIGHT_QUERY) {
     const follow = () => { if (themeSetting() === 'system') applyTheme(); };
@@ -1596,6 +1610,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.63', items: [
+      ['A background with some depth', 'Faint metal triangles instead of plain black or gray. Home glows in the color of your next workout, the workout itself is tinted in its color, and the other screens stay gray.'],
+    ] },
     { id: 'v0.62.4', items: [
       ['A softer background', 'When a panel slides up, like Tips or Plates, the screen behind it blurs a little. It clears as the panel goes down. The panels also move slightly slower.'],
     ] },
@@ -1843,7 +1860,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.62.4';
+  const APP_VERSION = 'v0.63';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2187,6 +2204,7 @@ Store.saveActiveWorkout({
     captureDraft();
     leaveHome();
     main.scrollTop = 0;
+    if (tab !== 'home') setBackdrop('gray');
     switch(tab) {
       case 'home': renderHome(main); break;
       case 'tracker': renderTracker(main); break;
@@ -2213,6 +2231,7 @@ Store.saveActiveWorkout({
     const workout = FORGE_DATA.workouts[day.id];
     const typeClass = toneClass(day);
     setAppTone(typeClass);
+    setBackdrop('glow');
     const isAlt = !state.workoutActive && !!state.pickedDayId;
     const exs = state.workoutActive ? activeExercises() : exercisesFor(workout, state.workoutSize);
 
@@ -2298,6 +2317,15 @@ Store.saveActiveWorkout({
     if (!app) return;
     app.classList.remove('power', 'hypertrophy', 'calisthenics', 'core', 'kettlebell');
     app.classList.add(tone);
+  }
+  // The triangles behind the app (v0.63): 'glow' on Home, in the color of the
+  // workout it shows; 'color' in a workout, warm-up to recap, in that workout's
+  // own; 'gray' on the screens that aren't about one day. The color itself comes
+  // from setAppTone(), so that goes first.
+  function setBackdrop(look) {
+    const bg = document.getElementById('app-bg');
+    if (bg) bg.dataset.look = look;
+    paintStatusBar();
   }
 
   // Which cycle slot lands on a day this many days from today. If today
@@ -2755,6 +2783,7 @@ Store.saveActiveWorkout({
     const main = document.getElementById('main-content');
     leaveHome();
     setAppTone(toneClass(activeDay()));
+    setBackdrop('color');
     switch(state.workoutPhase) {
       case 'overview': renderWorkoutOverview(main); break;
       case 'warmup': renderWarmup(main); break;

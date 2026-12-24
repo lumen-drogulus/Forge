@@ -119,7 +119,7 @@ test('the splash and the PR celebration stay dark in light mode, every colour in
   });
   const dark = ['#E6E8EB', '#0E0F11', '#4ADE80', '#22C3E6', '#F87171', '#F5A524'];
   expect(vars).toEqual([dark, dark]);
-  expect(await metaColor(page)).toBe('#D6DADF');                      // after the splash: light
+  expect(await metaColor(page)).toBe('#DBD1BF');                      // after the splash: light, with Home's glow in it (v0.63)
   await page.evaluate(() => { document.getElementById('pr-overlay').classList.add('active'); FORGE.setTheme('light'); });
   expect(await metaColor(page)).toBe('#0E0F11');                      // over the celebration: dark
 });
