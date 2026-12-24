@@ -1596,6 +1596,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.62.3', items: [
+      ['Plates is back on the end', 'On a move, the buttons now read Tips, Demo, Note, Plates. A move with no Plates button still ends with Note.'],
+    ] },
     { id: 'v0.62.2', items: [
       ['Timed moves use the timer', 'Carries, hangs, planks and other holds no longer open with a number already filled in. Tap the timer to start and again to stop, and that\u2019s your time. You can still fix it before you save.'],
     ] },
@@ -1837,7 +1840,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.62.2';
+  const APP_VERSION = 'v0.62.3';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3262,13 +3265,13 @@ Store.saveActiveWorkout({
         <button class="action-btn" onclick="window.open('${ex.video}', '_blank')">
           <i class="ti ti-player-play"></i> Demo
         </button>
+        <button class="action-btn" id="note-btn" onclick="FORGE.openNote()">
+          <i class="ti ti-pin"></i> Note
+        </button>
         ${!isBW && !bwMove && !isTimeMode && !ex.kb ? `
         <button class="action-btn" onclick="FORGE.openPlateCalc()">
           <i class="ti ti-barbell"></i> Plates
         </button>` : ''}
-        <button class="action-btn" id="note-btn" onclick="FORGE.openNote()">
-          <i class="ti ti-pin"></i> Note
-        </button>
       </div>
 
       <div class="stats-row ${typeClass}">
