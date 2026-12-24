@@ -1098,6 +1098,7 @@ button { font: inherit; color: inherit; }
 .hist-row.incline .hist-row-top { color: var(--text-secondary); }
 .load-bw { font-family: var(--font-mono); font-weight: 800; font-size: 56px; line-height: 1.15; color: var(--text-secondary); }
 .reps-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.reps-row[hidden], #stopwatch-again[hidden] { display: none; }
 .reps-input {
   width: 72px;
   background: none;

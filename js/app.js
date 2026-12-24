@@ -1596,6 +1596,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.62.2', items: [
+      ['Timed moves use the timer', 'Carries, hangs, planks and other holds no longer open with a number already filled in. Tap the timer to start and again to stop, and that\u2019s your time. You can still fix it before you save.'],
+    ] },
     { id: 'v0.62.1', items: [
       ['More room for a note', 'The box you type a move\u2019s note in is taller, so you can see all of it as you write.'],
     ] },
@@ -1834,7 +1837,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.62.1';
+  const APP_VERSION = 'v0.62.2';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2125,6 +2128,7 @@ Store.saveActiveWorkout({
     document.getElementById('main-content').addEventListener('input', (e) => {
       state.savedAt = null;
       if (['weight-input', 'reps-input', 'seconds-input'].includes(e.target.id)) numberGiven(e.target.id);
+      if (e.target.id === 'seconds-input') showFixedTime();
     });
 
     document.getElementById('main-content').addEventListener('scroll', updateScrollCue, { passive: true });
@@ -3191,19 +3195,22 @@ Store.saveActiveWorkout({
       : taken ? taken.reps
       : prog ? prog.reps
       : getDefaultReps(ex.reps);
-    const holdSeconds = isTimeMode ? (draft && draft.secs !== null ? draft.secs : editingSet ? editingSet.reps : (log.sets.length > 0 ? log.sets[log.sets.length - 1].reps : 30)) : 0;
-    const lastSeconds = isCarry ? carrySeconds(ex, log, editingSet, draft, prevSecs(ex.id, day.id)) : holdSeconds;
+    // v0.62.2: '' until the stopwatch has run, so a time nobody did is never there to log.
+    const secsValue = isTimeMode || isCarry ? secondsShown(ex, editingSet, draft) : '';
+    const swTime = !state.stopwatchRunning && secsValue !== '';
     const allSetsDone = currentSet >= numSets;
-    // Stopwatch and seconds box: dead hangs and planks alone, carries under the weight.
+    // The stopwatch: dead hangs and planks alone, carries under the weight. The
+    // seconds box under it is for fixing a time, so it waits until there is one.
     const timeRows = `
             <div class="stopwatch-widget ${state.stopwatchRunning ? 'running' : ''}" onclick="FORGE.toggleStopwatch()" id="stopwatch-widget" role="button" aria-label="Start or stop the stopwatch">
               <i class="ti ti-${state.stopwatchRunning ? 'player-stop' : 'player-play'} stopwatch-icon"></i>
-              <span class="stopwatch-time" id="stopwatch-display">${state.stopwatchRunning ? formatTime(state.stopwatchElapsed) : 'Tap to time'}</span>
+              <span class="stopwatch-time" id="stopwatch-display">${state.stopwatchRunning ? formatTime(state.stopwatchElapsed) : swTime ? formatTime(secsValue) : 'Tap to time'}</span>
+              <span class="load-label" id="stopwatch-again"${swTime ? '' : ' hidden'}>Start over</span>
             </div>
-            <div class="reps-row">
+            <div class="reps-row" id="seconds-row"${secsValue !== '' || editingSet ? '' : ' hidden'}>
               <button class="reps-adj" onclick="FORGE.adjSeconds(-5)" aria-label="Minus 5 seconds">−5</button>
               <label class="load-label" for="seconds-input">Seconds</label>
-              <input type="number" class="reps-input" id="seconds-input" value="${lastSeconds}" inputmode="numeric" enterkeyhint="done" placeholder="0">
+              <input type="number" class="reps-input" id="seconds-input" value="${secsValue}" inputmode="numeric" enterkeyhint="done" placeholder="0">
               <button class="reps-adj" onclick="FORGE.adjSeconds(5)" aria-label="Plus 5 seconds">+5</button>
             </div>
             <div class="load-need reps-need" id="reps-need" aria-live="polite" hidden></div>
@@ -3716,6 +3723,7 @@ Store.saveActiveWorkout({
     log.moreSets--;
     if (!log.moreSets) delete log.moreSets;
     stopTimer();
+    stopStopwatch();
     renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
   }
@@ -3729,7 +3737,7 @@ Store.saveActiveWorkout({
   // v0.61.1: an empty weight box on a loaded move asks for the weight instead
   // of logging 0. A typed 0 saves, and bodyweight moves never ask.
   // v0.61.3: nor is a weight below 0, or a set with no reps (or no seconds, on
-  // holds and carries). Typed 0s still save.
+  // holds and carries). Typed 0s still save, but not as a time (v0.62.2).
   function needsNumber() {
     const ask = (boxId, askId, bad, text) => {
       const input = document.getElementById(boxId), line = document.getElementById(askId);
@@ -3742,7 +3750,17 @@ Store.saveActiveWorkout({
     const none = v => v === '' || !(parseFloat(v) >= 0);
     return ask('weight-input', 'load-need', none, v => v === '' ? 'Enter the weight. No weight? Type 0.' : 'The weight can\u2019t be below 0.')
         || ask('reps-input', 'reps-need', none, () => 'Enter your reps.')
-        || ask('seconds-input', 'reps-need', none, () => 'Enter the seconds.');
+        || askTime(ask);
+  }
+  // v0.62.2: a timed set needs a time. Before the stopwatch has run there is no
+  // box to type in, so the line says how, also for someone who forgot to start it.
+  function askTime(ask) {
+    const row = document.getElementById('seconds-row'), line = document.getElementById('reps-need');
+    if (!row) return false;
+    if (!row.hidden) return ask('seconds-input', 'reps-need', v => !(parseInt(v) > 0), () => 'Enter the seconds.');
+    line.textContent = 'No time yet. Tap the timer to start it, and again to stop. Then you can fix the time.';
+    line.hidden = false;
+    return true;
   }
   function numberGiven(boxId) {
     const line = document.getElementById(boxId === 'weight-input' ? 'load-need' : 'reps-need');
@@ -3756,6 +3774,7 @@ Store.saveActiveWorkout({
     if (sameTap()) return;
     if (isCardio(ex)) { saveCardio(ex, log, null); return; }
     if (isBwMove(ex) && !bwCommit(ex)) return;   // a typed number needs + or − first
+    if (state.stopwatchRunning && (ex.timed || ex.trackMode === 'time')) finishStopwatch();   // Save is the stop (v0.62.2)
     if (needsNumber()) return;
     const isBW = ex.weightMode === 'bw';
 
@@ -3961,6 +3980,7 @@ Store.saveActiveWorkout({
     const log = state.activeWorkoutLog.exercises[state.currentExerciseIndex];
     log.completed = true;
     stopTimer();
+    stopStopwatch();   // v0.62.2: a running time belongs to this move, never the next
     state.editingSetIndex = null;
 
     // Move to next incomplete exercise or back to overview
@@ -4000,6 +4020,7 @@ Store.saveActiveWorkout({
       state.skippedExercises.push(state.currentExerciseIndex);
     }
     stopTimer();
+    stopStopwatch();
     state.editingSetIndex = null;   // v0.61.1: an open edit belongs to this move, never the next
     const nextIndex = findNextExercise();
     if (nextIndex !== -1 && nextIndex !== state.currentExerciseIndex) {
@@ -5643,21 +5664,14 @@ Store.saveActiveWorkout({
   }
 
   // ===== TIME-BASED EXERCISE HELPERS =====
-  // A carry's seconds box (v0.48): what's typed, the set being edited, this
-  // session's last walk, last session's, else 45 (the middle of 30-60s).
-  // Old rep-logged carries have no seconds, so they never seed it.
-  const CARRY_DEFAULT_SECS = 45;
-  function prevSecs(exerciseId, dayId) {
-    const exLog = lastExLog(exerciseId, dayId);
-    const timed = exLog ? exLog.sets.filter(x => typeof x.secs === 'number') : [];
-    return timed.length ? timed[timed.length - 1].secs : null;
-  }
-  function carrySeconds(ex, log, editingSet, draft, prev) {
+  // The time on a hold's or carry's screen: one kept from before a tab switch,
+  // or the set being edited. Else '': only the stopwatch puts one there
+  // (v0.62.2). A carry logged as reps before v0.48 has no time to show.
+  function secondsShown(ex, editingSet, draft) {
     if (draft && draft.secs !== null) return draft.secs;
-    if (editingSet) return typeof editingSet.secs === 'number' ? editingSet.secs : CARRY_DEFAULT_SECS;
-    const here = log.sets.filter(x => typeof x.secs === 'number');
-    if (here.length) return here[here.length - 1].secs;
-    return prev !== null ? prev : CARRY_DEFAULT_SECS;
+    if (!editingSet) return '';
+    if (ex.trackMode === 'time') return parseInt(editingSet.reps) || 0;
+    return typeof editingSet.secs === 'number' ? editingSet.secs : '';
   }
   function getTimePreviousData(exerciseId, dayId) {
     const exLog = lastExLog(exerciseId, dayId);
@@ -6380,28 +6394,47 @@ Store.saveActiveWorkout({
     const current = parseInt(input.value) || 0;
     input.value = Math.max(0, current + amount);
     numberGiven(input.id);
+    showFixedTime();
   }
 
   // ===== STOPWATCH =====
+  // v0.62.2: the only way to put a time on a hold or a carry. The seconds box
+  // shows once it has stopped, to fix the time if you tapped late.
+  // The second half of a double tap does nothing: it would start over and lose
+  // the time it just took.
+  const STOPWATCH_TAP_MS = 400;
+  let stopwatchTap = null;
   function toggleStopwatch() {
-    if (state.stopwatchRunning) {
-      stopStopwatch();
-      // Fill the seconds input with elapsed time — NO re-render, just update DOM directly
-      const input = document.getElementById('seconds-input');
-      if (input) input.value = state.stopwatchElapsed;
-      numberGiven('seconds-input');
-      // Reset widget appearance without rebuilding the page
-      const display = document.getElementById('stopwatch-display');
-      if (display) display.textContent = formatTime(state.stopwatchElapsed);
-      const widget = document.getElementById('stopwatch-widget');
-      if (widget) {
-        widget.classList.remove('running');
-        const icon = widget.querySelector('.stopwatch-icon');
-        if (icon) { icon.classList.remove('ti-player-stop'); icon.classList.add('ti-player-play'); }
-      }
-    } else {
-      startStopwatch();
+    const now = performance.now();
+    if (stopwatchTap !== null && now - stopwatchTap < STOPWATCH_TAP_MS) return;
+    stopwatchTap = now;
+    if (state.stopwatchRunning) finishStopwatch(); else startStopwatch();
+  }
+  // Stops, and puts the time in the box. No render: only these parts change,
+  // so a typed weight stays.
+  function finishStopwatch() {
+    stopStopwatch();
+    const input = document.getElementById('seconds-input');
+    if (input) input.value = state.stopwatchElapsed;
+    showSecondsRow(true);
+    numberGiven('seconds-input');
+    showFixedTime();
+    const widget = document.getElementById('stopwatch-widget');
+    if (widget) {
+      widget.classList.remove('running');
+      const icon = widget.querySelector('.stopwatch-icon');
+      if (icon) { icon.classList.remove('ti-player-stop'); icon.classList.add('ti-player-play'); }
     }
+  }
+  function showSecondsRow(on) {
+    const row = document.getElementById('seconds-row'), again = document.getElementById('stopwatch-again');
+    if (row) row.hidden = !on;
+    if (again) again.hidden = !on;
+  }
+  // The big time follows the box, so the screen never shows two times.
+  function showFixedTime() {
+    const input = document.getElementById('seconds-input'), display = document.getElementById('stopwatch-display');
+    if (input && display && !state.stopwatchRunning) display.textContent = formatTime(parseInt(input.value) || 0);
   }
 
   function startStopwatch() {
@@ -6416,6 +6449,16 @@ Store.saveActiveWorkout({
       const widget = document.getElementById('stopwatch-widget');
       if (widget && !widget.classList.contains('running')) widget.classList.add('running');
     }, 250);
+    // The last time is gone: this is a new one. A set being edited keeps its own.
+    const input = document.getElementById('seconds-input');
+    if (state.editingSetIndex === null) {
+      if (input) input.value = '';
+      showSecondsRow(false);
+    } else {
+      const again = document.getElementById('stopwatch-again');
+      if (again) again.hidden = true;
+    }
+    numberGiven('seconds-input');
     // Update UI immediately
     const display = document.getElementById('stopwatch-display');
     if (display) display.textContent = '0:00';

@@ -1,6 +1,7 @@
 // v0.57.3: Plank and Side Plank take Dead Bug's slots. Dead Bug stays in Add
 // exercise (More moves) and keeps its history.
 const { test, expect } = require('./no-splash');
+const { timeIt } = require('./timed');
 
 const SETTINGS = { bodyWeight: 190, workoutSize: 'light', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 
@@ -27,8 +28,9 @@ for (const [day, id, secs] of [['pull-a', 'plank', '30'], ['back-core', 'plank',
     expect(ids).toContain(id);
     expect(ids).not.toContain('dead-bug');
     await page.evaluate(i => FORGE.goToExercise(i), ids.indexOf(id));
-    await expect(page.locator('#seconds-input')).toHaveValue(secs);
+    await expect(page.locator('#stopwatch-display')).toHaveText('Tap to time');   // v0.62.2: no time until it's timed
     await page.screenshot({ path: `test-results/${day}.png` });
+    await timeIt(page, secs);
     await page.locator('button.save-set-btn').click();
     const set = await page.evaluate(i => JSON.parse(localStorage.getItem('forge_activeWorkout')).activeWorkoutLog.exercises[i].sets[0], ids.indexOf(id));
     expect(set.reps).toBe(Number(secs));

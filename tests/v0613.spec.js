@@ -2,6 +2,7 @@
 // the names carry the review ledger's or the full review's number where it has
 // one. The "layout" tests need a browser with layout.
 const { test, expect } = require('./no-splash');
+const { timeIt } = require('./timed');
 const { sayYes, sayNo } = require('./ask');
 const fs = require('fs');
 const path = require('path');
@@ -393,7 +394,7 @@ test('50: blank reps and blank seconds ask, and save nothing', async ({ page }) 
   await page.evaluate(() => FORGE.backToOverview());
   await page.evaluate(() => { FORGE.openAddSheet(); FORGE.addExercise('plank'); });
   await openMove(page, 'Plank');
-  await page.locator('#seconds-input').fill('');
+  await timeIt(page, '');
   await page.locator('#main-content button.save-set-btn').click();
   await expect(need(page)).toHaveText('Enter the seconds.');
   expect(await liveSets(page, 'plank')).toHaveLength(0);

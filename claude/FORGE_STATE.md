@@ -1,8 +1,8 @@
-# FORGE: current state (v0.62.1)
+# FORGE: current state (v0.62.2)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 23, 2026 (v0.62.1, cache v81). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 24, 2026 (v0.62.2, cache v82). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), and the new logo and pinned exercise notes (v0.62, December 23). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -32,7 +32,7 @@ Why the split (November 13): project docs can only be replaced whole and can't b
 
 ## Copies
 
-Main is on v0.62.1 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+Main is on v0.62.2 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
 
 Who gets updates (Jonny, December 16):
 
@@ -232,7 +232,7 @@ Fourteen moves carry `pair: true` (two dumbbells, log one): DB incline press, DB
 
 Weight box: first set opens on last time's heaviest set (`getPreviousExerciseData()`), later sets on the last set's weight.
 
-Reps box (v0.36): every new set opens on `getDefaultReps(ex.reps)`, the bottom of the target. Moves with no rep target carry the last set's count (their default of 8 is a placeholder). Editing a set shows its own reps. Timed moves carry seconds as before.
+Reps box (v0.36): every new set opens on `getDefaultReps(ex.reps)`, the bottom of the target. Moves with no rep target carry the last set's count (their default of 8 is a placeholder). Editing a set shows its own reps. Timed moves open with no time (v0.62.2).
 
 Plates (v0.36): opens loaded for the number in the weight box, heaviest first (45, 35, 25, 15, 10, 5 per side) on the bar already picked. `state.plateCalc.target` holds that number; a bar switch re-solves for it; tapping plates or Clear drops it. A weight the plates can't make shows "No exact match for X. Closest: A or B" in the day accent with A loaded; under the bar shows "lighter than the bar". USE writes the total back to the box. Plate sizes and bar labels are lb only. Hidden on `kb: true` moves (v0.37), as on bodyweight and timed moves.
 
@@ -279,10 +279,10 @@ Jonny's call (December 17): markers on the calendar instead of codes, tap a mark
 Farmer Carry and Suitcase Carry (`timed: true` in `MOVES`) log a timed walk: weight plus seconds, no reps. Jonny's reason: "40" reps (or yards, or steps) can't be counted mid-carry and every gym's route differs; he walks 4 laps of a set route per set, and a stopwatch covers any route.
 
 - Program text: "40 yd" became "30-60s" (farmer, PH-PPL Legs A) and "30-60s ea" (suitcase, PH-PPL Legs B, Back & Core, KB Full Body). The golden fixture changed in exactly those four `reps` fields plus `timed`.
-- Screen: the weight box (per hand on the farmer carry), then the same stopwatch and seconds box as dead hangs (`timeRows` in `renderExercise()`). Seconds open on this session's last walk, else last session's timed walk, else 45 (`carrySeconds()`, `CARRY_DEFAULT_SECS`). Old rep sets never seed it.
+- Screen: the weight box (per hand on the farmer carry), then the same stopwatch and seconds box as dead hangs (`timeRows` in `renderExercise()`). Since v0.62.2 there are no seconds until the stopwatch has run (see that release).
 - A set: `{ weight, entered, reps: 0, repsDisplay: '45s', display: '2×50 · 45s', secs: 45, perHand? }`. reps 0 so seconds stay out of rep totals and Load moved. `readSetLb()` reads the text as before (pair or free load), so history charts and trends rank carries by load across old and new sets; on kg the " · 45s" tail is kept.
 - Records: heavier wins; at the same load a longer walk wins, but only against another timed record, so an old rep-logged record ("2×50 × 40") holds until a heavier walk. Timed records carry `secs`, `reps: 0`, `e1rm: null`; `prSetDisplay()` reads them "2×50 · 45s".
-- Old history logged as reps is untouched and still reads "2×50 × 40". Editing an old rep set turns it into a timed set (it opens on 45 s).
+- Old history logged as reps is untouched and still reads "2×50 × 40". Editing an old rep set turns it into a timed set (its seconds box opens empty, v0.62.2).
 - Also fixed: `recordOfSet()` read sets through `readSet()`, which on kg (v0.45) converted the load, so a record rebuilt after an edit on kg stored kg numbers. It now reads `readSetLb()`.
 - Since v0.50 the carry demos say "Walk for time" with a seconds counter (`0:12 / 0:40`), from the round 3 source.
 - No other move uses distance as reps. Other non-rep targets are already time ("30s", "20-40s ea", "max time") or reps per side ("ea", "each leg"); the warm-up line "Lateral band walks, 10 steps each direction" is untracked text.
@@ -647,6 +647,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.62.2 (timed moves are timer only)
+
+- The six holds (`trackMode: 'time'`: dead hang, plank, side plank, superman, hollow hold, wall sit) and the two carries (`timed`) opened with a seconds box already filled in, so a set could log a time nobody did. Now `#seconds-row` stays hidden until the stopwatch stops, or a saved set is being edited. `secondsShown()` replaces `carrySeconds()`, `prevSecs()` and `CARRY_DEFAULT_SECS`.
+- `finishStopwatch()` puts the time in the box; `showFixedTime()` keeps the big clock equal to the box, so there is never a second number. Starting again clears the last time. "Start over" beside a stopped time says what a tap does, and a second tap within 400 ms does nothing.
+- Save set with no time asks (`askTime()`) and saves nothing. Save set while it runs stops it and logs that time. 0 seconds isn't a time.
+- Skip, Next exercise and Cancel extra set stop the stopwatch, so a running time can't land on the next move.
+- As before: a tab switch keeps a running or unsaved time, Back to the list and a reload don't. Stored sets, records, history and trend are unchanged.
+- Tests: `tests/v0622.spec.js`; `tests/timed.js` times a set the way a person does.
 
 ### v0.62.1 (a taller note box)
 
