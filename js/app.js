@@ -1596,6 +1596,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.62.4', items: [
+      ['A softer background', 'When a panel slides up, like Tips or Plates, the screen behind it blurs a little. It clears as the panel goes down. The panels also move slightly slower.'],
+    ] },
     { id: 'v0.62.3', items: [
       ['Plates is back on the end', 'On a move, the buttons now read Tips, Demo, Note, Plates. A move with no Plates button still ends with Note.'],
     ] },
@@ -1840,7 +1843,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.62.3';
+  const APP_VERSION = 'v0.62.4';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2037,6 +2040,15 @@ Store.saveActiveWorkout({
   function settleSheet(panel) {
     panel.style.transition = '';
     panel.style.transform = '';
+    fadeBackdrop('');
+  }
+  // v0.62.4: the blur behind a sheet follows the finger too. '' gives it back
+  // to the stylesheet, which fades it the rest of the way, in or out.
+  function fadeBackdrop(shown) {
+    const bd = document.getElementById('info-backdrop');
+    if (!bd) return;
+    bd.style.transition = shown === '' ? '' : 'none';
+    bd.style.opacity = shown;
   }
   function swipeMayStart(panel, e) {
     if (e.touches.length !== 1 || !panel.classList.contains('open') || panel.scrollTop > 0) return false;
@@ -2079,6 +2091,7 @@ Store.saveActiveWorkout({
       g.dy = dy;
       g.at = e.timeStamp;
       panel.style.transform = 'translateY(' + dy + 'px)';
+      fadeBackdrop(Math.max(0, 1 - dy / (panel.offsetHeight || 400)).toFixed(3));
     }, { passive: false });
     panel.addEventListener('touchend', e => {
       if (!g || !g.on) { g = null; return; }
@@ -7080,7 +7093,6 @@ Store.saveActiveWorkout({
 
     const panel = document.getElementById('info-panel');
     const content = document.getElementById('info-panel-content');
-    const backdrop = document.getElementById('info-backdrop');
 
     content.innerHTML = `
       <div class="info-panel-title">${ex.fullName || ex.name}</div>

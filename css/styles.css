@@ -64,7 +64,10 @@
      match the colour itself; the light theme below swaps them. */
   --text-soft: #C9CDD2;
   --bg-sheet: #14161A;
-  --scrim-sheet: rgba(4, 5, 6, 0.72);
+  --scrim-sheet: rgba(4, 5, 6, 0.72);   /* a phone with no blur */
+  --scrim-blur: rgba(4, 5, 6, 0.62);    /* v0.62.4: lighter, the blur does the rest */
+  --sheet-time: 0.31s;
+  --sheet-move: var(--sheet-time) cubic-bezier(.2, .8, .2, 1);
   --scrim: rgba(8, 9, 10, 0.92);
   --danger-line: #4A2626;
   --amber-ink: #F5A524; --cyan-ink: #22C3E6; --green-ink: #4ADE80; --violet-ink: #A78BFA; --rose-ink: #F472B6; --red-ink: #F87171; --gray-ink: #8A9099;
@@ -684,7 +687,7 @@ button { font: inherit; color: inherit; }
   border-top: var(--line-w) solid var(--border);
   padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
   transform: translateY(100%);
-  transition: transform 0.28s cubic-bezier(.2, .8, .2, 1);
+  transition: transform var(--sheet-move);
   z-index: 100;
   overflow-y: auto;
   max-width: 480px;
@@ -700,9 +703,25 @@ button { font: inherit; color: inherit; }
   inset: 0;
   background: var(--scrim-sheet);
   z-index: 99;
-  display: none;
+  /* v0.62.4: fades with the sheet, on the same clock. Closing, it stays until
+     the fade is over but takes no taps. Closed, it is hidden with no blur, so it
+     costs nothing. Only opacity moves: that runs smoothly on a slow phone. */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--sheet-move), visibility 0s var(--sheet-time), -webkit-backdrop-filter 0s var(--sheet-time), backdrop-filter 0s var(--sheet-time);
 }
-.info-panel-backdrop.open { display: block; }
+.info-panel-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--sheet-move);
+}
+@supports (backdrop-filter: blur(3px)) or (-webkit-backdrop-filter: blur(3px)) {
+  .info-panel-backdrop { background: var(--scrim-blur); }
+  .info-panel-backdrop.open { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+}
+@media (prefers-reduced-motion: reduce) { .info-panel, .info-panel-backdrop, .info-panel-backdrop.open { transition: none; } }
 .info-panel-handle { width: 36px; height: 4px; background: var(--border-light); margin: 0 auto 14px; }
 .info-panel-title {
   font-family: var(--font-display);
@@ -2041,6 +2060,7 @@ body.sandbox .header-date { display: none; }
   --text-faint: #50565F;
   --bg-sheet: #E4E7EA;
   --scrim-sheet: rgba(18, 20, 23, 0.38);
+  --scrim-blur: rgba(18, 20, 23, 0.34);
   --scrim: rgba(18, 20, 23, 0.55);
   --danger-line: #B87878;
   --amber-dark: #8F5700;
@@ -2057,7 +2077,7 @@ body.sandbox .header-date { display: none; }
 :root[data-theme="light"] .pr-overlay {
   color-scheme: dark;
   --box-w: 1px;
-  --bg-primary: #0E0F11; --bg-surface: #121417; --bg-card: #16181B; --bg-elevated: #1D2025; --rule: #23262B; --border: #2B2F35; --border-light: #3A3F46; --text-primary: #E6E8EB; --text-secondary: #B4BAC2; --text-muted: #A3A9B2; --text-faint: #4B5058; --amber: #F5A524; --amber-dark: #D48A12; --amber-light: #FFC266; --amber-glow: rgba(245, 165, 36, 0.13); --cyan: #22C3E6; --cyan-dark: #1596B3; --cyan-light: #5FD6EE; --cyan-glow: rgba(34, 195, 230, 0.13); --green: #4ADE80; --green-glow: rgba(74, 222, 128, 0.13); --violet: #A78BFA; --violet-glow: rgba(167, 139, 250, 0.16); --rose: #F472B6; --rose-glow: rgba(244, 114, 182, 0.14); --red: #F87171; --gray: #8A9099; --gray-glow: rgba(138, 144, 153, 0.16); --text-soft: #C9CDD2; --bg-sheet: #14161A; --scrim-sheet: rgba(4, 5, 6, 0.72); --scrim: rgba(8, 9, 10, 0.92); --danger-line: #4A2626; --amber-ink: #F5A524; --cyan-ink: #22C3E6; --green-ink: #4ADE80; --violet-ink: #A78BFA; --rose-ink: #F472B6; --red-ink: #F87171; --gray-ink: #8A9099; --amber-line: #F5A524; --cyan-line: #22C3E6; --green-line: #4ADE80; --violet-line: #A78BFA; --rose-line: #F472B6; --red-line: #F87171; --gray-line: #8A9099;
+  --bg-primary: #0E0F11; --bg-surface: #121417; --bg-card: #16181B; --bg-elevated: #1D2025; --rule: #23262B; --border: #2B2F35; --border-light: #3A3F46; --text-primary: #E6E8EB; --text-secondary: #B4BAC2; --text-muted: #A3A9B2; --text-faint: #4B5058; --amber: #F5A524; --amber-dark: #D48A12; --amber-light: #FFC266; --amber-glow: rgba(245, 165, 36, 0.13); --cyan: #22C3E6; --cyan-dark: #1596B3; --cyan-light: #5FD6EE; --cyan-glow: rgba(34, 195, 230, 0.13); --green: #4ADE80; --green-glow: rgba(74, 222, 128, 0.13); --violet: #A78BFA; --violet-glow: rgba(167, 139, 250, 0.16); --rose: #F472B6; --rose-glow: rgba(244, 114, 182, 0.14); --red: #F87171; --gray: #8A9099; --gray-glow: rgba(138, 144, 153, 0.16); --text-soft: #C9CDD2; --bg-sheet: #14161A; --scrim-sheet: rgba(4, 5, 6, 0.72); --scrim-blur: rgba(4, 5, 6, 0.62); --scrim: rgba(8, 9, 10, 0.92); --danger-line: #4A2626; --amber-ink: #F5A524; --cyan-ink: #22C3E6; --green-ink: #4ADE80; --violet-ink: #A78BFA; --rose-ink: #F472B6; --red-ink: #F87171; --gray-ink: #8A9099; --amber-line: #F5A524; --cyan-line: #22C3E6; --green-line: #4ADE80; --violet-line: #A78BFA; --rose-line: #F472B6; --red-line: #F87171; --gray-line: #8A9099;
   --acc-ink: var(--amber-ink); --acc-line: var(--amber-line);
 }
 /* light: a visible rest bar track, and sets still to do read as empty slots */
