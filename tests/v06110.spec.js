@@ -54,16 +54,11 @@ test('the video buttons, on the move and on its Tips, open the move\'s clip', as
   expect(await page.evaluate(() => window.opened)).toEqual([clip, clip]);
 });
 
-test('What\'s new says it, with no channel names', async ({ page }) => {
-  await page.goto('/seed.html');
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem('forge_seenRelease', JSON.stringify('v0.61.9'));
-    localStorage.setItem('forge_settings', JSON.stringify({ bodyWeight: 190, bwSet: true, program: { id: 'ph-ppl' } }));
-  });
-  await page.goto('/index.html');
-  const card = page.locator('#release-overlay');
-  await expect(card).toContainText('v0.61.10', { timeout: 15000 });
-  await expect(card).toContainText('New demo videos');
-  expect(await card.textContent()).not.toMatch(/Nuffield|Live Lean|OPEX|\u2014/);
+// Read from the source: What's new shows the last five releases, and this one
+// has been pushed off the end of that list (v0.62.4).
+test('What\'s new says it, with no channel names', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  const note = app.match(/\{ id: 'v0\.61\.10', items: \[([\s\S]*?)\n    \] \}/)[1];
+  expect(note).toContain('New demo videos');
+  expect(note).not.toMatch(/Nuffield|Live Lean|OPEX|\u2014/);
 });
