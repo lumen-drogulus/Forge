@@ -1,6 +1,7 @@
 // v0.52: the fix release from the Gemini review. One test (or a few) per fix,
 // named by the review point it covers.
 const { test, expect } = require('./no-splash');
+const { timeIt } = require('./timed');
 const { sayYes, sayOK } = require('./ask');
 const fs = require('fs');
 const path = require('path');
@@ -42,7 +43,7 @@ async function logFirst(page, w) {
   await page.locator('.wo-item').nth(1).click();
   if (await page.locator('#weight-input').count()) await page.locator('#weight-input').fill(String(w || 100));
   if (await page.locator('#reps-input').count()) await page.locator('#reps-input').fill('5');
-  if (await page.locator('#seconds-input').count()) await page.locator('#seconds-input').fill('30');
+  if (await page.locator('#seconds-row').count()) await timeIt(page, 30);
   await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
   await expect(page.locator('.set-indicator.done')).toHaveCount(1);
 }
@@ -344,7 +345,7 @@ test('38: a timed carry shows in its history by time', async ({ page }) => {
   await page.locator('.start-confirm').click();
   await page.locator('.wo-item', { hasText: 'Farmer Carry' }).click();
   await page.locator('#weight-input').fill('50');
-  await page.locator('#seconds-input').fill('52');
+  await timeIt(page, 52);
   await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
   await finish(page);
   await page.locator('.complete-btn').click();

@@ -1,6 +1,7 @@
 // Carries (v0.48): a set is a timed walk, weight plus seconds, no reps.
 // History logged as reps before v0.48 must read and rank exactly as before.
 const { test, expect } = require('./no-splash');
+const { timeIt } = require('./timed');
 
 const at = new Date(Date.now() - 86400000).toISOString();
 const OLD_FARMER = { weight: 50, entered: 50, reps: 40, repsDisplay: '40', display: '2×50 × 40', timestamp: 1, perHand: true };
@@ -44,7 +45,7 @@ test('a carry set is a timed walk: weight and seconds, no reps', async ({ page }
   await expect(page.locator('.exercise-params')).toContainText('30-60s');
   await expect(page.locator('#reps-input')).toHaveCount(0);
   await expect(page.locator('#weight-input')).toBeVisible();
-  await expect(page.locator('#seconds-input')).toHaveValue('45');      // the default
+  await expect(page.locator('#seconds-row')).toBeHidden();             // no time until it's timed
   // The stopwatch fills the seconds box, like dead hangs.
   await page.locator('#stopwatch-widget').click();
   await page.waitForTimeout(2300);
@@ -56,8 +57,9 @@ test('a carry set is a timed walk: weight and seconds, no reps', async ({ page }
   const [s] = await carrySets(page, 'farmer-carry');
   expect(s).toMatchObject({ weight: 50, entered: 50, reps: 0, repsDisplay: '52s', display: '2×50 · 52s', secs: 52, perHand: true });
   await expect(page.locator('.si-data').first()).toHaveText('2×50 · 52s');
-  // The next walk opens on this one's time and weight.
-  await expect(page.locator('#seconds-input')).toHaveValue('52');
+  // The next walk opens on this one's weight, and waits for its own time.
+  await expect(page.locator('#seconds-row')).toBeHidden();
+  await expect(page.locator('#stopwatch-display')).toHaveText('Tap to time');
   await expect(page.locator('#weight-input')).toHaveValue('50');
   // A record, read as a walk.
   const pr = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_prs'))['farmer-carry']);
@@ -86,22 +88,22 @@ test('old carries logged as reps read, rank and store exactly as before', async 
   expect(detail).toContain('45 × 40');
   expect(detail).not.toMatch(/40s/);
 
-  // In a workout: last time reads the old sets as logged; the seconds box
-  // doesn't take 40 reps as 40 seconds.
+  // In a workout: last time reads the old sets as logged, and 40
+  // reps never turn up as 40 seconds.
   await page.click('.nav-item[data-tab="home"]');
   await openCarry(page, 'Farmer Carry');
-  await expect(page.locator('#seconds-input')).toHaveValue('45');
+  await expect(page.locator('#seconds-input')).toHaveValue('');
   await expect(page.locator('#weight-input')).toHaveValue('50');
   await expect(page.locator('.stat-value.pr')).toHaveText('2×50 × 40');
   // Same load as the old record: the old record holds.
-  await page.locator('#seconds-input').fill('60');
+  await timeIt(page, 60);
   await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
   let pr = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_prs'))['farmer-carry']);
   expect(pr.reps).toBe(40);
   expect(pr.secs).toBeUndefined();
   // Heavier: a new record, as a walk.
   await page.locator('#weight-input').fill('55');
-  await page.locator('#seconds-input').fill('40');
+  await timeIt(page, 40);
   await page.locator('button.save-set-btn', { hasText: 'Save set' }).click();
   pr = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_prs'))['farmer-carry']);
   expect(pr).toMatchObject({ weight: 55, secs: 40 });
