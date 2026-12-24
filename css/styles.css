@@ -990,7 +990,7 @@ button { font: inherit; color: inherit; }
 .ex-note .ti { font-size: 15px; margin-top: 2.5px; color: var(--acc-ink); }
 .ex-note span { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 @media (max-height: 820px) { .ex-note span { -webkit-line-clamp: 1; } }   /* a short phone keeps Save set in reach */
-.note-input { height: auto; margin: 6px 0 0; padding: 10px 12px; line-height: 1.4; resize: none; }
+.add-search.note-input { height: auto; margin: 6px 0 0; padding: 10px 12px; line-height: 1.4; resize: none; }
 .note-help { margin: 8px 0 14px; }
 .note-help ~ .action-btn { margin-top: 8px; }
 

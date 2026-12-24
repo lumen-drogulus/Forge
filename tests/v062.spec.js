@@ -123,6 +123,31 @@ test('a long note stops at 140 characters, on one line, without cutting a charac
   expect(emoji).toMatch(/^Seat 3 \u{1F4AA}+$/u);   // whole ones only
 });
 
+test('the box is tall enough to read a full note while typing, and Save stays in reach (browser)', async ({ page }) => {
+  await seeded(page);
+  await bench(page);
+  await page.locator('#note-btn').click();
+  await expect(sheet(page)).toHaveClass(/\bopen\b/);
+  const long = 'Rack 2, hooks at 7. The one by the mirror has a bent hook and the safety pins stick, so skip it. Bring the thin mat and set the bench on 4 now.'.slice(0, 140);
+  await page.locator('#note-input').fill(long);
+  const box = await page.locator('#note-input').evaluate(el => ({ shown: el.clientHeight, text: el.scrollHeight, pad: parseFloat(getComputedStyle(el).paddingTop) }));
+  expect(box.shown).toBeGreaterThan(100);   // was 44 px in v0.62: the search box's height won
+  expect(box.text).toBeLessThanOrEqual(box.shown + 1);   // rounding
+  expect(box.pad).toBe(10);
+  await expect(page.locator('#note-save')).toBeInViewport({ ratio: 1 });
+});
+
+test('the note line reads out with one full stop, however the note ends', async ({ page }) => {
+  await seeded(page);
+  await bench(page);
+  await write(page, 'Seat 3');
+  await expect(page.locator('#ex-note')).toHaveAttribute('aria-label', 'Your note: Seat 3. Tap to edit');
+  await write(page, 'Seat 3.');
+  await expect(page.locator('#ex-note')).toHaveAttribute('aria-label', 'Your note: Seat 3. Tap to edit');
+  await write(page, 'Seat 3 or 4?');
+  await expect(page.locator('#ex-note')).toHaveAttribute('aria-label', 'Your note: Seat 3 or 4? Tap to edit');
+});
+
 test('writing a note leaves a weight that isn\'t saved yet alone', async ({ page }) => {
   await seeded(page);
   await bench(page);

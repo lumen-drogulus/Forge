@@ -1596,6 +1596,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.62.1', items: [
+      ['More room for a note', 'The box you type a move\u2019s note in is taller, so you can see all of it as you write.'],
+    ] },
     { id: 'v0.62', items: [
       ['Pin a note to a move', 'Seat height, or which of two machines you like: tap Note during a workout. It shows under the name every time you do that move, and it goes in your backups.'],
       ['New look', 'A new FORGE logo, with a new hammer strike when the app opens and when you set a record. Your home screen icon can take longer to change, or stay the old one.'],
@@ -1831,7 +1834,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.62';
+  const APP_VERSION = 'v0.62.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -7072,7 +7075,7 @@ Store.saveActiveWorkout({
   }
   function noteLine(ex) {
     const note = noteOf(ex.id);
-    return note ? `<button class="ex-note" id="ex-note" onclick="FORGE.openNote()" aria-label="Your note: ${noteEsc(note)}. Tap to edit"><i class="ti ti-pin"></i><span>${noteEsc(note)}</span></button>` : '';
+    return note ? `<button class="ex-note" id="ex-note" onclick="FORGE.openNote()" aria-label="Your note: ${noteEsc(note)}${/[.!?]$/.test(note) ? '' : '.'} Tap to edit"><i class="ti ti-pin"></i><span>${noteEsc(note)}</span></button>` : '';
   }
   function openNote() {
     if (!state.activeWorkoutLog) return;
@@ -7083,7 +7086,7 @@ Store.saveActiveWorkout({
     document.getElementById('info-panel-content').innerHTML = `
       <div class="info-panel-title">${ex.name}</div>
       <label class="load-label" for="note-input">Your note</label>
-      <textarea class="add-search note-input" id="note-input" rows="3" maxlength="${NOTE_MAX}" enterkeyhint="done" autocomplete="off"
+      <textarea class="add-search note-input" id="note-input" rows="4" maxlength="${NOTE_MAX}" enterkeyhint="done" autocomplete="off"
                 placeholder="Seat 3. The machine by the window is better."></textarea>
       <div class="load-need" id="note-full" role="alert" hidden>Not saved. This phone\u2019s storage is full. Free up some space, then tap Save again.</div>
       <div class="sheet-note note-help">Shows under the name every time you do this move, in every program.</div>
