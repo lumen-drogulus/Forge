@@ -109,7 +109,11 @@ test('the picker and the recap name each day distinctly', async ({ page }) => {
   await page.evaluate(() => FORGE.openPickerSheet());
   const ph = await page.locator('#info-panel-content .pick-name').allInnerTexts();
   for (const n of ['Heavy Push', 'Heavy Pull', 'Heavy Legs', 'Volume Push', 'Volume Pull', 'Volume Legs']) expect(ph).toContain(n);
-  expect(new Set(ph).size).toBe(ph.length);
+  // v0.64: every plan's workouts are listed, and three plans have a "Legs". The
+  // plan's name under each one tells them apart.
+  const rows = () => page.locator('#info-panel-content .pick-row').evaluateAll(els => els.map(e => e.querySelector('.pick-name').textContent + ' | ' + e.querySelector('.pick-sub').textContent.split(' · ')[0]));
+  const phRows = await rows();
+  expect(new Set(phRows).size).toBe(phRows.length);
   await page.evaluate(() => FORGE.dismissPanel());
   // The recap of a past day, from the calendar.
   await weekCell(page, Y).click();
@@ -125,7 +129,8 @@ test('the picker and the recap name each day distinctly', async ({ page }) => {
   await page.evaluate(() => FORGE.openPickerSheet());
   const fb = await page.locator('#info-panel-content .pick-name').allInnerTexts();
   for (const n of ['Squat Day', 'Deadlift Day', 'Leg Press Day']) expect(fb).toContain(n);
-  expect(new Set(fb).size).toBe(fb.length);
+  const fbRows = await rows();
+  expect(new Set(fbRows).size).toBe(fbRows.length);
 });
 
 test('the demo figure label shows just the move', async ({ page }) => {

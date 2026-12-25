@@ -31,6 +31,9 @@
 // Equipment is on each move (MOVES[id].equip, vocabulary in EQUIPMENT), not on
 // the slot, so a home-gym version of a day can be checked against what a gym has.
 //
+// Every day is also listed once in DAY_KINDS, below the programs: the picker
+// offers every workout in the app, whatever program a phone runs (v0.64).
+//
 // buildProgram() turns a program into the shapes the app has always read:
 // FORGE_DATA.cycleDays, .alternates, .workouts and .programName.
 
@@ -891,6 +894,28 @@ const PROGRAMS = {
   }
 
 };
+
+// ----- Every workout, by type (v0.64) -----
+// The picker on Home lists the person's own plan first, then every other day in
+// the app under these headings, in this order. Each day of each program goes in
+// exactly one; tests/v064.spec.js fails when one is missing or listed twice.
+const DAY_KINDS = [
+  { label: "Bodyweight", days: ["cal-full", "cal-push", "cal-pull", "cal-legs"] },
+  { label: "Full body", days: ["ulf-full", "fb3-a", "fb3-b", "fb3-c", "fbr-a", "fbr-b"] },
+  { label: "Upper body", days: ["ulf-upper", "ul-upper-a", "ul-upper-b"] },
+  { label: "Lower body and legs", days: ["ulf-lower", "ul-lower-a", "ul-lower-b", "rppl-legs", "arn-legs", "bro-legs", "legs-a", "legs-b"] },
+  { label: "Push", days: ["rppl-push", "push-a", "push-b"] },
+  { label: "Pull", days: ["rppl-pull", "pull-a", "pull-b"] },
+  { label: "Chest, back, shoulders, arms", days: ["arn-chest-back", "arn-delts-arms", "bro-chest", "bro-back", "bro-delts", "bro-arms"] },
+  { label: "Bonus", days: ["back-core", "kb-full"] }
+];
+
+// The name of the plan whose rotation a day is in. A bodyweight or bonus day is
+// in nobody's rotation, so it has none.
+function planOfDay(id) {
+  const p = Object.values(PROGRAMS).find(x => x.cycle.includes(id));
+  return p ? p.title || p.name : '';
+}
 
 // ----- Building -----
 
