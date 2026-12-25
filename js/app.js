@@ -1610,6 +1610,9 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.64', items: [
+      ['Pick any workout', 'Tap the workout\u2019s name on Home, by Swap. Your plan is listed first, then every other workout in FORGE, bodyweight ones included. It counts as that day\u2019s workout in your plan unless you switch that off before you start.'],
+    ] },
     { id: 'v0.63', items: [
       ['A background with some depth', 'Faint metal triangles instead of plain black or gray. Home glows in the color of your next workout, the workout itself is tinted in its color, and the other screens stay gray.'],
     ] },
@@ -1860,7 +1863,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.63';
+  const APP_VERSION = 'v0.64';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2025,7 +2028,10 @@ Store.saveActiveWorkout({
   let panelPushed = false;
 
   function showPanel(panelId) {
-    document.getElementById(panelId).classList.add('open');
+    const panel = document.getElementById(panelId);
+    // v0.64: a sheet opens at its top, not where a longer one before it was left.
+    if (!panel.classList.contains('open')) panel.scrollTop = 0;
+    panel.classList.add('open');
     document.getElementById('info-backdrop').classList.add('open');
     if (!panelPushed) {
       panelPushed = true;
@@ -2451,54 +2457,52 @@ Store.saveActiveWorkout({
     `;
   }
 
+  // v0.64: every workout in the app, on every program (Jonny, Dec 25: "Everyone
+  // should be able to pick from any workout. List their plan first, but show all
+  // the options."). Own plan first, the scheduled day on top, then the rest by
+  // type (DAY_KINDS in programs.js) with the plan each one comes from.
   function openPickerSheet() {
     const scheduled = nextDay();
-    const alts = FORGE_DATA.alternates || {};
-    const current = selectedDay().id;
+    const current = selectedDay();
+    const own = FORGE_DATA.cycleDays;
+    const isOwn = id => own.some(d => d.id === id);
 
     const row = (d, sub) => {
       const w = FORGE_DATA.workouts[d.id];
       const n = w ? exercisesFor(w, state.workoutSize).length : 0;
       const m = w ? minutesFor(w, state.workoutSize) : 0;
+      const on = d.id === current.id;
       return `
-        <button class="pick-row ${toneOf(d)} ${d.id === current ? 'selected' : ''}"
-                onclick="FORGE.pickDay('${d.id === scheduled.id && !state.pickedDayId ? 'scheduled' : d.id}')">
+        <button class="pick-row ${toneOf(d)} ${on ? 'selected' : ''}" data-day="${d.id}"
+                onclick="FORGE.pickDay('${d.id === scheduled.id ? 'scheduled' : d.id}')">
           <span class="pick-tone ${toneOf(d)}"></span>
           <span class="pick-body">
             <span class="pick-name">${d.name}</span>
             <span class="pick-sub">${sub} \u00b7 ${n} ex \u00b7 ~${m}m</span>
           </span>
-          ${d.id === current ? '<i class="ti ti-check"></i>' : ''}
+          ${on ? '<i class="ti ti-check"></i>' : ''}
         </button>`;
     };
-
-    const calis = Object.values(alts).filter(a => a.type === 'calisthenics');
-    const other = Object.values(alts).filter(a => a.type !== 'calisthenics');
+    const from = d => planOfDay(d.id) || (d.advancesByDefault === false ? 'Bonus' : d.label);
 
     document.getElementById('info-panel-content').innerHTML = `
       <div class="info-panel-title">Today's workout</div>
+      <div class="sheet-note pick-lead">Your plan first, then every other workout in FORGE.</div>
 
-      <div class="sheet-section-label">Scheduled</div>
-      ${row(scheduled, 'On the cycle')}
+      <div class="sheet-section-label">Your plan \u00b7 ${FORGE_DATA.program.name}</div>
+      ${row(scheduled, 'Scheduled')}
+      ${own.filter(d => d.id !== scheduled.id).map(d => row(d, 'Swap')).join('')}
 
-      ${calis.length ? `<div class="sheet-section-label">No gym</div>
-      ${calis.map(a => row(a, 'Bodyweight')).join('')}` : ''}
+      ${isOwn(current.id) ? '' : `<div class="sheet-section-label">Picked for today</div>
+      ${row(current, from(current))}`}
 
-      ${other.length ? `<div class="sheet-section-label">Extra</div>
-      ${other.map(a => row(a, a.advancesByDefault === false ? 'Bonus, does not advance' : 'Counts as the slot')).join('')}` : ''}
-
-      <div class="sheet-section-label">Other cycle days</div>
-      ${FORGE_DATA.cycleDays.filter(d => d.id !== scheduled.id).map(d => row(d, 'Out of order')).join('')}
-
-      ${calis.length || other.length ? `<div class="sheet-note">
-        Picking a bodyweight day still counts as <strong>${scheduled.name}</strong> by default,
-        so tomorrow serves the next workout in the cycle. Picking another cycle day is a swap:
-        <strong>${scheduled.name}</strong> comes next. Back &amp; Core and Kettlebell are bonuses and leave the cycle where it is.
-        Either way the toggle beside the picker overrides it before you start.
-      </div>` : `<div class="sheet-note">
-        Picking another cycle day is a swap: <strong>${scheduled.name}</strong> comes next.
-        The toggle beside the picker overrides it before you start.
-      </div>`}
+      <div class="pick-more">All other workouts</div>
+      <div class="sheet-note">Any of these counts as <strong>${scheduled.name}</strong>, so your plan moves on. The two under Bonus don\u2019t count. You can change that on Home before you start.</div>
+      ${DAY_KINDS.map(k => {
+        const days = k.days.filter(id => !isOwn(id)).map(dayById).filter(Boolean);
+        return days.length ? `<div class="sheet-section-label">${k.label}</div>
+      ${days.map(d => row(d, from(d))).join('')}` : '';
+      }).join('')}
     `;
     showPanel('info-panel');
   }

@@ -1,8 +1,8 @@
-# FORGE: current state (v0.63)
+# FORGE: current state (v0.64)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 24, 2026 (v0.63, cache v85). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 25, 2026 (v0.64, cache v86). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), and the new logo and pinned exercise notes (v0.62, December 23). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -117,7 +117,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 
 Cycle: Heavy Push (P1), Heavy Pull (B1), Heavy Legs (L1), Volume Push (P2), Volume Pull (B2), Volume Legs (L2); until v0.48 they were Push A to Legs B (ids push-a … legs-b unchanged). Heavy = power, Volume = hypertrophy. Older notes below use the old names. Rest is a calendar mark, not a slot.
 
-Alternates: Calisthenics Push (CP), Pull (CB), Legs (CL), Full Body (CF) count as the scheduled slot by default. Back & Core (C) and Kettlebell Full Body (KB, v0.37) are bonuses. The "Counts as" toggle overrides any of them.
+Alternates: Calisthenics Push (CP), Pull (CB), Legs (CL), Full Body (CF) count as the scheduled slot by default. Back & Core (C) and Kettlebell Full Body (KB, v0.37) are bonuses. The "Counts as" toggle overrides any of them. Since v0.64 the picker offers these and every other program's days on every program (see v0.64 below); `alternates` still lists them for PH-PPL only.
 
 Kettlebell Full Body: done at the gym with a full rack of bells. Light 5 moves (swings, goblet squat, single-arm press, row, floor press), Normal adds clean, front-rack reverse lunge, suitcase carry, Extended adds Turkish get-up and windmill. ~35 / 60 / 80 min. Log one bell.
 
@@ -187,7 +187,7 @@ Eight programs, all gym only. Day ids are unique across every program (logs and 
 - Restore keeps the phone's program and figure when the backup has none. Clear all data rebuilds PH-PPL in memory and shows the quiz.
 - Switching rebuilds in place (`applyProgram()` then `migrateCompletedDays()`, `refreshCycle()`), no reload. The new program starts at its first day unless its days were done before.
 - Tests: `tests/quiz.spec.js` (fresh phone and the five taps, the mapping, Skip, a v0.42 phone keeps PH-PPL with no quiz, switching keeps the calendar). The smoke tests now start as a PH-PPL phone (settings seeded, What's new suppressed).
-- Calendar key and the picker hide empty Alternates sections. The key's size minutes still describe PH-PPL (redesign coming).
+- The Calendar key hides empty Alternates sections (the picker did too until v0.64, when it began to list every workout). The key's size minutes still describe PH-PPL (redesign coming).
 
 ## data.js shape (v0.34, kb added v0.37, library v0.38, days moved out v0.42)
 
@@ -647,6 +647,16 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.64 (any workout, on any program)
+
+- Before, `openPickerSheet()` listed the active program's `cycleDays` and `alternates`. Seven of the eight programs have no alternates, so a person on one never saw the bodyweight, Back & Core or kettlebell days.
+- Now: the person's plan (scheduled day first), a Picked for today row when the pick is from elsewhere, then All other workouts by type. Nothing in the cycle, the log or the "Counts as" toggle changed: `applyProgram()` already built every day, and `startWorkout()` already stored `slotId`.
+- `DAY_KINDS` (programs.js) = the headings and the days under each. A new day must be added there or `tests/v064.spec.js` fails. `planOfDay(id)` = the name of the plan whose cycle has it, blank for a bodyweight or bonus day.
+- The note names the scheduled day. It says the two under Bonus don't count: keep `Bonus` in `DAY_KINDS` equal to the days marked `bonus: true` (tested).
+- Tapping the scheduled row always clears the pick. It used to store it as a swap when another day had been picked first, and Home then said "Swap" about the scheduled day itself.
+- `showPanel()` puts a sheet that is opening at its top. One panel holds every sheet, so a long list left scrolled down would have opened the next sheet half way.
+- Pick names repeat now ("Legs" is in three plans). The plan's name under each tells them apart, and day names within one plan are still unique.
 
 ### v0.63 (triangles behind the app)
 

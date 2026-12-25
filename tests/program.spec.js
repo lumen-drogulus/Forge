@@ -185,7 +185,7 @@ test('every preset builds under every quiz goal, and keeps reps from the goal', 
   const { FORGE_DATA, PROGRAMS, GOALS, QUIZ_GOALS, MOVES, applyProgram } = load();
   for (const [pid, p] of Object.entries(PROGRAMS)) {
     if (pid === 'ph-ppl') continue;
-    expect(p.alternates, pid).toEqual([]);   // gym presets: no swap-in days yet
+    expect(p.alternates, pid).toEqual([]);   // no days of their own to swap in; the picker offers every workout (v0.64)
     for (const q of QUIZ_GOALS) {
       const info = applyProgram({ id: pid, goal: q.id });
       expect(info.id).toBe(pid);
