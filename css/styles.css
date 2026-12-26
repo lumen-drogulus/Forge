@@ -980,7 +980,14 @@ button { font: inherit; color: inherit; }
 .order-list.sorting .wo-item { transition: transform 0.16s ease; }
 .order-list.sorting .wo-item.lifted { transition: none; position: relative; z-index: 2; opacity: 1; border-color: transparent; border-radius: calc(var(--radius) - 2px); background: var(--bg-sheet); box-shadow: 0 0 0 5px var(--bg-sheet), 0 0 0 6px var(--acc-line), 0 10px 22px 2px rgba(0, 0, 0, 0.5); }
 .order-list.sorting .lifted .wo-grip { cursor: grabbing; color: var(--acc-ink); }
-#order-done { margin-top: 14px; }
+/* v0.66.1: the how-to line above the list, and under it Done with what moved last. The bar stays in view while the list scrolls. */
+.order-how { font-size: var(--t14_5); line-height: 1.4; color: var(--text-secondary); }
+.info-panel .order-how { margin-top: 8px; }
+.order-list .wo-item { scroll-margin: 12px 0 130px; }
+.order-bar { position: sticky; bottom: 0; z-index: 3; margin-top: 14px; }
+.info-panel .order-bar { bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); margin: 6px -20px 0; padding: 8px 20px 12px; background: var(--bg-sheet); box-shadow: 0 0 0 2px var(--bg-sheet); }   /* no row shows through or under it, and no hairline at its edge */
+.order-msg { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; margin-bottom: 8px; padding: 3px 4px 3px 14px; background: var(--bg-sheet); border: var(--box-w) solid var(--border); border-radius: var(--radius); font-size: var(--t15); line-height: 1.25; font-weight: 500; color: var(--text-primary); }
+.order-msg span { min-width: 0; }
 #order-reset { margin-top: 8px; }
 #order-reset:disabled { opacity: 0.4; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1290,6 +1297,7 @@ button { font: inherit; color: inherit; }
 .up-next-label { flex-shrink: 0; }
 .up-next-name { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--d15); letter-spacing: calc(0.2px * var(--track)); color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .up-next-detail { flex-shrink: 0; }
+.up-next-detail.tight { word-spacing: -2.6px; }   /* v0.66.1: "each" got its space back, and the name keeps its room */
 /* v0.61.3: Cancel edit and Delete set, side by side under Update set. */
 .edit-row { display: flex; gap: 8px; }
 .edit-row .skip-btn { flex: 1; min-width: 0; }
@@ -1977,6 +1985,10 @@ body.sandbox .header-date { display: none; }
 }
 .add-ex-btn:active { background: var(--bg-elevated); }
 .add-ex-btn .ti { font-size: var(--i16); }
+.ov-pair { display: flex; gap: 8px; }   /* v0.66.1: Add exercise | Change order */
+.ov-pair .add-ex-btn { flex: 1 1 auto; width: auto; margin-top: 0; padding: 0 6px; white-space: nowrap; }
+@media (max-width: 340px) { .ov-pair { gap: 6px; } }
+@media (max-width: 389px) { .ov-pair .add-ex-btn { gap: 5px; letter-spacing: calc(1px * var(--track)); } }
 .added-tag { color: var(--text-secondary); background: var(--bg-elevated); }
 .wo-remove {
   flex-shrink: 0;
@@ -2139,6 +2151,8 @@ body.sandbox .header-date { display: none; }
 .main:has(.exercise-header){display:flex;flex-direction:column;padding-bottom:0}
 .main:has(.exercise-header)>*{flex-shrink:0}
 .main:has(.exercise-header)>.save-set-btn:last-child{position:sticky;bottom:0;z-index:2;margin-top:auto}
+.main-wrap:has(.main .order-bar){margin-bottom:8px}
+.main:has(.order-bar){padding-bottom:0}   /* Done in Change order sits where Save set does */
 }
 
 /* ===== PICK YOUR VIEW (v0.65) =====

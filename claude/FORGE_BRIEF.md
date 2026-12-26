@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 25, 2026 · main is v0.66, cache v88; phone check open
+Last updated: December 25, 2026 · main is v0.66.1, cache v89; phone check open
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -72,6 +72,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Any workout, any program (Dec 25, v0.64): "Everyone should be able to pick from any workout. List their plan first, but show all the options." A tester on a preset looked for the calisthenics days and couldn't find them; only PH-PPL listed them. The picker now has all 35 days on every program, the rest sorted by type with the plan's name under each. An exception to the freeze. A workout from another plan counts as that day's by default; Back & Core and Kettlebell stay bonuses.
 - EZ View (Dec 25, v0.65): a second look for easier reading, bigger text and rounder shapes, after two people found FORGE hard to read. "It's not two apps though, it's a single layout with two painted versions." Classic View stays the default. New people pick one on the first setup screen, people already using it on the What's new card, everyone in Settings under Appearance. An exception to the freeze, because he wants to hear which view people like: the feedback email asks and says which one is on. Every styling ruling for both views is in `claude/STYLE_RULES.md`.
 - Change order (Dec 25, v0.66): Home has Change order beside Change workout. Drag by the grip, or tap it for up and down; the order is kept for that workout until Reset order. The workout list has the same grips, for that day only. Sets are matched to their move, never to its place in the list ("We will need to change the way that works."). A main lift moved behind something lighter gets a note and is never blocked ("Note is fine."). An exception to the freeze.
+- Change order, second pass (Dec 25, v0.66.1): on the workout list the grips show only after Change order is tapped, because "it's too easy to grab and move when you might just want to scroll". A how-to line on both lists, and after each move what moved, with Undo.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
 - One link for everyone (Dec 25): "We are no longer updating the other copies." Everyone uses the main link. This replaces the rule that one copy waited for its own go.
