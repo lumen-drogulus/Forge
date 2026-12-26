@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 25, 2026 · this PR is v0.64, cache v86 (main was v0.63)
+Last updated: December 25, 2026 · this PR is v0.65, cache v87 (main was v0.64)
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -70,6 +70,8 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Blur behind sheets (Dec 24, v0.62.4): "Soft looks best", picked from a mockup of three strengths, with the sheets about 10% slower. Only the slide-up sheets, not the centred pop-ups.
 - Background (Dec 24, v0.63): faint cut-metal triangles, picked from mockups of eleven ("Plain, not strong"; the drift was "too much going on"). Home glows in the color of the workout it shows, a workout is tinted in its own color, "the no color for pages that don't have to do with that day". No setting for it.
 - Any workout, any program (Dec 25, v0.64): "Everyone should be able to pick from any workout. List their plan first, but show all the options." A tester on a preset looked for the calisthenics days and couldn't find them; only PH-PPL listed them. The picker now has all 35 days on every program, the rest sorted by type with the plan's name under each. An exception to the freeze. A workout from another plan counts as that day's by default; Back & Core and Kettlebell stay bonuses.
+- EZ View (Dec 25, v0.65): a second look for easier reading, bigger text and rounder shapes, after two people found FORGE hard to read. "It's not two apps though, it's a single layout with two painted versions." Classic View stays the default. New people pick one on the first setup screen, people already using it on the What's new card, everyone in Settings under Appearance. An exception to the freeze, because he wants to hear which view people like: the feedback email asks and says which one is on. Every styling ruling for both views is in `claude/STYLE_RULES.md`.
+- Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 
@@ -105,7 +107,9 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 | `js/logo.js`, `*.png` icons, the logo shapes in `index.html` | The logo and its hammer swing (v0.62). Built by `claude/logo-src/build.py`, never hand-edited |
 | `js/figures.js`, `js/moves.js`, `css/figures.css` | Animated form figures. Built output, never hand-edited |
 | `claude/figures-src/` | Figure source and generator (`build.py`) |
-| `css/styles.css`, `css/icons.css` | Look and icons |
+| `css/styles.css`, `css/icons.css` | Look and icons. Text sizes come from the size list near the top (v0.65) |
+| `css/ez.css` | EZ View: its own size list and shapes, loaded last (v0.65) |
+| `claude/STYLE_RULES.md` | The style rules for both views. Read before any change to a screen |
 | `sw.js` | Service worker (v0.61.1): the app opens from the copy on the phone, a new release downloads whole behind it and shows on the second open. Phones update only when `CACHE_VERSION` changes |
 | `manifest.json`, icons, `fonts/` | Install details and bundled fonts |
 | `tests/*.spec.js` | Playwright tests: smoke, backup, program, quiz, calendar, units, bodyweight, carry, v052 fixes, v053 progression and arm moves, one file per release since |

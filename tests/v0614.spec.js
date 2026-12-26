@@ -66,12 +66,12 @@ test('the button opens an email to FORGE with the subject and every question in 
   const lines = m.body.split('\r\n');
   expect(m.body.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);   // every line break is CR LF
   const asked = lines.filter(l => /^\d\. /.test(l));
-  expect(asked.map(l => l[0])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+  expect(asked.map(l => l[0])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);   // v0.65: which view do you like better
   asked.forEach(q => expect(lines[lines.indexOf(q) + 1]).toBe(''));   // a line to type on
   expect(asked[0]).toBe('1. FORGE detected that your phone is an iPhone. Is that correct, and which model is it?');
   // What the app fills in, and nothing else about the person.
   expect(lines[lines.length - 2]).toBe('Filled in by the app:');
-  expect(lines[lines.length - 1]).toMatch(/^FORGE v[\d.]+, Heavy Push, 3 moves, 3 sets, 60 min$/);
+  expect(lines[lines.length - 1]).toMatch(/^FORGE v[\d.]+, Classic View, Heavy Push, 3 moves, 3 sets, 60 min$/);
   expect(m.body).not.toMatch(/190|120|Mozilla/);   // no body weight, no lifts, no browser string
 });
 

@@ -97,7 +97,7 @@ test('a set typed in kg is stored in lb and reads back exactly', async ({ page }
   await page.locator('#weight-input').fill('100');
   await page.locator('.action-btn', { hasText: 'Plates' }).click();
   await expect(page.locator('.plate-per-side')).toHaveText('40 kg per side · 20 kg bar');
-  await expect(page.locator('#plate-panel .save-set-btn')).toHaveText(/USE 100 KG/);
+  await expect(page.locator('#plate-panel .save-set-btn')).toHaveText(/use 100 kg/i);
   await page.locator('#plate-panel .save-set-btn').click();
   await page.waitForTimeout(400);
   await page.locator('#reps-input').fill('5');

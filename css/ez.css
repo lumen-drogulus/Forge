@@ -1,0 +1,85 @@
+/* ===== EZ VIEW (v0.65) =====
+   The same app with a second coat of paint: bigger text, glass, no sharp angles.
+   On when <html> has data-view="ez" (applyTheme() in app.js, and the script in
+   index.html before the first frame). Loaded last, after figures.css.
+   Nothing here may hide, move or reorder anything: tests/v065.spec.js compares the
+   two views. The rules for both are in claude/STYLE_RULES.md. */
+@font-face{font-family:Rubik;font-weight:300 900;font-display:swap;src:url(../fonts/rubik-latin-variable.woff2) format('woff2')}
+
+/* 1. The list: every text size, in one place. A new screen picks these up by itself. */
+:root[data-view=ez]{
+--font-display:Rubik,sans-serif;--font-body:Rubik,sans-serif;--font-mono:Rubik,sans-serif;--track:0;--caps:none;--radius:16px;
+--t10:13px;--t11:14px;--t12:15px;--t13:16px;--t14:17px;--t14_5:17px;--t15:17.5px;--t16:18px;--t20:22px;--t26:26px;
+--d14:16px;--d15:17px;--d17:19px;--d18:20px;--d19:20px;--d20:21px;--d21:22px;--d24:24px;--d26:26px;--d30:28px;--d34:29px;--d40:36px;--d44:36px;--d46:37px;--d68:50px;
+--n16:18px;--n20:22px;--n22:23px;--n26:25px;--n34:36px;--n44:42px;--n48:50px;--n56:52px;--n64:60px;
+--i14:17px;--i14_5:17px;--i15:17px;--i16:19px;--i18:20px;--i20:23px;--i22:24px;--i26:28px;--i28:28px;
+--text-primary:#F2F3F5;--text-soft:#F2F3F5;--text-secondary:#D3D6DB;--text-muted:#D3D6DB;--text-faint:#9AA0A8;
+--glass:radial-gradient(110% 80% at 50% -12%,rgba(255,255,255,.36),rgba(255,255,255,.08) 62%,rgba(255,255,255,.04)),rgba(255,255,255,.07);
+--glass-edge:inset 0 1.5px 1px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.15),inset 0 -10px 14px -9px rgba(255,255,255,.34),0 6px 13px -6px rgba(0,0,0,.55);
+--pane:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.045));--pane-edge:inset 0 1px 1px rgba(255,255,255,.26),inset 0 0 0 1px rgba(255,255,255,.1);
+--well:rgba(0,0,0,.28);--well-edge:inset 0 2px 6px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.12);--track-bg:rgba(255,255,255,.18);
+--bg-sheet:#222428;--bg-elevated:rgba(255,255,255,.13);--bar:linear-gradient(#383B41,#222428);--rule:rgba(255,255,255,.13);--border:rgba(255,255,255,.2);--glow:1}
+:root[data-view=ez][data-theme=light]{
+--box-w:1px;--text-primary:#121417;--text-soft:#1C2025;--text-secondary:#333940;--text-muted:#3B414A;--text-faint:#50565F;
+--glass:radial-gradient(110% 80% at 50% -12%,#fff,rgba(255,255,255,.72) 62%,rgba(255,255,255,.55));
+--glass-edge:inset 0 1.5px 1px #fff,inset 0 0 0 1px rgba(60,70,84,.3),inset 0 -10px 14px -9px rgba(90,100,116,.26),0 6px 13px -7px rgba(40,48,60,.5);
+--pane:linear-gradient(rgba(255,255,255,.66),rgba(255,255,255,.4));--pane-edge:inset 0 1px 1px #fff,inset 0 0 0 1px rgba(60,70,84,.2);
+--well:rgba(255,255,255,.75);--well-edge:inset 0 2px 5px rgba(40,48,60,.22),inset 0 0 0 1px rgba(60,70,84,.3);--track-bg:rgba(40,48,60,.2);
+--bg-sheet:#ECEEF1;--bg-elevated:rgba(255,255,255,.85);--bar:linear-gradient(#F6F7F9,#DEE1E6);--rule:rgba(40,48,60,.2);--border:rgba(40,48,60,.3);--glow:.8}
+@media(max-width:389px){:root[data-view=ez]{--t12:14px;--t13:15px;--t14:16px;--t14_5:16px;--t15:16.5px;--t16:17px;--d14:15px;--d15:16px;--d17:18px;--d20:20px;--d21:21px;--d34:27px;--d46:33px;--d68:45px}}
+
+/* 2. The shapes: four kinds of thing, each painted once. */
+[data-view=ez] :is(.action-btn,.skip-btn,.back-btn,.info-panel-video-btn,.day-picker-btn,.counts-toggle,.calendar-nav-btn,.legend-key-btn,.sheet-del,.sheet-add,.start-cancel,.load-adj,.reps-adj,.rest-extend,.rest-timer-badge,.stopwatch-widget,.bw-sign-btn,.angle-btn,.plate-btn,.plate-bar-row .bw-btn,.hist-seg-btn,.hist-pill,.add-ex-btn,.quiz-opt,.rc-fb-btn,.rc-fb-addr button,.ffig-views button,.backup-nudge,.wo-num,.sandbox-pill){border-color:transparent;border-radius:99px;background:var(--glass);box-shadow:var(--glass-edge)}
+@supports (color:color-mix(in srgb,red 50%,blue)){[data-view=ez] :is(.start-btn,.save-set-btn,.warmup-done-btn,.complete-btn,.release-btn,.resume-btn,.wo-num.done){border-radius:99px;--c:var(--acc);background:radial-gradient(90% 70% at 50% -8%,rgba(255,255,255,.85),transparent 70%),linear-gradient(color-mix(in srgb,var(--c) 80%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 92%,#000));box-shadow:inset 0 2px 1.5px rgba(255,255,255,.9),inset 0 -12px 16px -8px rgba(255,255,255,.5),0 10px 20px -10px var(--c)}}
+[data-view=ez] :is(.warmup-card,.release-card,.rc-banner,.rc-feedback,.resume-card,.size-picker,.empty-state,.full-warning,.coach-why,.stats-row){border-color:transparent;border-radius:26px;background:var(--pane);box-shadow:var(--pane-edge)}
+[data-view=ez] :is(.set-indicator,.wk-day,.cal-day){border-color:transparent;border-radius:16px;background:var(--pane);box-shadow:var(--pane-edge)}[data-view=ez] .cal-day.empty{background:none;box-shadow:none}
+[data-view=ez] :is(.add-search,.add-select,.weight-input,.reps-input){border:0;border-radius:24px;background:var(--well);box-shadow:var(--well-edge)}
+
+@supports (color:color-mix(in srgb,red 50%,blue)){[data-view=ez] :is(.vib-toggle.on,.angle-btn.on,.hist-seg-btn.active,.plate-bar-row .bw-btn.active,.bw-sign.need .bw-sign-btn,.bw-sign-btn.on,.counts-toggle.on,.rest-timer:not(.active) .rest-timer-badge,.stopwatch-widget.running,.ffig-views button[aria-pressed=true],.set-indicator.current,.set-indicator.editing,.nav-item.active,.size-btn.active,.wk-day.today,.cal-day.today-ring,.wo-num.warmup){background:radial-gradient(110% 80% at 50% -12%,color-mix(in srgb,var(--acc) 40%,rgba(255,255,255,.75)),color-mix(in srgb,var(--acc) 27%,transparent) 62%,color-mix(in srgb,var(--acc) 21%,transparent));border-color:transparent;box-shadow:inset 0 1.5px 1px rgba(255,255,255,.8),inset 0 0 0 1.5px var(--acc-line);color:var(--text-primary)}}
+/* 3. The few parts with a shape of their own. */
+[data-view=ez] .app-bg i{display:none}
+/* Three backgrounds. Home (glow): two soft pools of the day's color at the sides, the top edge stays dark.
+   A workout (color): the day's color falls from the top edge. Everything else (gray): Home's pools in gray.
+   Placed by the screen, not in fixed pixels, so a short phone looks the same as a tall one. */
+@supports (color:color-mix(in srgb,red 50%,blue)){[data-view=ez] .app-bg{--g:#8A9099;--a:26%;background:radial-gradient(62% 30% at 104% 40%,color-mix(in srgb,var(--g) calc(var(--a)*var(--glow)),transparent),transparent),radial-gradient(70% 30% at -4% 80%,color-mix(in srgb,var(--g) calc(var(--a)*.8*var(--glow)),transparent),transparent)}}
+[data-view=ez] .app-bg[data-look=glow]{--g:var(--acc);--a:32%}
+@supports (color:color-mix(in srgb,red 50%,blue)){[data-view=ez] .app-bg[data-look=color]{--g:var(--acc);background:radial-gradient(130% 48% at 50% -6%,color-mix(in srgb,var(--g) calc(40%*var(--glow)),transparent),transparent),radial-gradient(120% 34% at 50% 108%,color-mix(in srgb,var(--g) calc(26%*var(--glow)),transparent),transparent)}}
+[data-view=ez] :is(.home-dock,.bottom-nav){background:none;border-color:transparent}
+[data-view=ez] .bottom-nav{margin:0 12px calc(8px + env(safe-area-inset-bottom,0px));padding:4px;border:0;border-radius:34px;background:var(--bar);box-shadow:var(--glass-edge)}
+[data-view=ez] :is(.nav-item,.size-btn){border-radius:28px}[data-view=ez] .size-btn{border-color:transparent}
+[data-view=ez] :is(.info-panel){border-color:transparent;border-radius:34px 34px 0 0;box-shadow:inset 0 1.5px 1px rgba(255,255,255,.45)}
+[data-view=ez] .release-overlay .release-card{background:var(--bg-sheet);border-radius:34px}
+[data-view=ez] :is(.quiz-opt,.sheet-add,.backup-nudge){border-radius:28px}
+[data-view=ez] :is(.rest-bar,.rest-bar-fill,.rc-bar,.rc-bar>div,.quiz-dot,.ex-progress span){border-radius:9px}
+[data-view=ez] :is(.rest-bar,.ex-progress span:not(.done,.current),.quiz-dot:not(.on)){background:var(--track-bg)}
+[data-view=ez] :is(.cal-code,.primer-tag,.finisher-tag,.rc-pr,.rc-added,.plate-viz-plate,.key-cell){border-radius:8px}
+[data-view=ez] .stats-row{padding:0 4px 0 14px}
+[data-view=ez] .ffig-box{width:calc(100% + 16px);max-width:none;margin:0 -8px;padding:8px;box-sizing:border-box;aspect-ratio:1/1;border:0;border-radius:26px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+[data-view=ez] .ffig .corner{stroke-linejoin:round;stroke-linecap:round;stroke-width:1.6}
+[data-view=ez] .ffig .chrome{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:11px;letter-spacing:.2px;fill:var(--text-secondary)}
+[data-view=ez] .ffig .lbl{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:12px;letter-spacing:.2px;fill:var(--text-secondary)}
+[data-view=ez] .ffig .lbl.on{fill:var(--acc-ink)}
+[data-view=ez] .ffig-tempo{margin-top:12px}
+[data-view=ez] .ffig-tempo .bar{height:6px;border-radius:9px}
+[data-view=ez] .ffig-tempo .bar b{border-radius:9px}
+[data-view=ez] .ffig-tempo .lab{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:16px;letter-spacing:0;text-transform:none;color:var(--text-secondary);white-space:normal;overflow:visible;padding-right:2px;line-height:1.2}
+
+[data-view=ez] :is(.si-label,.si-data){line-height:1.2;letter-spacing:0;font-weight:500}[data-view=ez] .set-indicator{padding:0 6px;height:48px}[data-view=ez] .set-indicator.current{flex-grow:1.35}
+[data-view=ez] :is(.vib-toggle,.exercise-actions .action-btn){white-space:nowrap;padding-left:6px;padding-right:6px;letter-spacing:0}[data-view=ez] .exercise-actions .action-btn{flex:1 1 auto;gap:4px}
+[data-view=ez] .stat-label{letter-spacing:0;font-size:var(--t13)}[data-view=ez] .stat-detail{font-size:var(--t13);font-weight:400}
+[data-view=ez] .up-next-name{font-size:14px;font-weight:500;letter-spacing:-.35px}[data-view=ez] .up-next-preview{gap:5px;font-size:14px}[data-view=ez] .exercise-day-label{font-size:14px;letter-spacing:-.1px}
+@media(max-width:389px){[data-view=ez] .up-next-name{font-size:14px}[data-view=ez] .up-next-preview{font-size:13px}[data-view=ez] .stats-row{padding-left:10px}[data-view=ez] .stat-detail{font-size:14px}}
+[data-view=ez] .program-goals .action-btn{white-space:normal}[data-view=ez] .plate-sizes>.settings-k{flex-basis:100%}
+[data-view=ez] .pr-tap .pr-item-name{white-space:normal;line-height:1.2}
+[data-view=ez] .wk-day{gap:2px}[data-view=ez] .wk-dow{line-height:1.1}[data-view=ez] .ex-progress{gap:4px}[data-view=ez] .ex-progress span{height:5px}
+[data-view=ez] .set-indicator.current .si-label{color:var(--text-primary)}
+[data-view=ez] .mt-name{font-size:16px}
+[data-view=ez] .mt-name-text{white-space:normal;line-height:1.15;padding:3px 0}
+[data-view=ez] :is(.quiz-back,.quiz-skip){white-space:nowrap;flex-shrink:0}
+[data-view=ez] .quiz-opts .quiz-opt{border-radius:28px;padding-left:18px;padding-right:18px}[data-view=ez] .add-filters .add-select{letter-spacing:-.4px;padding:0 4px 0 10px}
+[data-view=ez] .add-filters .add-select:first-child{flex-grow:1.35}
+@media(max-width:389px){[data-view=ez] .exercise-actions:has(.action-btn:nth-child(4)) .action-btn{font-size:14px;gap:3px;padding:0 5px}[data-view=ez] .exercise-actions:has(.action-btn:nth-child(4)) .ti{font-size:15px}}
+/* Dark, Light and Match phone size to their words. */
+[data-view=ez] #theme-pick .action-btn{flex:1 1 auto;width:auto;padding:0 10px}
+/* 4. Locked: the opening logo and the PR celebration look the same in every view. */
+[data-view=ez] :is(.splash,.pr-overlay){--font-display:'Barlow Condensed','Arial Narrow',sans-serif;--font-body:'Barlow','Helvetica Neue',Arial,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--text-primary:#E6E8EB;--text-secondary:#B4BAC2;--text-muted:#A3A9B2}

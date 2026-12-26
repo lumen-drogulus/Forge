@@ -11,10 +11,16 @@ async function waitSplash(page) {
 // v0.55: About you (age, body weight) comes after the figure; it is filled
 // with 45 and 190 lb unless the test fills it itself.
 async function answer(page, labels) {
+  await pickView(page);
   for (const [i, l] of labels.entries()) {
     await page.locator('.quiz-opt', { has: page.locator('.quiz-opt-label', { hasText: new RegExp('^' + l + '$', 'i') }) }).click();
     if (i === 0) await aboutYou(page, 45, 190);
   }
+}
+// v0.65: setup opens with Pick your view. A retake doesn't have it.
+async function pickView(page) {
+  await expect(page.locator('#quiz-title')).toBeVisible();
+  if (await page.locator('#view-go').count()) await page.locator('#view-go').click();
 }
 async function aboutYou(page, age, bw) {
   await expect(page.locator('#quiz-age')).toBeVisible();
@@ -180,6 +186,7 @@ test('the result offers the suggestion or a pick from the list', async ({ page }
 test('About you saves age and body weight, and Settings shows both', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
+  await pickView(page);
   await page.getByRole('button', { name: 'Male', exact: true }).click();
   await expect(page.locator('#quiz-title')).toHaveText('About you');
   await page.locator('#quiz-age').fill('52');
@@ -201,6 +208,7 @@ test('About you saves age and body weight, and Settings shows both', async ({ pa
 test('About you in kg saves lb behind it and switches the app to kg', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
+  await pickView(page);
   await page.getByRole('button', { name: 'Female', exact: true }).click();
   await page.locator('#quiz-age').fill('41');
   await page.locator('#quiz-unit button', { hasText: 'kg' }).click();
@@ -221,6 +229,7 @@ test('About you in kg saves lb behind it and switches the app to kg', async ({ p
 test('About you refuses an age or body weight that makes no sense, and asks again', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
+  await pickView(page);
   await page.getByRole('button', { name: 'Male', exact: true }).click();
   await page.locator('#quiz-age').fill('7');
   await page.locator('#quiz-bw').fill('190');

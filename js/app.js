@@ -1059,6 +1059,10 @@ Store.saveActiveWorkout({
     return exp === 'new' ? 'ul4' : 'rppl';
   }
 
+  // v0.65: which view comes first, so the rest of setup is already in it. A
+  // retake skips it: the switch is in Settings, under Appearance.
+  const VIEW_STEP = { key: 'view', view: true, title: 'Pick your view', sub: 'Swipe to compare. You can switch any time in Settings.' };
+  const quizSteps = () => state.quiz && state.quiz.retake ? QUIZ_STEPS : [VIEW_STEP].concat(QUIZ_STEPS);
   const QUIZ_STEPS = [
     { key: 'figure', title: 'Who\u2019s training?', sub: 'Picks the figure that demonstrates each move. You can change it in Settings.',
       opts: [['male', 'Male', ''], ['female', 'Female', '']] },
@@ -1093,7 +1097,7 @@ Store.saveActiveWorkout({
     const el = document.getElementById('quiz-overlay');
     if (!el || !state.quiz) return;
     const q = state.quiz;
-    const total = QUIZ_STEPS.length + 1;
+    const total = quizSteps().length + 1;
     // v0.61.1: with a program already running, the way out changes nothing.
     // Skip (Full Body 3) is only for a phone that has none.
     const leave = q.retake ? '<button class="quiz-skip" onclick="FORGE.quizCancel()">Cancel</button>'
@@ -1120,8 +1124,16 @@ Store.saveActiveWorkout({
           <button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>
           <span class="quiz-note">Change it any time in Settings.</span>
         </div>`;
-    } else if (q.step < QUIZ_STEPS.length && QUIZ_STEPS[q.step].about) {
-      const st = QUIZ_STEPS[q.step];
+    } else if (q.step < quizSteps().length && quizSteps()[q.step].view) {
+      const st = quizSteps()[q.step];
+      body = `
+        <h2 class="release-title" id="quiz-title">${st.title}</h2>
+        <p class="quiz-sub">${st.sub}</p>
+        ${viewPickerHtml()}
+        <button class="release-btn" id="view-go" onclick="FORGE.quizView()"><span id="view-go-name"></span> <i class="ti ti-arrow-right"></i></button>
+        <div class="quiz-foot"><span></span>${leave}</div>`;
+    } else if (q.step < quizSteps().length && quizSteps()[q.step].about) {
+      const st = quizSteps()[q.step];
       const a = q.answers;
       const u = a.unit === 'kg' ? 'kg' : 'lb';
       const ub = (k, label) => `<button class="action-btn vol-test vib-toggle${u === k ? ' on' : ''}" onclick="FORGE.quizUnit('${k}')" aria-pressed="${u === k}">${label}</button>`;
@@ -1144,8 +1156,8 @@ Store.saveActiveWorkout({
           <button class="quiz-back" onclick="FORGE.quizBack()"><i class="ti ti-chevron-left"></i> Back</button>
           ${leave}
         </div>`;
-    } else if (q.step < QUIZ_STEPS.length) {
-      const st = QUIZ_STEPS[q.step];
+    } else if (q.step < quizSteps().length) {
+      const st = quizSteps()[q.step];
       body = `
         <h2 class="release-title" id="quiz-title">${st.title}</h2>
         ${st.sub ? `<p class="quiz-sub">${st.sub}</p>` : ''}
@@ -1177,12 +1189,23 @@ Store.saveActiveWorkout({
         </div>`;
     }
     el.innerHTML = `<div class="release-card quiz-card"><div class="quiz-dots">${dots}</div>${body}</div>`;
+    openViewSlider();
+  }
+  // The rest of setup shows in the view picked here. Saved with the program, so a
+  // setup left halfway starts over from the default.
+  function quizView() {
+    const q = state.quiz;
+    if (!q) return;
+    q.answers.view = VIEWS[viewSlideAt()][0];
+    q.step++;
+    applyTheme();
+    renderQuiz();
   }
 
   function quizAnswer(i) {
     const q = state.quiz;
-    if (!q || q.step >= QUIZ_STEPS.length) return;
-    const st = QUIZ_STEPS[q.step];
+    if (!q || q.step >= quizSteps().length) return;
+    const st = quizSteps()[q.step];
     q.answers[st.key] = st.opts[i][0];
     q.step++;
     renderQuiz();
@@ -1236,6 +1259,7 @@ Store.saveActiveWorkout({
   }
   // Saves the About you answers, if given, before the program is set.
   function quizSaveAbout(a) {
+    if (a && a.view) { const s = Store.getSettings(); s.view = a.view; Store.saveSettings(s); applyTheme(); }
     if (!a || !(a.age > 0) || !(a.bodyWeight > 0)) return;
     const settings = Store.getSettings();
     settings.age = a.age;
@@ -1250,7 +1274,7 @@ Store.saveActiveWorkout({
   function quizBack() {
     const q = state.quiz;
     if (!q) return;
-    if (QUIZ_STEPS[q.step] && QUIZ_STEPS[q.step].about) quizKeepTyped();
+    if (quizSteps()[q.step] && quizSteps()[q.step].about) quizKeepTyped();
     if (q.picking) q.picking = false;          // back from the list to the suggestion
     else if (q.step > 0) q.step--;
     renderQuiz();
@@ -1377,13 +1401,61 @@ Store.saveActiveWorkout({
     const light = t === 'light' || (t === 'system' && !!LIGHT_QUERY && LIGHT_QUERY.matches);
     const root = document.documentElement;
     if (light) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
+    if (viewSetting() === 'ez') root.setAttribute('data-view', 'ez'); else root.removeAttribute('data-view');
     paintStatusBar();
+  }
+
+  // ===== CLASSIC VIEW AND EZ VIEW (v0.65) =====
+  // One layout, two coats of paint. Classic is the default; EZ View (css/ez.css)
+  // has bigger text and rounder shapes and may not move or hide anything. Picked
+  // first thing in setup, on the v0.65 What's new card, or in Settings.
+  const VIEWS = [['classic', 'Classic View'], ['ez', 'EZ View']];
+  function viewSetting() {
+    // In setup the pick shows at once; it is saved when setup ends.
+    const v = (state.quiz && state.quiz.answers.view) || Store.getSettings().view;
+    return v === 'ez' ? 'ez' : 'classic';
+  }
+  function viewPickerHtml() {
+    return `
+        <div class="view-tabs">${VIEWS.map(([k, name], i) => `<button class="action-btn vib-toggle" onclick="FORGE.viewSlide(${i})">${name}</button>`).join('')}</div>
+        <div class="view-slider" id="view-slider" onscroll="FORGE.viewSlid()">${VIEWS.map(([k, name]) => `<img src="img/view-${k}.webp" alt="A workout in ${name}">`).join('')}</div>`;
+  }
+  // Opens on the view in use, so tapping straight through changes nothing.
+  function openViewSlider() {
+    if (!document.getElementById('view-slider')) return;
+    viewSlide(VIEWS.findIndex(v => v[0] === viewSetting()), true);
+    viewSlid();
+  }
+  function viewSlide(i, atOnce) {
+    const s = document.getElementById('view-slider'), pic = s && s.children[i];
+    if (pic) s.scrollTo({ left: pic.offsetLeft - s.offsetLeft - (s.clientWidth - pic.offsetWidth) / 2, behavior: atOnce ? 'instant' : 'smooth' });
+  }
+  function viewSlideAt() {
+    const s = document.getElementById('view-slider');
+    if (!s) return 0;
+    const box = s.getBoundingClientRect(), mid = box.left + box.width / 2;
+    const off = [...s.children].map(p => { const r = p.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - mid); });
+    return off[1] < off[0] ? 1 : 0;
+  }
+  // The picture in the middle is the one the button picks.
+  function viewSlid() {
+    const i = viewSlideAt(), name = document.getElementById('view-go-name');
+    document.querySelectorAll('.view-tabs button').forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-pressed', String(k === i)); });
+    if (name) name.textContent = 'Use ' + VIEWS[i][1];
+  }
+  function setView(v) {
+    const settings = Store.getSettings();
+    settings.view = v === 'ez' ? 'ez' : 'classic';
+    Store.saveSettings(settings);
+    applyTheme();
+    if (state.currentTab === 'settings') redrawSettingsInPlace();
   }
   // Android paints the phone's status bar in this color, so it has to match the
   // top of the page under it. On Home that is the glow (v0.63): the share of the
   // workout's color in it is what .bg-glow has along the top edge.
   // The splash and the PR celebration are dark in both themes: so is the bar.
   const BAR_GLOW = { dark: 0.11, light: 0.17 };
+  const BAR_GLOW_EZ = { dark: 0.35, light: 0.28 };
   function paintStatusBar() {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) return;
@@ -1391,9 +1463,11 @@ Store.saveActiveWorkout({
     const light = document.documentElement.getAttribute('data-theme') === 'light' && !darkOver;
     const base = light ? '#D6DADF' : '#0E0F11';
     const bg = document.getElementById('app-bg');
-    const acc = !darkOver && bg && bg.dataset.look === 'glow' ? getComputedStyle(bg).getPropertyValue('--acc').trim() : '';
+    // v0.65: in EZ View it is the workout that glows along the top edge, not Home.
+    const ez = document.documentElement.getAttribute('data-view') === 'ez';
+    const acc = !darkOver && bg && bg.dataset.look === (ez ? 'color' : 'glow') ? getComputedStyle(bg).getPropertyValue('--acc').trim() : '';
     if (!/^#[0-9a-f]{6}$/i.test(acc)) { meta.setAttribute('content', base); return; }
-    const part = (hex, i) => parseInt(hex.slice(i, i + 2), 16), k = BAR_GLOW[light ? 'light' : 'dark'];
+    const part = (hex, i) => parseInt(hex.slice(i, i + 2), 16), k = (ez ? BAR_GLOW_EZ : BAR_GLOW)[light ? 'light' : 'dark'];
     meta.setAttribute('content', '#' + [1, 3, 5].map(i => Math.round(part(base, i) + (part(acc, i) - part(base, i)) * k).toString(16).padStart(2, '0')).join('').toUpperCase());
   }
   if (LIGHT_QUERY) {
@@ -1407,6 +1481,8 @@ Store.saveActiveWorkout({
     return `
         <div class="warmup-card settings-field">
           <span class="settings-k">Appearance</span>
+          <span class="fig-pick theme-pick" id="view-pick">${VIEWS.map(([k, name]) => `<button class="action-btn vol-test vib-toggle${viewSetting() === k ? ' on' : ''}" onclick="FORGE.setView('${k}')" aria-pressed="${viewSetting() === k}">${name}</button>`).join('')}</span>
+          <div class="settings-help">EZ View has bigger text and rounder buttons. Everything stays in the same place.</div>
           <span class="fig-pick theme-pick" id="theme-pick">${btn('dark', 'Dark')}${btn('light', 'Light')}${btn('system', 'Match phone')}</span>
           <div class="settings-help">Dark is the default. Match phone follows your phone\u2019s own light or dark setting.</div>
         </div>`;
@@ -1610,8 +1686,13 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.65', items: [
+      ['Two ways to see FORGE', 'EZ View is new: bigger text, rounder buttons, everything in the same place. Classic View is the one you know. Swipe below to compare and pick one. You can switch any time in Settings, under Appearance.'],
+      ['Save set stays put', 'During a workout, Save set is always at the bottom of the screen. On a shorter phone everything above it is a little tighter, so the timer shows too.'],
+      ['Change workout', 'The button on Home that lets you pick another workout now says so.'],
+    ], pickView: true },
     { id: 'v0.64', items: [
-      ['Pick any workout', 'Tap the workout\u2019s name on Home, by Swap. Your plan is listed first, then every other workout in FORGE, bodyweight ones included. It counts as that day\u2019s workout in your plan unless you switch that off before you start.'],
+      ['Pick any workout', 'Tap Change workout on Home. Your plan is listed first, then every other workout in FORGE, bodyweight ones included. It counts as that day\u2019s workout in your plan unless you switch that off before you start.'],
     ] },
     { id: 'v0.63', items: [
       ['A background with some depth', 'Faint metal triangles instead of plain black or gray. Home glows in the color of your next workout, the workout itself is tinted in its color, and the other screens stay gray.'],
@@ -1863,7 +1944,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.64';
+  const APP_VERSION = 'v0.65';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1909,12 +1990,17 @@ Store.saveActiveWorkout({
         <h2 class="release-title" id="release-title">What's new</h2>
         ${groups.length === 1 ? listFor(groups[0]) : groups.map(g => `
         <div class="release-ver">${g.id}</div>${listFor(g)}`).join('')}
-        <button class="release-btn" id="release-ack" onclick="FORGE.ackRelease()">Got it <i class="ti ti-check"></i></button>
+        ${groups.some(g => g.pickView) ? viewPickerHtml() + `
+        <button class="release-btn" id="release-ack" onclick="FORGE.ackRelease(true)"><span id="view-go-name"></span> <i class="ti ti-check"></i></button>`
+          : '<button class="release-btn" id="release-ack" onclick="FORGE.ackRelease()">Got it <i class="ti ti-check"></i></button>'}
       </div>`;
     document.body.appendChild(el);
+    openViewSlider();
   }
 
-  function ackRelease() {
+  function ackRelease(pickView) {
+    const picked = pickView && document.getElementById('view-slider') ? VIEWS[viewSlideAt()][0] : viewSetting();
+    if (picked !== viewSetting()) setView(picked);
     Store.set('seenRelease', RELEASE.id);
     const el = document.getElementById('release-overlay');
     if (el) { el.classList.add('closing'); setTimeout(() => { el.remove(); maybeShowWelcome(); }, REDUCE_MOTION ? 0 : 180); }
@@ -2444,8 +2530,7 @@ Store.saveActiveWorkout({
     return `
       <div class="day-picker-row ${typeClass}">
         <button class="day-picker-btn" onclick="FORGE.openPickerSheet()">
-          <span class="dp-name">${day.name}</span>
-          <span class="dp-swap">SWAP</span>
+          <span class="dp-name">Change workout</span>
           <i class="ti ti-chevron-down"></i>
         </button>
         ${isAlt ? `
@@ -2548,14 +2633,14 @@ Store.saveActiveWorkout({
             <div class="resume-name">${wDay ? wDay.name : wLog.dayId}</div>
             <div class="resume-detail">${doneEx}/${wLog.exercises.length} exercises · ${setsLogged} set${setsLogged === 1 ? '' : 's'} logged</div>
           </div>
-          <div class="resume-btn">RESUME</div>
+          <div class="resume-btn">Resume</div>
         </div>
       `;
     }
     return `
       <div class="action-row ${typeClass}">
         <button class="start-btn" onclick="FORGE.openStartSheet()">
-          START WORKOUT <i class="ti ti-arrow-right"></i>
+          Start workout <i class="ti ti-arrow-right"></i>
         </button>
       </div>
     `;
@@ -2803,7 +2888,7 @@ Store.saveActiveWorkout({
 
     let items = `
       <div class="wo-item" onclick="FORGE.goToWarmup()">
-        <div class="wo-num warmup"><i class="ti ti-flame" style="font-size:14px"></i></div>
+        <div class="wo-num warmup"><i class="ti ti-flame" style="font-size:var(--t14)"></i></div>
         <div class="wo-item-info">
           <div class="wo-item-name">Warm-Up</div>
           <div class="wo-item-detail">${workout.warmup.duration} · Dynamic stretches</div>
@@ -2825,7 +2910,7 @@ Store.saveActiveWorkout({
 
       items += `
         <div class="${itemCls}" onclick="FORGE.goToExercise(${i})">
-          <div class="${numCls}">${done ? '<i class="ti ti-check" style="font-size:14px"></i>' : String(i + 1).padStart(2, '0')}</div>
+          <div class="${numCls}">${done ? '<i class="ti ti-check" style="font-size:var(--t14)"></i>' : String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
             <div class="wo-item-name">${ex.name}${added ? `<span class="primer-tag added-tag">Added</span>` : ex.isFinisher ? `<span class="finisher-tag">Finisher</span>` : ex.isPrimer ? `<span class="primer-tag">Primer</span>` : ''}</div>
             <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex.reps)} · rest ${shortRest(restLabelOf(ex))}`}</div>
@@ -4490,7 +4575,7 @@ Store.saveActiveWorkout({
     const lines = [T.intro, ''];
     // Two empty lines after each question: one to type on, one as a gap.
     T.questions(phoneKind()).forEach((q, i) => lines.push(`${i + 1}. ${q}`, '', ''));
-    lines.push(T.outro, '', T.filled, T.facts(APP_VERSION, r.day.name, moves, n(r.sets, 'set', 'sets'), entry.durationMin));
+    lines.push(T.outro, '', T.filled, T.facts(APP_VERSION, VIEWS.find(v => v[0] === viewSetting())[1], r.day.name, moves, n(r.sets, 'set', 'sets'), entry.durationMin));
     // Line breaks in a mailto link are CR LF (RFC 6068). Apple's Mail was reported
     // showing them as a typed <BR> on iOS 14.6 to 15; the numbered questions
     // still read in order if a phone does that.
@@ -7054,7 +7139,7 @@ Store.saveActiveWorkout({
         <button class="bw-btn ${pc.bar === 0 ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(0)">No bar</button>
         <button class="bw-btn" style="color:var(--red-ink);" onclick="FORGE.plateClear()">Clear</button>
       </div>
-      <button class="save-set-btn ${typeClass}" style="margin-top:14px;" onclick="FORGE.plateApply()">USE ${total} ${state.weightUnit.toUpperCase()}</button>
+      <button class="save-set-btn ${typeClass}" style="margin-top:14px;" onclick="FORGE.plateApply()">Use ${total} ${state.weightUnit}</button>
     `;
   }
 
@@ -7132,7 +7217,7 @@ Store.saveActiveWorkout({
       <div id="info-figure"></div>
       ${attachmentHTML(ex.id)}
       <div class="info-panel-tip">${ex.tip}</div>
-      ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:14px;color:var(--amber-ink);margin-bottom:12px;">${ex.isPrimer ? '\u26a1' : '\ud83d\udd25'} ${ex.finisherProgression}</div>` : ''}
+      ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:var(--t14);color:var(--amber-ink);margin-bottom:12px;">${ex.isPrimer ? '\u26a1' : '\ud83d\udd25'} ${ex.finisherProgression}</div>` : ''}
       <button class="info-panel-video-btn" onclick="window.open('${ex.video}', '_blank')">
         <i class="ti ti-player-play"></i> Watch demo video
       </button>
@@ -7348,7 +7433,7 @@ Store.saveActiveWorkout({
             <span class="hist-top">
               ${chip}
               <span class="hist-name">${dayInfo ? dayInfo.name : log.dayId}</span>
-              <span class="hist-date">${date.toUpperCase()}</span>
+              <span class="hist-date">${date}</span>
               <i class="ti ti-chevron-down" id="workout-chevron-${idx}"></i>
             </span>
             <span class="hist-meta">${totalSets} set${totalSets === 1 ? '' : 's'} · ${totalReps} rep${totalReps === 1 ? '' : 's'}${durStr}</span>
@@ -7480,7 +7565,7 @@ Store.saveActiveWorkout({
           <span class="settings-k">Next up</span>
           <div class="settings-next">${nextDay().name}</div>
           <div class="settings-help">
-            Worked out from your log. To do a different day today, use Swap on Home.
+            Worked out from your log. To do a different day today, use Change workout on Home.
           </div>
         </div>
         <div class="warmup-card settings-field">
@@ -8114,7 +8199,7 @@ Store.saveActiveWorkout({
     plateApply,
     updatePairTotal,
     exitSandbox, sandboxNewUser, seeAsNewUser, setTheme, setRestPreset, cancelSettings, pickAngle,
-    quizAnswer, quizBack, quizFinish, quizSkip, quizCancel, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, pickProgramDays, startProgramDays, retakeQuiz, setFigure, setUnits
+    setView, viewSlide, viewSlid, quizView, quizAnswer, quizBack, quizFinish, quizSkip, quizCancel, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, pickProgramDays, startProgramDays, retakeQuiz, setFigure, setUnits
   };
 
   // ===== BOOT =====
