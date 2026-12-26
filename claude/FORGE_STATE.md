@@ -31,31 +31,18 @@ Figure source (v0.50): `claude/figures-src/` is the source of truth. It was unpa
 
 Why the split (November 13): project docs can only be replaced whole and can't be downloaded, so a 110 KB log could not be edited without retyping it. Keep every project doc small enough to rewrite safely. Uploading a file from disk needs it read in full in one go first (around 40 KB is the comfortable limit per doc). Docs in the repo don't have this limit: they are edited line by line like code.
 
-## Copies
+## Copies: retired, do not touch
 
-Main is on v0.63 once its pull request merges. The second copy (Forge-Uncle) is on v0.57 plus the v0.57.2 moves. The frozen copy (Forge-JonnyBo) is on v0.41. The app files are byte-identical except `js/config.js`, `guide.html` and `README.md`.
+One app, one link, since December 25, 2026 (Jonny: "We are no longer updating the other copies. They are all using the web tester link now so they get every update when it's pushed. Mark those as untouched going forward."). Everyone, testers included, opens `lumen-drogulus.github.io/Forge/`. A merge into main reaches all of them, so there is no second release step and no separate go.
 
-Who gets updates (Jonny, December 16):
+- Never update, sync, edit or test Forge-Uncle or Forge-JonnyBo. Don't attach those repos to a session. Any older line, here or in another doc, that says to update a copy is history.
+- Forge-Uncle stopped at v0.57.2, Forge-JonnyBo at v0.41. Their links still open. Their `guide.html` pages describe old versions.
+- The opening comment in `js/config.js` still explains how to update a copy. Fix it in the next release: a test wants a new cache version for any change to an app file, comments included.
+- Because a merge now reaches everyone at once, a What's new entry is the only warning people get before a change. Write one for anything they would notice.
 
-- **Main** gets every merged change first.
-- **The second copy** is in regular use, so nothing may break it or change what it shows without warning. It is updated only after the release has been field-checked on Jonny's phone, and only when Jonny says so. Anything its user would notice needs a What's new card.
-- **The frozen copy** is frozen at v0.41 and no longer updated. It isn't being used; letting it lag or break is fine. Don't spend time on it.
+Shared origin. Every repo on the account is served from lumen-drogulus.github.io, and browser storage is per address. A phone that used an old copy finds the same history at the main link in the same browser. It also means an old copy opened there still reads and writes the same `forge_*` keys, with old code. Old home screen icons should be removed.
 
-| Copy | What it is | Commit | Config |
-|---|---|---|---|
-| lumen-drogulus/Forge (main) | Main copy | 33015dc | Owner "Jonny", `feedbackEmail` (v0.61.4) |
-| lumen-drogulus/Forge-Uncle | Second copy (Android) | 8609d9f | Sheets blank; `halveDumbbellHistory` lists nine ids (see Per-hand dumbbells) |
-| lumen-drogulus/Forge-JonnyBo | Frozen copy (Android) | 6a76889 | Owner "JonnyBo", Sheets blank, no halving switch |
-
-Live at `lumen-drogulus.github.io/<repo>/`, guides at `.../guide.html` (copies only; main has none). The guides don't mention the recap, v0.36, the kettlebell day or v0.38 yet.
-
-Frozen copy: at v0.41 since December 16, not in use.
-
-Copies are per program, not per person. Data lives on each phone.
-
-Shared origin. Every repo on the account is served from lumen-drogulus.github.io, and browser storage is per address, so copies on one device share the `forge_*` keys. One copy per phone; test other copies in a Chrome guest window.
-
-Update rule. Copy every file except `js/config.js`, `guide.html`, `README.md`, the `claude/` and `tests/` folders, `.github/`, `package.json`, `package-lock.json`, `playwright.config.js` and `.gitignore`. `sw.js` comes along, so the version bump updates the phones on their next launch with a connection. The cloud session has no rsync; copy main's `git ls-files` minus those with cp, then `git status` in the copy should list only the files the release changed (proof the copy was in step).
+Data lives on each phone. One phone, one person.
 
 ## Working rules
 
@@ -65,8 +52,8 @@ How a change ships:
 
 1. Claude pulls main, works on a `claude/...` branch, tests, and pushes the branch.
 2. Claude opens a pull request with a short plain-language summary and tells Jonny it is ready to merge.
-3. Jonny reviews and merges. Until he merges, nothing reaches main, the live app or the copies.
-4. After the merge, and only then, a release can go out to the second copy, once Jonny has field-checked it and says go (see Who gets updates). Copies always take what is on main, never an unmerged branch.
+3. Jonny reviews and merges. Until he merges, nothing reaches main or the live app. Once he does, everyone on the link gets it.
+4. After the merge, Jonny checks it on his phone. There are no copies to update (see Copies).
 
 One pull request per job. When two jobs touch the same file, the second waits for the first to merge, or is built on top of it and says so.
 
@@ -74,7 +61,7 @@ Repo access in a cloud session: attach each repo with push access first (one at 
 
 Field checks: v0.32 to v0.41 are all verified (Jonny, December 16: everything shipped works, the small-phone layout is fine, the cardio labels are good).
 
-Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug hit on the second copy, but it changes a screen, so it counts unless Jonny says otherwise. December 17: Jonny's phone check of v0.48.2 and v0.49 passed 7 of 8, which clears the cap for two more. The one miss (step 5, the + / − buttons hard to tap with the keyboard up) is v0.49.1. Forge-Uncle waits for v0.49.1 (Jonny: the first look there shouldn't be the awkward version). v0.49.1 and v0.50 (round 3 figures) are the two releases that check cleared; a third waits for Jonny's next phone check, which should include smooth figure animation.
+Two-release cap: no more than two releases may be out without Jonny confirming them on his phone. A third waits until he has checked at least the oldest one. The count starts fresh at v0.42. v0.43 and v0.44 passed checks on Jonny's phone (December 16). v0.45 was checked and failed (units did not show on an open exercise; the rower stayed in meters); v0.46 is its fix. On December 17 Jonny accepted a headless Playwright pass in place of his phone check for v0.46 and v0.46.1 (rower mi/km, bench lb/kg mid-exercise, history and records unchanged after toggles, a fresh-user run; one failure, a typed 135 saving as 134.9, is the v0.47 fix). v0.47 is out unchecked; v0.48 is the second, so a third waits for Jonny's check. v0.48.1 (the demo figure label shows just the move, and Squat Restart; asked for in #33 but pushed after it merged) is a finish of v0.48, not a new feature; whether it counts against the cap is Jonny's call. v0.48.2 (the label shows just the move) is the same kind of finish. v0.49 (the signed number on bodyweight moves) is a fix for a bug hit on the second copy, but it changes a screen, so it counts unless Jonny says otherwise. December 17: Jonny's phone check of v0.48.2 and v0.49 passed 7 of 8, which clears the cap for two more. The one miss (step 5, the + / − buttons hard to tap with the keyboard up) is v0.49.1. Forge-Uncle waits for v0.49.1 (Jonny: the first look there shouldn't be the awkward version). v0.49.1 and v0.50 (round 3 figures) are the two releases that check cleared; a third waits for Jonny's next phone check, which should include smooth figure animation. December 25: Jonny's phone check of v0.65 passed, every step, which clears the count.
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
@@ -88,7 +75,7 @@ Smoke tests (since December 16): `tests/smoke.spec.js` runs five checks on every
 
 How the tests run (since December 22): four parts on four machines, four tests at a time on each (`fullyParallel`, so a test must never lean on another one's data). A last job named `smoke` passes only if all four parts did; that is the check main requires, so never rename it or drop its `if: always()`. A new spec file takes `test` from `./no-splash`, which runs out the opening logo's timers at once in the test browser only; nothing in the app knows about it. The real splash still runs in `smoke.spec.js`, `v0611-sw.spec.js` and the opening logo tests in `v0612.spec.js`.
 
-Test in headless Chrome at 390 × 844 before opening the pull request, and at 360 wide (the narrowest phone in use); check both the main config and the second copy's. To seed test data, write `forge_*` keys from another page on the same address (README.md), then load `index.html`; seeding on the app page itself gets overwritten on reload. To reach a move fast: `FORGE.pickDay('push-a')`, `FORGE.startWorkout()`, `FORGE.goToExercise(i)`. End asks for confirmation on FORGE's own pop-up: a test must answer it (`sayYes(page)` from `tests/ask.js`) or the recap never shows. The What's new card appears 2 s after load (behind the splash): wait for it.
+Test in headless Chrome at 390 × 844 before opening the pull request, and at 360 wide (the narrowest phone in use). To seed test data, write `forge_*` keys from another page on the same address (README.md), then load `index.html`; seeding on the app page itself gets overwritten on reload. To reach a move fast: `FORGE.pickDay('push-a')`, `FORGE.startWorkout()`, `FORGE.goToExercise(i)`. End asks for confirmation on FORGE's own pop-up: a test must answer it (`sayYes(page)` from `tests/ask.js`) or the recap never shows. The What's new card appears 2 s after load (behind the splash): wait for it.
 
 The cloud session can't reach lumen-drogulus.github.io (shell or fetch) or the Pages API. Confirm deploys on the phones.
 
@@ -113,7 +100,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `sw.js` | Service worker. Opens the app from the release's own cache; see v0.61.1 |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v4-512.png` |
 | Icons | `icon-v4-192.png`, `icon-v4-512.png`, `icon-maskable-v4-512.png`, `apple-touch-icon-v4.png`, `favicon-v4-32.png`. Built by `claude/logo-src/build.py` |
-| `claude/` | Claude's docs (this file). Never copied to the copies |
+| `claude/` | Claude's docs (this file) |
 
 ## Program
 
@@ -292,7 +279,7 @@ Farmer Carry and Suitcase Carry (`timed: true` in `MOVES`) log a timed walk: wei
 
 ## Bodyweight moves: one signed number (v0.49)
 
-The bug (on the second copy): tapping Free on Pull-Ups set the mode to `free`, `hasBWModes` went false, and the BW / BW+ / BW− / Free toggle never drew again (saved in `settings.bwModes`). Jonny's fix: no toggle at all on bodyweight moves.
+The bug (on Forge-Uncle, now retired): tapping Free on Pull-Ups set the mode to `free`, `hasBWModes` went false, and the BW / BW+ / BW− / Free toggle never drew again (saved in `settings.bwModes`). Jonny's fix: no toggle at all on bodyweight moves.
 
 - Which moves: any with a `bw`, `bw-plus` or `bw-minus` weightMode in data.js (32), except timed holds (`trackMode: 'time'`), which have no load box. `ex.baseMode` keeps the data's mode (set in `applyBwModes()`), since `ex.weightMode` follows the saved pick.
 - The box holds the size, `state.bw = { sign, pending }` holds the side. 0 reads "Body Weight"; + / − step through zero ("BW + 25 lb", "BW − 40 lb"); the label reads Load, Added or Assist.
@@ -386,11 +373,11 @@ Recap (v0.35): the finish screen, reached by Complete workout or by End when any
 - Time compares with the last session of the same day id, only when not ended early.
 - Calendar: day sheet rows backed by a log get a Recap › link (`openRecap(uid)`); manual marks and rest days don't. It opens in the info panel with Back to the day, no Next up, no Done.
 
-Per-hand dumbbells (v0.28): paired moves store one dumbbell's weight and show 2×45 × 10. The second copy's `config.js` lists the nine ids its old totals were halved for; never set the switch to true, which would halve any move flagged later.
+Per-hand dumbbells (v0.28): paired moves store one dumbbell's weight and show 2×45 × 10. Forge-Uncle's `config.js` (retired) listed the nine ids its old totals were halved for. Main has no such list, and must never set the switch to true: it would halve any move flagged later.
 
 Google Sheets: gone from the code since v0.61.9 (unused since v0.34). Lines for it still in a copy's `config.js` do nothing. The spreadsheet itself keeps its history. Jonny to do: archive the Apps Script deployment (Extensions > Apps Script > Deploy > Manage deployments > Archive); the old address is still in git history.
 
-Backups: Settings → Back up data opens the share menu with a .txt (Android won't share .json); Restore from backup reads .txt or .json. The Home nudge shows on every copy now: 7 days after the first workout with no backup, then every 14 days.
+Backups: Settings → Back up data opens the share menu with a .txt (Android won't share .json); Restore from backup reads .txt or .json. The Home nudge shows for everyone: 7 days after the first workout with no backup, then every 14 days.
 
 Clear all data (v0.34): removes only `forge_*` keys, then marks the current release as seen, so a cleared phone set up from scratch gets no What's new card.
 
@@ -776,7 +763,7 @@ Notes:
 ### v0.61.4 (feedback from web testers)
 
 - `feedbackHtml(r, entry)`: a block over Done on the recap of the workout just finished, ended early included. Never on a recap opened from the calendar. `feedbackMail()` builds the mailto link; the tap is a plain link, no script. FORGE sends nothing itself.
-- Switch: `FORGE_CONFIG.feedbackEmail`, read by `feedbackTo()`. Blank or missing means no block and no What's new note. `config.js` isn't copied to the copies, so it is off there unless someone adds the line. When web testing ends, blank it and bump the cache as for any release.
+- Switch: `FORGE_CONFIG.feedbackEmail`, read by `feedbackTo()`. Blank or missing means no block and no What's new note. When web testing ends, blank it and bump the cache as for any release.
 - Words and questions: `COACH_TEXT.feedback`. They match the welcome email's; change both together. Plain keyboard characters only in the email, and the whole link under 2,000 characters (tests/v0614.spec.js).
 - `phoneKind()` says iPhone, iPad, Android or nothing. The model is asked for: an iPhone never tells a page, and both systems now report a made-up version, so no version is filled in.
 - Line breaks are CR LF, the standard for mailto. Apple's forums have reports of Mail showing them as `<BR>` on iOS 14.6 to 15.6; nothing newer found. Check on a real iPhone.
@@ -917,8 +904,6 @@ A shared settings default can trigger a migration. `getSettings()` hands back de
 Seeding test storage: the app writes its state on unload, so localStorage set on the app page and then reloaded gets overwritten. Seed from another page on the same address first.
 
 CSS class names are global. v0.29's history sheet reused `.hist-row` and silently restyled the Recent Workouts list for a month, on every phone, because nobody looked. Before naming a new class, search `styles.css` and `app.js` for it; scope new screen rules under their container.
-
-No rsync in the cloud session. Sync copies with `git ls-files` and cp.
 
 Figures: IK flips where a limb nearly straightens or points along its pole. Two v0.37 cases: the clean's arm passing straight as the hand target outran its reach, and the get-up's sweeping leg pointing straight down. Fix by driving the limb by angles (a designed elbow or knee with exact lengths), not by retuning the pole. Never blend two opposite directions with `mix3` (the middle is zero length); rotate by an angle instead.
 
