@@ -1,4 +1,4 @@
-// v0.56: light mode (Settings > Appearance: Dark default, Light, Match phone),
+// v0.56: light mode (Settings > Appearance: Dark default, or Light; Match phone went in v0.66),
 // figures on a light plate, brighter grey labels in dark, and Start as a new
 // user in the sandbox. Runs at the uncle's Moto G size (the config's default).
 const { test, expect } = require('./no-splash');
@@ -34,7 +34,7 @@ test('Dark is the default: no theme set means dark, and Appearance shows Dark pi
   expect(await bodyBg(page)).toBe('rgb(14, 15, 17)');
   await settingsTab(page);
   const pick = page.locator('#theme-pick button');
-  await expect(pick).toHaveText(['Dark', 'Light', 'Match phone']);
+  await expect(pick).toHaveText(['Dark', 'Light']);
   await expect(pick.nth(0)).toHaveAttribute('aria-pressed', 'true');
   const order = await page.evaluate(() => {
     const keys = [...document.querySelectorAll('.settings-k')].map(e => e.textContent.trim());
@@ -63,18 +63,15 @@ test('Light switches at once, stays put on the page, saves, and is painted befor
   expect(await bodyBg(page)).toBe('rgb(214, 218, 223)');
 });
 
-test('Match phone follows the phone, both ways, and back to Dark turns light off', async ({ page }) => {
-  await seeded(page, { colorScheme: 'light' });
-  await settingsTab(page);
-  await page.locator('#theme-pick button', { hasText: 'Match phone' }).click();
+test('back to Dark turns light off, and the phone\'s own setting changes nothing', async ({ page }) => {
+  await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }), colorScheme: 'dark' });
   expect(await theme(page)).toBe('light');
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(() => theme(page)).toBeNull();
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect.poll(() => theme(page)).toBe('light');
+  await settingsTab(page);
   await page.locator('#theme-pick button', { hasText: 'Dark' }).click();
   expect(await theme(page)).toBeNull();
   expect(await metaColor(page)).toBe('#0E0F11');
+  await page.emulateMedia({ colorScheme: 'light' });
+  expect(await theme(page)).toBeNull();
 });
 
 test('in light, text in the day colour uses the deep amber and the Save set button keeps bright amber with dark text', async ({ page }) => {

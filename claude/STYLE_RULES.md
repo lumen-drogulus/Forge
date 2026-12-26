@@ -77,12 +77,15 @@ FORGE has one layout painted two ways (v0.65). Classic View is the default. EZ V
 
 ## Parts with their own rules, in both views
 
-- **Picking a view:** the first setup screen, a slider with a picture of the workout page in each view, the next one peeking in at the edge. The button at the bottom names the picture in the middle ("Use EZ View"). The rest of setup is in the view picked. In Settings, the view buttons are in the Appearance box, above Dark, Light and Match phone. The What's new card shows the same slider for v0.65 only (`pickView: true`).
+- **Picking a view:** the first setup screen, a slider with a picture of the workout page in each view, the next one peeking in at the edge. The button at the bottom names the picture in the middle ("Use EZ View"). The rest of setup is in the view picked. In Settings, the view buttons are in the Appearance box, above Dark and Light, in two equal pairs. Match phone was taken out in v0.66 (Jonny: "Yes, cut it"). The What's new card shows the same slider for v0.65 only (`pickView: true`).
 - **The two pictures** (`img/view-classic.webp`, `img/view-ez.webp`) are real screenshots at 360 x 740, cut just under Save set. Retake both whenever the workout screen changes.
 - **Save set is locked to the bottom** of the workout screen at every phone size. Everything above it scrolls when it has to. Only Save set is locked: Next exercise, Add a set and Update set stay where they are.
 - **Short phones (780px tall or less):** gaps, bars and buttons shrink so the timer and Save set both show. EZ View's text doesn't shrink for this.
 - **Tips figures:** never crop anything in a figure. EZ View's dark panel grows 8px past the drawing on every side, with a 26px corner, so the curve only touches the extra margin. Figures keep a plain panel behind them. Code name, corner marks and rep count stay.
-- **Home:** Start workout is pinned above the tabs, with the slim scroll bar on the right. The button under the week says "Change workout".
+- **Home:** Start workout is pinned above the tabs, with the slim scroll bar on the right. Under the week: "Change workout" and "Change order" side by side, each as wide as its words need (v0.66).
+- **Lists you can reorder (v0.66):** the six dots on the right move the row, in Change order on Home and on the workout list, where they took the place of the arrow. Dragging starts at once; a tap on the dots shows Up and Down. No hint line above the list (Jonny). The row being moved is solid, never see-through. The main lift's note sits in its own row, in the day color.
+- **The way back** from an exercise, cardio or the warm-up is a button that says List, in the style of Skip (v0.66).
+- **No emojis anywhere in the app** (Jonny, Dec 25: "Ya, no emojis please."). Use a word: Finisher, Primer. `tests/v066.spec.js` fails on one.
 - **Exercise screen:** button order is Tips, Demo, Note, Plates. Short names like OHP stay. RPE stays.
 - **Long names:** they run to a second line on Home and PRs. EZ View never cuts a name that Classic View shows whole.
 - **Pop-ups:** FORGE's own, never the browser's. A list always opens at its top.

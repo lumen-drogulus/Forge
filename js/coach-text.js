@@ -9,6 +9,12 @@
 
 const COACH_TEXT = {
 
+  // ----- Change order (v0.66): under the main lift, once something meant for
+  // later is in front of it. A note, never a block. -----
+  order: {
+    main: 'Main lift. It goes best early, while you\u2019re fresh.'
+  },
+
   // ----- 1. Welcome back: on opening the app after time away -----
   welcome: {
     tag: 'Welcome back',

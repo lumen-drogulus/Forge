@@ -14,7 +14,6 @@
     currentSetIndex: 0,
     editingSetIndex: null,
     savedAt: null,           // when a set was last saved (performance.now), for the double-tap guard
-    skippedExercises: [],
     activeWorkoutLog: null,
     timerInterval: null,
     timerRemaining: 0,
@@ -159,6 +158,8 @@
     getCompletedDays() { return this.get('completedDays') || []; },
     // v0.62: one pinned note per move, { move id: text }.
     getNotes() { const n = this.get('notes'); return n && typeof n === 'object' && !Array.isArray(n) ? n : {}; },
+    // v0.66: the lifter's own order for a workout, { day id: [slot keys] }.
+    getDayOrder() { const o = this.get('dayOrder'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; },
     getActiveWorkout() { return this.get('activeWorkout'); },
     saveActiveWorkout(data) {
       if (data) this.set('activeWorkout', data);
@@ -232,43 +233,73 @@
     return base ? base + restExtraMinutes(exercisesFor(workout, size), rest || restPreset()) : 0;
   }
 
-  // The exercise list the ACTIVE session is running. Locked in at start, so
-  // changing size mid-workout can't renumber the exercises under you.
-  function activeExercises() {
-    const day = activeDay();
-    const workout = FORGE_DATA.workouts[day.id];
-    const size = (state.activeWorkoutLog && state.activeWorkoutLog.size) || state.workoutSize;
-    // v0.32: moves added mid-session ride at the end of the plan, in the
-    // order they were added, so every index still lines up with the log.
-    const plan = exercisesFor(workout, size).concat(addedExercises());
-    // v0.53: the log is positional. If an update changed this day's list
-    // while a workout was in progress (moves moved between days), the log is
-    // the record: run its moves, in its order, so no set lands on another move.
-    const logged = state.activeWorkoutLog && state.activeWorkoutLog.exercises;
-    if (Array.isArray(logged) && (logged.length !== plan.length || logged.some((e, i) => !e || !plan[i] || e.id !== plan[i].id))) {
-      return logged.map(x => {
-        const e = x || {};
-        return plan.find(p => p.id === e.id) || exDef(e.id) || {
-          id: e.id, name: e.name || e.id || 'Exercise', sets: 1, reps: e.target || '-', rpe: '-', rest: 60, restLabel: '60 sec', weightMode: 'free', tip: '', video: ''
-        };
-      });
-    }
-    return plan;
-  }
-
-  // ===== ADDED EXERCISES AND CARDIO (v0.32) =====
-  // activeWorkoutLog.extras holds the ids added to this session from the
-  // workout list. An id the app no longer knows still gets a row, built from
-  // the log, so the list can never fall out of step with the logged sets.
-  function addedExercises() {
-    const log = state.activeWorkoutLog;
-    const ids = (log && log.extras) || [];
-    return ids.map(id => exDef(id) || {
-      id: id, name: ((log.exercises.find(e => e.id === id) || {}).name) || id,
-      sets: 1, reps: '-', rpe: '-', rest: 60, restLabel: '60 sec', weightMode: 'free', tip: '', video: ''
+  // ===== THE ORDER OF A WORKOUT (v0.66) =====
+  // A slot's key is its move's id, or id#2 for a second copy of a move on the
+  // same day. Keys are counted over the whole day, every size included, so a
+  // move has the same key in Light and in Extended.
+  function slotKeys(list) {
+    const seen = {};
+    return list.map(x => {
+      const n = seen[x.id] = (seen[x.id] || 0) + 1;
+      return n > 1 ? x.id + '#' + n : x.id;
     });
   }
 
+  // Every slot of a day in the lifter's own order: [{ key, ex }]. A slot the
+  // saved order doesn't know (new in an update) goes after the one it follows
+  // in the program; a key the day no longer has is passed over.
+  function dayPlan(workout) {
+    const list = (workout && workout.exercises) || [];
+    const keys = slotKeys(list), mine = workout ? Store.getDayOrder()[workout.id] : null;
+    const order = Array.isArray(mine) ? mine.filter((k, i) => keys.includes(k) && mine.indexOf(k) === i) : [];
+    keys.forEach((k, i) => { if (!order.includes(k)) order.splice(i ? order.indexOf(keys[i - 1]) + 1 : 0, 0, k); });
+    return order.map(k => ({ key: k, ex: list[keys.indexOf(k)] }));
+  }
+
+  // The same for one size, the way Home lists it and Start runs it.
+  function planFor(workout, size) {
+    const inSize = exercisesFor(workout, size);
+    return dayPlan(workout).filter(x => inSize.includes(x.ex));
+  }
+
+  // The exercise list the ACTIVE session is running, one for each entry of the
+  // log and in the log's order. The log is the record: each entry is matched to
+  // its slot by key (v0.66, by position before), so moving a row, changing size
+  // or an update that rewrites the day can't put a set on another move.
+  function activeExercises() {
+    const workout = FORGE_DATA.workouts[activeDay().id];
+    const log = state.activeWorkoutLog;
+    if (!log) return planFor(workout, state.workoutSize).map(x => x.ex);
+    const slots = dayPlan(workout);
+    return log.exercises.map(x => {
+      const e = x || {};
+      const slot = e.added ? null : slots.find(p => p.key === e.key) || slots.find(p => p.ex.id === e.id);
+      return (slot && slot.ex) || exDef(e.id) || {
+        // An id the app no longer knows still gets a row, built from the log.
+        id: e.id, name: e.name || e.id || 'Exercise', sets: 1, reps: e.target || '-', rpe: '-', rest: 60, restLabel: '60 sec', weightMode: 'free', tip: '', video: ''
+      };
+    });
+  }
+
+  // The key of the move on screen.
+  function currentKey() {
+    const log = state.activeWorkoutLog && state.activeWorkoutLog.exercises[state.currentExerciseIndex];
+    return log ? log.key : null;
+  }
+
+  // A workout started before v0.66 kept its skipped moves as positions, and its
+  // added moves as "the last few". Its order hasn't changed since it started, so
+  // the positions still hold: write them on the moves themselves, once.
+  function keyActiveLog(saved) {
+    const log = saved.activeWorkoutLog, list = log.exercises;
+    const keys = slotKeys(list);
+    list.forEach((e, i) => { if (!e.key) e.key = keys[i]; });
+    (saved.skippedExercises || []).forEach(i => { if (list[i]) list[i].skipped = true; });
+    if (Array.isArray(log.extras)) list.slice(Math.max(0, list.length - log.extras.length)).forEach(e => { if (log.extras.includes(e.id)) e.added = true; });
+    delete log.extras;
+  }
+
+  // ===== ADDED EXERCISES AND CARDIO (v0.32) =====
   function isCardio(ex) { return !!ex && ex.trackMode === 'cardio'; }
 
   // Every exercise object the app knows: each day's list in turn, then the
@@ -450,29 +481,21 @@
     const log = state.activeWorkoutLog;
     const ex = exDef(id);
     if (!log || !ex || activeExercises().some(e => e.id === id)) return;
-    if (!log.extras) log.extras = [];
-    log.extras.push(id);
-    log.exercises.push({ id: ex.id, name: ex.name, target: ex.reps, sets: [], completed: false, added: true });
+    log.exercises.push({ key: ex.id, id: ex.id, name: ex.name, target: ex.reps, sets: [], completed: false, added: true });
     persistWorkoutState();
     dismissPanel();
     state.workoutPhase = 'overview';
     renderWorkoutView();
   }
 
-  // Take back an added move, only while it has no sets. Later rows move up
-  // one, so the skipped list (which goes by position) moves with them.
+  // Take back an added move, only while it has no sets.
   function removeAdded(index) {
     const log = state.activeWorkoutLog;
-    if (!log || !log.extras) return;
-    const k = index - (log.exercises.length - log.extras.length);
-    const entry = log.exercises[index];
-    if (k < 0 || !entry || entry.sets.length) return;
-    log.extras.splice(k, 1);
+    const entry = log && log.exercises[index];
+    if (!entry || !entry.added || entry.sets.length) return;
     log.exercises.splice(index, 1);
-    state.skippedExercises = state.skippedExercises
-      .filter(i => i !== index).map(i => (i > index ? i - 1 : i));
     state.currentExerciseIndex = 0;
-    state.currentSetIndex = 0;
+    state.currentSetIndex = log.exercises[0] ? log.exercises[0].sets.length : 0;
     persistWorkoutState();
     renderWorkoutView();
   }
@@ -514,7 +537,7 @@
     el.innerHTML = `
       <div class="${typeClass}">
         <div class="exercise-header">
-          <button class="back-btn" onclick="FORGE.backToOverview()" aria-label="Back to overview"><i class="ti ti-chevron-left"></i></button>
+          <button class="back-btn" onclick="FORGE.backToOverview()" aria-label="Back to the list"><i class="ti ti-chevron-left"></i> List</button>
           <div class="exercise-header-mid">
             <div class="exercise-day-label">${day.name} \u00b7 ${day.label}</div>
             <div class="exercise-position">Exercise ${state.currentExerciseIndex + 1} of ${plan.length}</div>
@@ -936,7 +959,7 @@
     state.workoutPhase = saved.workoutPhase || 'overview';
     state.currentExerciseIndex = saved.currentExerciseIndex || 0;
     state.currentSetIndex = saved.currentSetIndex || 0;
-    state.skippedExercises = saved.skippedExercises || [];
+    keyActiveLog(saved);
     state.activeWorkoutLog = saved.activeWorkoutLog;
     state.workoutStartTime = saved.workoutStartTime || null;
   }
@@ -948,12 +971,11 @@
       Store.saveActiveWorkout(null);
       return;
     }
-Store.saveActiveWorkout({
+    Store.saveActiveWorkout({
       dayId: state.activeWorkoutLog ? state.activeWorkoutLog.dayId : null,
       workoutPhase: state.workoutPhase,
       currentExerciseIndex: state.currentExerciseIndex,
       currentSetIndex: state.currentSetIndex,
-      skippedExercises: state.skippedExercises,
       activeWorkoutLog: state.activeWorkoutLog,
       workoutStartTime: state.workoutStartTime
     });
@@ -1390,15 +1412,19 @@ Store.saveActiveWorkout({
   }
 
   // ===== APPEARANCE (v0.56) =====
-  // Dark (the default), Light, or Match phone. Saves at once and repaints in place.
-  function themeSetting() {
-    const t = Store.getSettings().theme;
-    return t === 'light' || t === 'system' ? t : 'dark';
+  // Dark (the default) or Light. Saves at once and repaints in place.
+  function themeSetting() { return Store.getSettings().theme === 'light' ? 'light' : 'dark'; }
+  // Match phone went in v0.66 (Jonny: "Yes, cut it"). A phone or a backup still
+  // on it keeps the look it has right now, saved as Dark or Light.
+  function settleTheme() {
+    const s = Store.get('settings');
+    if (!s || s.theme !== 'system') return;
+    s.theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    Store.saveSettings(s);
   }
-  const LIGHT_QUERY = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
   function applyTheme() {
-    const t = themeSetting();
-    const light = t === 'light' || (t === 'system' && !!LIGHT_QUERY && LIGHT_QUERY.matches);
+    settleTheme();
+    const light = themeSetting() === 'light';
     const root = document.documentElement;
     if (light) root.setAttribute('data-theme', 'light'); else root.removeAttribute('data-theme');
     if (viewSetting() === 'ez') root.setAttribute('data-view', 'ez'); else root.removeAttribute('data-view');
@@ -1470,11 +1496,6 @@ Store.saveActiveWorkout({
     const part = (hex, i) => parseInt(hex.slice(i, i + 2), 16), k = (ez ? BAR_GLOW_EZ : BAR_GLOW)[light ? 'light' : 'dark'];
     meta.setAttribute('content', '#' + [1, 3, 5].map(i => Math.round(part(base, i) + (part(acc, i) - part(base, i)) * k).toString(16).padStart(2, '0')).join('').toUpperCase());
   }
-  if (LIGHT_QUERY) {
-    const follow = () => { if (themeSetting() === 'system') applyTheme(); };
-    if (LIGHT_QUERY.addEventListener) LIGHT_QUERY.addEventListener('change', follow);
-    else if (LIGHT_QUERY.addListener) LIGHT_QUERY.addListener(follow);
-  }
   function renderAppearanceCard() {
     const t = themeSetting();
     const btn = (val, label) => `<button class="action-btn vol-test vib-toggle${t === val ? ' on' : ''}" onclick="FORGE.setTheme('${val}')" aria-pressed="${t === val}">${label}</button>`;
@@ -1483,13 +1504,13 @@ Store.saveActiveWorkout({
           <span class="settings-k">Appearance</span>
           <span class="fig-pick theme-pick" id="view-pick">${VIEWS.map(([k, name]) => `<button class="action-btn vol-test vib-toggle${viewSetting() === k ? ' on' : ''}" onclick="FORGE.setView('${k}')" aria-pressed="${viewSetting() === k}">${name}</button>`).join('')}</span>
           <div class="settings-help">EZ View has bigger text and rounder buttons. Everything stays in the same place.</div>
-          <span class="fig-pick theme-pick" id="theme-pick">${btn('dark', 'Dark')}${btn('light', 'Light')}${btn('system', 'Match phone')}</span>
-          <div class="settings-help">Dark is the default. Match phone follows your phone\u2019s own light or dark setting.</div>
+          <span class="fig-pick theme-pick" id="theme-pick">${btn('dark', 'Dark')}${btn('light', 'Light')}</span>
+          <div class="settings-help">Dark is the default.</div>
         </div>`;
   }
   function setTheme(t) {
     const settings = Store.getSettings();
-    settings.theme = t === 'light' || t === 'system' ? t : 'dark';
+    settings.theme = t === 'light' ? 'light' : 'dark';
     Store.saveSettings(settings);
     applyTheme();
     if (state.currentTab === 'settings') redrawSettingsInPlace();
@@ -1686,6 +1707,12 @@ Store.saveActiveWorkout({
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.66', items: [
+      ['Change the order', 'Change order is a new button on Home. Drag a move by the dots on its right, or tap the dots for up and down. FORGE keeps that order for that workout until you tap Reset order.'],
+      ['During a workout too', 'The same dots are on the workout list. A move there is for that day only, and every set you logged stays with its own exercise.'],
+      ['List', 'The back arrow on an exercise now says List, because that is where it goes.'],
+      ['Dark or Light', 'Match phone is gone from Settings, Appearance. If you used it, FORGE stays the way it looks now.'],
+    ] },
     { id: 'v0.65', items: [
       ['Two ways to see FORGE', 'EZ View is new: bigger text, rounder buttons, everything in the same place. Classic View is the one you know. Swipe below to compare and pick one. You can switch any time in Settings, under Appearance.'],
       ['Save set stays put', 'During a workout, Save set is always at the bottom of the screen. On a shorter phone everything above it is a little tighter, so the timer shows too.'],
@@ -1944,7 +1971,7 @@ Store.saveActiveWorkout({
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.65';
+  const APP_VERSION = 'v0.66';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2163,7 +2190,7 @@ Store.saveActiveWorkout({
     if (e.touches.length !== 1 || !panel.classList.contains('open') || panel.scrollTop > 0) return false;
     if (window.visualViewport && window.visualViewport.scale > 1.01) return false;   // v0.61.3: zoomed in, a drag looks around
     const el = e.target;
-    if (el.closest('input[type="range"]')) return false;
+    if (el.closest('input[type="range"], .wo-grip')) return false;   // v0.66: a grip moves its row
     for (let n = el; n && n !== panel; n = n.parentElement) if (n.scrollTop > 0) return false;
     if (e.touches[0].clientY - panel.getBoundingClientRect().top < SWIPE.strip) return true;
     if (el.closest('input, textarea, select')) return false;
@@ -2325,7 +2352,7 @@ Store.saveActiveWorkout({
     setAppTone(typeClass);
     setBackdrop('glow');
     const isAlt = !state.workoutActive && !!state.pickedDayId;
-    const exs = state.workoutActive ? activeExercises() : exercisesFor(workout, state.workoutSize);
+    const exs = state.workoutActive ? activeExercises() : planFor(workout, state.workoutSize).map(x => x.ex);
 
     // Anything already logged today, so a second session shows context
     const todayStr = todayLocal();
@@ -2505,11 +2532,10 @@ Store.saveActiveWorkout({
     const log = state.workoutActive && state.activeWorkoutLog ? state.activeWorkoutLog.exercises : null;
     const rows = exs.map((ex, i) => {
       const done = log && log[i] && log[i].completed;
-      const tag = ex.isPrimer ? '<span class="primer-tag">Primer</span>' : ex.isFinisher ? '<span class="finisher-tag">Finisher</span>' : '';
       return `
         <div class="mt-row${done ? ' done' : ''}">
           <span class="mt-n">${String(i + 1).padStart(2, '0')}</span>
-          <span class="mt-name"><span class="mt-name-text">${ex.name}</span>${tag}</span>
+          <span class="mt-name"><span class="mt-name-text">${ex.name}</span>${roleTag(ex)}</span>
           <span class="mt-sr">${isCardio(ex) ? 'Cardio' : ex.sets + '×' + shortReps(ex.reps)}</span>
           <span class="mt-rest">${isCardio(ex) ? '\u2014' : shortRest(restLabelOf(ex))}</span>
         </div>`;
@@ -2529,10 +2555,16 @@ Store.saveActiveWorkout({
     const isAlt = !!state.pickedDayId;
     return `
       <div class="day-picker-row ${typeClass}">
-        <button class="day-picker-btn" onclick="FORGE.openPickerSheet()">
-          <span class="dp-name">Change workout</span>
-          <i class="ti ti-chevron-down"></i>
-        </button>
+        <div class="dp-pair">
+          <button class="day-picker-btn" onclick="FORGE.openPickerSheet()">
+            <span class="dp-name">Change workout</span>
+            <i class="ti ti-chevron-down"></i>
+          </button>
+          <button class="day-picker-btn" onclick="FORGE.openOrderSheet()">
+            <span class="dp-name">Change order</span>
+            <i class="ti ti-chevron-down"></i>
+          </button>
+        </div>
         ${isAlt ? `
         <button class="counts-toggle ${advances ? 'on' : ''}" onclick="FORGE.toggleCountsAs()">
           <i class="ti ti-${advances ? 'square-check' : 'square'}"></i>
@@ -2591,6 +2623,226 @@ Store.saveActiveWorkout({
     `;
     showPanel('info-panel');
   }
+
+  // ===== CHANGE ORDER (v0.66) =====
+  // Jonny, Dec 25. On Home, Change order opens the day's list with grips, and
+  // the order is kept for that workout until Reset order. In a workout the same
+  // grips are on the list, and a move there is for that day only: it reorders
+  // the log's own entries, so sets, skips and added moves go with their move.
+  function openOrderSheet() {
+    if (state.workoutActive) return;
+    state.gripOpen = null;
+    renderOrderSheet();
+    showPanel('info-panel');
+  }
+
+  function renderOrderSheet() {
+    const day = selectedDay(), workout = FORGE_DATA.workouts[day.id];
+    if (!workout) return;
+    const rows = planFor(workout, state.workoutSize), low = mainMovedDown(workout, rows);
+    document.getElementById('info-panel-content').innerHTML = `
+      <div class="info-panel-title">Change order</div>
+      <div class="sheet-section-label">${day.name} \u00b7 ${SIZE_META[state.workoutSize].label}</div>
+      <div class="workout-overview-list order-list ${toneClass(day)}" data-where="day">
+        ${rows.map(({ key, ex }, i) => `
+        <div class="wo-item" data-key="${key}">
+          <div class="wo-num">${String(i + 1).padStart(2, '0')}</div>
+          <div class="wo-item-info">
+            <div class="wo-item-name">${ex.name}${roleTag(ex)}</div>
+            <div class="wo-item-detail">${ex.sets} \u00d7 ${shortReps(ex.reps)}</div>
+            ${key === low ? mainNote() : ''}
+          </div>
+          ${gripHtml(ex, key, i, rows.length)}
+        </div>`).join('')}
+      </div>
+      <div class="sheet-note">FORGE keeps this order for ${day.name}.</div>
+      <button class="release-btn" id="order-done" onclick="FORGE.dismissPanel()">Done <i class="ti ti-check"></i></button>
+      <button class="action-btn" id="order-reset" onclick="FORGE.resetOrder()" ${Store.getDayOrder()[workout.id] ? '' : 'disabled'}><i class="ti ti-rotate-2"></i> Reset order</button>`;
+  }
+
+  function saveDayOrder(workout, keys) {
+    const all = Store.getDayOrder();
+    if (keys && keys.join() !== slotKeys(workout.exercises).join()) all[workout.id] = keys;
+    else delete all[workout.id];   // the program's own order: nothing to keep
+    Store.set('dayOrder', all);
+    renderHome(document.getElementById('main-content'));
+    renderOrderSheet();
+  }
+
+  function resetOrder() {
+    const workout = FORGE_DATA.workouts[selectedDay().id];
+    state.gripOpen = null;
+    saveDayOrder(workout, null);
+    say('Order reset');
+    document.getElementById('order-done').focus({ preventScroll: true });
+  }
+
+  // Moves on other sizes aren't on the sheet but have a place in the order too:
+  // the moved one goes right beside its new neighbour and they stay as they were.
+  function moveInDay(from, to) {
+    const workout = FORGE_DATA.workouts[selectedDay().id];
+    const shown = planFor(workout, state.workoutSize).map(x => x.key);
+    const all = dayPlan(workout).map(x => x.key);
+    const key = shown.splice(from, 1)[0];
+    all.splice(all.indexOf(key), 1);
+    all.splice(to > from ? all.indexOf(shown[to - 1]) + 1 : all.indexOf(shown[to]), 0, key);
+    saveDayOrder(workout, all);
+  }
+
+  function moveInWorkout(from, to) {
+    const list = state.activeWorkoutLog.exercises, open = list[state.currentExerciseIndex];
+    list.splice(to, 0, list.splice(from, 1)[0]);
+    state.currentExerciseIndex = Math.max(0, list.indexOf(open));   // still the same move
+    state.movedToday = true;
+    persistWorkoutState();
+    renderWorkoutView();
+  }
+
+  function roleTag(ex) {
+    return ex.isFinisher ? '<span class="finisher-tag">Finisher</span>' : ex.isPrimer ? '<span class="primer-tag">Primer</span>' : '';
+  }
+
+  // The key of a main lift that now comes after something the program has
+  // behind it, or null. A note, never a block (Jonny). Two main lifts may swap.
+  function mainMovedDown(workout, rows) {
+    const keys = slotKeys(workout.exercises);
+    const at = r => r.added ? keys.length : keys.indexOf(r.key);
+    const main = r => !r.added && r.ex.role === 'main';
+    const low = rows.find((r, i) => main(r) && !r.started && rows.slice(0, i).some(x => !main(x) && at(x) > at(r)));
+    return low ? low.key : null;
+  }
+  function mainNote() { return `<div class="wo-item-note">${COACH_TEXT.order.main}</div>`; }
+
+  // The grip drags its row at once, so it never fights the scroll or waits for
+  // a long press. A tap on it (or a screen reader's) shows Up and Down instead,
+  // and the arrow keys work on a keyboard.
+  function gripHtml(ex, key, i, n) {
+    const open = state.gripOpen === key;
+    const nudge = (d, dir, off) => `<button class="wo-nudge" data-dir="${d}" onclick="event.stopPropagation();FORGE.nudgeRow(this)" aria-label="Move ${ex.name} ${dir}" ${off ? 'disabled' : ''}><i class="ti ti-arrow-${dir}"></i></button>`;
+    // Up and Down come after the grip for a screen reader, and before it on screen (css order).
+    return `<button class="wo-grip" onpointerdown="FORGE.gripDown(event)" onclick="event.stopPropagation();FORGE.gripTap(this)" onkeydown="FORGE.gripKeys(event)" oncontextmenu="return false" aria-expanded="${open}" aria-label="Change the order. ${ex.name}, ${i + 1} of ${n}"><i class="ti ti-grip"></i></button>${open ? nudge(-1, 'up', i === 0) + nudge(1, 'down', i === n - 1) : ''}`;
+  }
+
+  const orderRows = list => [...list.querySelectorAll('.wo-item[data-key]')];
+
+  // One way in for all three: drag, buttons, arrow keys. focus: which button of
+  // the moved row to land on, since the list is drawn again.
+  function moveRow(list, from, to, focus) {
+    const rows = orderRows(list), where = list.dataset.where;
+    if (from === to || !rows[from] || !rows[to]) return;
+    const key = rows[from].dataset.key, name = rows[from].querySelector('.wo-item-name').firstChild.textContent;
+    const box = where === 'day' ? document.getElementById('info-panel') : document.getElementById('main-content');
+    const top = box.scrollTop;
+    if (where === 'day') moveInDay(from, to); else moveInWorkout(from, to);
+    box.scrollTop = top;
+    say(`${name}, now ${to + 1} of ${rows.length}`);
+    if (!focus) return;
+    const row = orderRows(document.querySelector(`.order-list[data-where="${where}"]`)).find(r => r.dataset.key === key);
+    const btn = row && (row.querySelector(focus + ':not(:disabled)') || row.querySelector('.wo-grip'));
+    if (btn) { btn.focus({ preventScroll: true }); row.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  function nudgeRow(btn) {
+    const row = btn.closest('.wo-item'), list = row.parentElement, i = orderRows(list).indexOf(row), d = Number(btn.dataset.dir);
+    moveRow(list, i, i + d, `.wo-nudge[data-dir="${d}"]`);
+  }
+  function gripKeys(e) {
+    const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const row = e.currentTarget.closest('.wo-item'), i = orderRows(row.parentElement).indexOf(row);
+    moveRow(row.parentElement, i, i + d, '.wo-grip');
+  }
+  function gripTap(btn) {
+    const row = btn.closest('.wo-item'), list = row.parentElement, key = row.dataset.key, where = list.dataset.where;
+    state.gripOpen = state.gripOpen === key ? null : key;
+    if (where === 'day') renderOrderSheet(); else renderWorkoutView();
+    const again = orderRows(document.querySelector(`.order-list[data-where="${where}"]`)).find(r => r.dataset.key === key);
+    if (again) again.querySelector('.wo-grip').focus({ preventScroll: true });
+  }
+
+  // Read out by a screen reader, shown to nobody.
+  let saying = 0;
+  function say(text) {
+    const el = document.getElementById('sr-say');
+    el.textContent = '';
+    clearTimeout(saying);
+    saying = setTimeout(() => { el.textContent = text; }, 60);
+  }
+
+  // Dragging. The row follows the finger, the others make room, and nothing is
+  // changed until it is let go. A drag the phone takes over puts it back.
+  const DRAG = { slop: 5, edge: 64, speed: 12 };
+  let drag = null, droppedAt = -1e9;
+  function gripDown(e) {
+    if (e.button || !e.isPrimary) return;
+    if (drag) dragEnd({ type: 'lost' });   // a first finger down: whatever was going on is over
+    const grip = e.currentTarget, row = grip.closest('.wo-item'), list = row.parentElement, rows = orderRows(list);
+    const box = list.dataset.where === 'day' ? document.getElementById('info-panel') : document.getElementById('main-content');
+    drag = { id: e.pointerId, grip, row, list, rows, box, from: rows.indexOf(row), y: e.clientY, now: e.clientY, scroll: box.scrollTop, on: false };
+    drag.to = drag.from;
+    try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+    // On the document, so letting go is heard wherever the finger ends up.
+    document.addEventListener('pointermove', dragMove);
+    ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, dragEnd));
+  }
+  function dragMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.grip.isConnected) { dragEnd({ type: 'lost' }); return; }   // the list was drawn again under it
+    drag.now = e.clientY;
+    if (!drag.on) {
+      if (Math.abs(drag.now - drag.y) < DRAG.slop) return;   // still a tap
+      drag.on = true;
+      drag.tops = drag.rows.map(r => r.offsetTop);
+      drag.heights = drag.rows.map(r => r.offsetHeight);
+      drag.list.classList.add('sorting');
+      drag.row.classList.add('lifted');
+      requestAnimationFrame(dragScroll);
+    }
+    dragDraw();
+  }
+  function dragDraw() {
+    const { rows, tops, heights, from, box } = drag, last = rows.length - 1;
+    const dy = Math.min(tops[last] + heights[last] - tops[from] - heights[from], Math.max(tops[0] - tops[from],
+      drag.now - drag.y + box.scrollTop - drag.scroll));
+    const top = tops[from] + dy, bottom = top + heights[from];
+    // A row makes room once the lifted one is over its middle.
+    let to = from;
+    while (to < last && bottom > tops[to + 1] + heights[to + 1] / 2) to++;
+    if (to === from) while (to > 0 && top < tops[to - 1] + heights[to - 1] / 2) to--;
+    drag.to = to;
+    rows.forEach((r, k) => {
+      const by = k === from ? dy : k > from && k <= to ? -heights[from] : k < from && k >= to ? heights[from] : 0;
+      r.style.transform = by ? `translateY(${by}px)` : '';
+    });
+  }
+  // Near the top or bottom edge the list scrolls along.
+  function dragScroll() {
+    if (!drag || !drag.on || !drag.grip.isConnected) return;
+    const r = drag.box.getBoundingClientRect(), up = r.top + DRAG.edge - drag.now, down = drag.now - (r.bottom - DRAG.edge);
+    const past = up > 0 ? -up : down > 0 ? down : 0, was = drag.box.scrollTop;
+    if (past) drag.box.scrollTop += Math.sign(past) * Math.ceil(DRAG.speed * Math.min(1, Math.abs(past) / DRAG.edge));
+    if (drag.box.scrollTop !== was) dragDraw();
+    requestAnimationFrame(dragScroll);
+  }
+  function dragEnd(e) {
+    if (!drag || (e.type !== 'lost' && e.pointerId !== drag.id)) return;
+    const d = drag;
+    drag = null;
+    document.removeEventListener('pointermove', dragMove);
+    ['pointerup', 'pointercancel'].forEach(t => document.removeEventListener(t, dragEnd));
+    if (!d.on) return;   // a tap: the click that follows opens Up and Down
+    d.list.classList.remove('sorting');
+    d.row.classList.remove('lifted');
+    d.rows.forEach(r => { r.style.transform = ''; });
+    if (e.type === 'pointerup' && d.list.isConnected) { state.gripOpen = null; moveRow(d.list, d.from, d.to); }
+    if (e.pointerType && e.pointerType !== 'touch') droppedAt = performance.now();
+  }
+  // Letting go of a mouse can count as a click on whatever is there now. A
+  // finger that dragged never clicks, so its next tap always counts.
+  document.addEventListener('click', e => {
+    if (performance.now() - droppedAt < 250) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
 
   const SIZE_META = {
     light:    { mark: '\u2212', label: 'Light' },
@@ -2844,19 +3096,20 @@ Store.saveActiveWorkout({
     if (!workout) return;
 
     state.workoutActive = true;
+    state.gripOpen = state.movedToday = null;
     state.workoutPhase = 'overview';
     state.currentExerciseIndex = 0;
     state.currentSetIndex = 0;
-    state.skippedExercises = [];
     state.workoutStartTime = Date.now(); // start the duration clock
-    const plan = exercisesFor(workout, state.workoutSize);
+    const plan = planFor(workout, state.workoutSize);   // in the lifter's own order (v0.66)
     state.activeWorkoutLog = {
       dayId: day.id,
       slotId: advances ? scheduled.id : null,   // cycle slot this counts as; null = bonus
       size: state.workoutSize,   // locked in here; the calendar code reads it
       rest: restPreset(),        // v0.59: the rest preset it ran on ('mixed' after a mid-workout switch)
       date: new Date().toISOString(),
-      exercises: plan.map(ex => ({
+      exercises: plan.map(({ key, ex }) => ({
+        key: key,          // which slot this is, wherever it is moved to (v0.66)
         id: ex.id,
         name: ex.name,
         target: ex.reps,   // the rep range this session ran (v0.52), for next time's prefill
@@ -2873,6 +3126,7 @@ Store.saveActiveWorkout({
     leaveHome();
     setAppTone(toneClass(activeDay()));
     setBackdrop('color');
+    if (state.workoutPhase !== 'overview') state.gripOpen = state.movedToday = null;
     switch(state.workoutPhase) {
       case 'overview': renderWorkoutOverview(main); break;
       case 'warmup': renderWarmup(main); break;
@@ -2897,26 +3151,26 @@ Store.saveActiveWorkout({
       </div>
     `;
 
-    const plan = activeExercises();
-    const firstAdded = plan.length - ((state.activeWorkoutLog.extras || []).length);
+    const plan = activeExercises(), entries = state.activeWorkoutLog.exercises;
+    // Only after a move made today: an order kept from Home was their choice already.
+    const low = state.movedToday ? mainMovedDown(workout, entries.map((e, i) => ({ key: e.key, added: e.added, started: e.sets.length > 0, ex: plan[i] }))) : null;
     plan.forEach((ex, i) => {
-      const log = state.activeWorkoutLog.exercises[i];
+      const log = entries[i];
       const done = log.completed;
-      const added = i >= firstAdded;
-      const removable = added && log.sets.length === 0;
-      const skipped = state.skippedExercises.includes(i);
+      const removable = log.added && log.sets.length === 0;
       let numCls = done ? 'wo-num done' : 'wo-num';
-      let itemCls = done ? 'wo-item completed' : skipped ? 'wo-item skipped' : 'wo-item';
+      let itemCls = done ? 'wo-item completed' : log.skipped ? 'wo-item skipped' : 'wo-item';
 
       items += `
-        <div class="${itemCls}" onclick="FORGE.goToExercise(${i})">
+        <div class="${itemCls}" data-key="${log.key}" onclick="FORGE.goToExercise(${i})">
           <div class="${numCls}">${done ? '<i class="ti ti-check" style="font-size:var(--t14)"></i>' : String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
-            <div class="wo-item-name">${ex.name}${added ? `<span class="primer-tag added-tag">Added</span>` : ex.isFinisher ? `<span class="finisher-tag">Finisher</span>` : ex.isPrimer ? `<span class="primer-tag">Primer</span>` : ''}</div>
+            <div class="wo-item-name">${ex.name}${log.added ? `<span class="primer-tag added-tag">Added</span>` : roleTag(ex)}</div>
             <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex.reps)} · rest ${shortRest(restLabelOf(ex))}`}</div>
+            ${log.key === low ? mainNote() : ''}
           </div>
           ${removable ? `<button class="wo-remove" onclick="event.stopPropagation();FORGE.removeAdded(${i})" aria-label="Remove ${ex.name}"><i class="ti ti-x"></i></button>` : ''}
-          <div class="wo-item-status"><i class="ti ti-chevron-right"></i></div>
+          ${gripHtml(ex, log.key, i, plan.length)}
         </div>
       `;
     });
@@ -2931,7 +3185,7 @@ Store.saveActiveWorkout({
         </div>
         <button class="skip-btn" onclick="FORGE.endWorkout()">End</button>
       </div>
-      <div class="workout-overview-list ${typeClass}">${items}</div>
+      <div class="workout-overview-list order-list ${typeClass}" data-where="live">${items}</div>
       <button class="add-ex-btn" onclick="FORGE.openAddSheet()"><i class="ti ti-plus"></i> Add exercise</button>
       ${allDone ? `<button class="save-set-btn ${typeClass}" onclick="FORGE.completeWorkout()">Complete workout <i class="ti ti-check"></i></button>` : ''}
     `;
@@ -2944,12 +3198,12 @@ Store.saveActiveWorkout({
 
     el.innerHTML = `
       <div class="exercise-header ${typeClass}">
-        <button class="back-btn" onclick="FORGE.backToOverview()" aria-label="Back to overview"><i class="ti ti-chevron-left"></i></button>
+        <button class="back-btn" onclick="FORGE.backToOverview()" aria-label="Back to the list"><i class="ti ti-chevron-left"></i> List</button>
         <div class="exercise-header-mid">
           <div class="exercise-day-label">${day.name} · ${day.label}</div>
           <div class="exercise-position">Warm-up</div>
         </div>
-        <span style="width:44px"></span>
+        <span class="header-spacer"></span>
       </div>
       <div class="warmup-card ${typeClass}">
         <div class="warmup-title">${workout.warmup.name}</div>
@@ -3035,7 +3289,7 @@ Store.saveActiveWorkout({
     };
     const ex = activeExercises()[state.currentExerciseIndex];
     if (!ex) return;
-    const d = { ex: state.currentExerciseIndex, set: state.currentSetIndex, edit: state.editingSetIndex };
+    const d = { key: currentKey(), set: state.currentSetIndex, edit: state.editingSetIndex };
     if (isCardio(ex)) {
       if (!document.getElementById('cardio-min')) return;
       const dist = num('cardio-dist');
@@ -3054,7 +3308,7 @@ Store.saveActiveWorkout({
   function takeDraft() {
     const d = state.inputDraft;
     state.inputDraft = null;
-    if (!d || d.ex !== state.currentExerciseIndex || d.set !== state.currentSetIndex || d.edit !== state.editingSetIndex) return null;
+    if (!d || d.key !== currentKey() || d.set !== state.currentSetIndex || d.edit !== state.editingSetIndex) return null;
     return d;
   }
   // A carried-over number shows rounded in the new units (135 lb as 61.2 kg).
@@ -3373,7 +3627,7 @@ Store.saveActiveWorkout({
     el.innerHTML = `
       <div class="${typeClass}">
         <div class="exercise-header">
-          <button class="back-btn" onclick="FORGE.backToOverview()" aria-label="Back to overview"><i class="ti ti-chevron-left"></i></button>
+          <button class="back-btn" onclick="FORGE.backToOverview()" aria-label="Back to the list"><i class="ti ti-chevron-left"></i> List</button>
           <div class="exercise-header-mid">
             <div class="exercise-day-label">${day.name} · ${day.label}</div>
             <div class="exercise-position">Exercise ${state.currentExerciseIndex + 1} of ${totalExercises}</div>
@@ -3507,7 +3761,7 @@ Store.saveActiveWorkout({
         ${nextEx && state.editingSetIndex === null ? `
           <div class="up-next-preview">
             <span class="up-next-label">Up next ›</span>
-            <span class="up-next-name">${nextEx.name}${nextEx.isFinisher ? ' 🔥' : ''}</span>
+            <span class="up-next-name">${nextEx.name}${roleTag(nextEx)}</span>
             <span class="up-next-detail">${isCardio(nextEx) ? 'Cardio' : `${nextEx.sets}×${shortReps(nextEx.reps)} · ${shortRest(restLabelOf(nextEx))}`}</span>
           </div>
         ` : ''}
@@ -3623,7 +3877,7 @@ Store.saveActiveWorkout({
     const kind = prog.up ? 'up' : 'deload';
     const s = prog.up || prog.deload;
     const from = coachW(ex, prog.work), to = coachW(ex, s.to);
-    state.coachOffer = { kind: kind, ex: state.currentExerciseIndex, id: ex.id, w: s.to, reps: s.reps, hi: s.hi, bwReps: !!s.bwReps };
+    state.coachOffer = { kind: kind, key: currentKey(), id: ex.id, w: s.to, reps: s.reps, hi: s.hi, bwReps: !!s.bwReps };
     let body;
     if (kind === 'up') {
       const T = COACH_TEXT.up;
@@ -3689,11 +3943,11 @@ Store.saveActiveWorkout({
     closeCoach('coach-overlay');
     state.coachOffer = null;
     if (!o || !state.workoutActive || !state.activeWorkoutLog) return;
-    const log = state.activeWorkoutLog.exercises[o.ex];
+    const log = state.activeWorkoutLog.exercises.find(e => e.key === o.key);
     if (!log || log.id !== o.id) return;
     keepNo(o, take);
     log.coach = { kind: o.kind, take: !!take, w: o.w, reps: o.reps, hi: o.hi, bwReps: o.bwReps };
-    if (state.workoutPhase === 'exercise' && state.currentExerciseIndex === o.ex) renderExercise(document.getElementById('main-content'));
+    if (state.workoutPhase === 'exercise' && currentKey() === o.key) renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
   }
 
@@ -3750,7 +4004,7 @@ Store.saveActiveWorkout({
     const T = COACH_TEXT.down;
     const showW = !bwOnly && !(added && Math.abs(gotW) < 0.01) ? coachW(ex, gotW) : null;
     const kind = isBarbell(ex) ? 'bar' : isPaired(ex) || ((MOVES[ex.id] || {}).equip || []).indexOf('dumbbell') >= 0 ? 'dumbbells' : added ? (toW !== null && toW < -0.01 ? 'assist' : 'added') : 'other';
-    state.coachDownOffer = { ex: state.currentExerciseIndex, id: ex.id, w: toW, reps: aim, at: log.sets.length };
+    state.coachDownOffer = { key: log.key, id: ex.id, w: toW, reps: aim, at: log.sets.length };
     const opt = (choice, label, sub) => `<button class="quiz-opt" id="coach-down-${choice}" onclick="FORGE.coachDownAnswer('${choice}')"><span class="quiz-opt-label">${label}</span><span class="quiz-opt-sub">${sub}</span></button>`;
     coachOverlay('coach-down-overlay', `
       <div class="release-tag">${later ? T.tagLater(log.sets.length) : T.tag}</div>
@@ -3777,14 +4031,14 @@ Store.saveActiveWorkout({
     closeCoach('coach-down-overlay');
     state.coachDownOffer = null;
     if (!o || !state.workoutActive || !state.activeWorkoutLog) return;
-    const log = state.activeWorkoutLog.exercises[o.ex];
+    const log = state.activeWorkoutLog.exercises.find(e => e.key === o.key);
     if (!log || log.id !== o.id) return;
     const ok = ['lighter', 'reps', 'sets', 'keep'].indexOf(choice) >= 0 ? choice : 'keep';
     log.coachDown = { choice: ok, take: ok !== 'keep', w: ok === 'lighter' ? o.w : null, reps: ok === 'reps' ? o.reps : null, at: o.at || 1 };
     if (ok === 'sets') log.fewerSets = (log.fewerSets || 0) + 1;
-    const ex = activeExercises()[o.ex];
-    if (ex && state.currentExerciseIndex === o.ex && state.currentSetIndex >= slotCount(ex, log)) stopTimer();
-    if (state.workoutPhase === 'exercise' && state.currentExerciseIndex === o.ex) renderExercise(document.getElementById('main-content'));
+    const ex = activeExercises()[state.currentExerciseIndex];
+    if (ex && currentKey() === o.key && state.currentSetIndex >= slotCount(ex, log)) stopTimer();
+    if (state.workoutPhase === 'exercise' && currentKey() === o.key) renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
   }
 
@@ -4135,7 +4389,7 @@ Store.saveActiveWorkout({
   // to send you back and forth between them). It stays on the list, open to tap.
   function findNextExercise() {
     const exercises = state.activeWorkoutLog.exercises;
-    const open = i => !exercises[i].completed && !state.skippedExercises.includes(i);
+    const open = i => !exercises[i].completed && !exercises[i].skipped;
     for (let i = state.currentExerciseIndex + 1; i < exercises.length; i++) if (open(i)) return i;
     for (let i = 0; i < exercises.length; i++) if (open(i)) return i;
     return -1;
@@ -4146,13 +4400,11 @@ Store.saveActiveWorkout({
   function readyToComplete() {
     const exercises = state.activeWorkoutLog.exercises;
     return exercises.some(e => e.sets.length > 0) &&
-           exercises.every((e, i) => e.completed || state.skippedExercises.includes(i));
+           exercises.every(e => e.completed || e.skipped);
   }
 
   function skipExercise() {
-    if (!state.skippedExercises.includes(state.currentExerciseIndex)) {
-      state.skippedExercises.push(state.currentExerciseIndex);
-    }
+    state.activeWorkoutLog.exercises[state.currentExerciseIndex].skipped = true;
     stopTimer();
     stopStopwatch();
     state.editingSetIndex = null;   // v0.61.1: an open edit belongs to this move, never the next
@@ -4741,7 +4993,6 @@ Store.saveActiveWorkout({
     state.workoutPhase = 'overview';
     state.currentExerciseIndex = 0;
     state.currentSetIndex = 0;
-    state.skippedExercises = [];
     state.activeWorkoutLog = null;
     state.workoutStartTime = null;
     state.recapEntry = null;
@@ -4768,11 +5019,12 @@ Store.saveActiveWorkout({
     const logEntry = {
       ...live,
       // v0.55: the coaching choices (coach, coachDown, fewerSets) are session-only too.
-      exercises: live.exercises.map(({ moreSets, fewerSets, coach, coachDown, ...rest }, i) =>
+      // v0.66: so is the key; the saved order is the order it was done in.
+      exercises: live.exercises.map(({ key, skipped, moreSets, fewerSets, coach, coachDown, ...rest }) =>
         // v0.60: only an accepted new weight is kept, so the next opening weight can follow it.
         (coach && coach.take && !coach.bwReps && rest.sets && rest.sets.length ? { ...rest, coached: { kind: coach.kind, w: coach.w } }
           // v0.61.3: skipped on purpose, so the recap doesn't call the workout ended early.
-          : !rest.sets.length && state.skippedExercises.includes(i) ? { ...rest, skipped: true } : rest)),
+          : !rest.sets.length && skipped ? { ...rest, skipped: true } : rest)),
       completedAt: completedAt,
       durationMin: durationMin
     };
@@ -4964,7 +5216,7 @@ Store.saveActiveWorkout({
   function inclineOk(ex) { return !!ex && !!(MOVES[ex.id] || {}).incline && isBwMove(ex); }
   function angleOf(set) { return set && set.incline ? 'incline' : set && set.decline ? 'decline' : ''; }
   const ANGLES = [['', 'Standard'], ['incline', 'Incline'], ['decline', 'Decline']];
-  function inclineKey(ex, log) { return ex.id + ':' + state.currentExerciseIndex + ':' + (log ? log.sets.length : 0) + ':' + state.editingSetIndex; }
+  function inclineKey(ex, log) { return (log ? log.key : ex.id) + ':' + (log ? log.sets.length : 0) + ':' + state.editingSetIndex; }
   // The angle picked for the set being logged now ('' = standard).
   function angleNow(ex, log) { return inclineOk(ex) && state.angle && state.angle.at === inclineKey(ex, log) ? state.angle.v : ''; }
   function angleHelp(v) {
@@ -7217,7 +7469,7 @@ Store.saveActiveWorkout({
       <div id="info-figure"></div>
       ${attachmentHTML(ex.id)}
       <div class="info-panel-tip">${ex.tip}</div>
-      ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:var(--t14);color:var(--amber-ink);margin-bottom:12px;">${ex.isPrimer ? '\u26a1' : '\ud83d\udd25'} ${ex.finisherProgression}</div>` : ''}
+      ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:var(--t14);color:var(--amber-ink);margin-bottom:12px;" class="tip-role">${roleTag(ex)} ${ex.finisherProgression}</div>` : ''}
       <button class="info-panel-video-btn" onclick="window.open('${ex.video}', '_blank')">
         <i class="ti ti-player-play"></i> Watch demo video
       </button>
@@ -7757,7 +8009,8 @@ Store.saveActiveWorkout({
       prs: Store.getPRs(),
       settings: Store.getSettings(),
       completedDays: Store.getCompletedDays(),
-      notes: Store.getNotes()
+      notes: Store.getNotes(),
+      dayOrder: Store.getDayOrder()
     };
     // v0.52: anything FORGE couldn't read and set aside goes along, untouched.
     const aside = {};
@@ -7838,7 +8091,7 @@ Store.saveActiveWorkout({
     return `<div class="settings-help backup-status${b.overdue ? ' overdue' : ''}">
       ${text}. Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.
     </div>
-    <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, exercise notes, and settings, including age, body weight and units.</div>`;
+    <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, exercise notes, the order of your workouts, and settings, including age, body weight and units.</div>`;
   }
 
   // Home nudge: never in the sandbox or during a workout, and only when overdue.
@@ -7876,6 +8129,7 @@ Store.saveActiveWorkout({
         if (data.settings) parts.push('settings');
         if (data.completedDays) parts.push('calendar history');
         if (data.notes && (Object.keys(data.notes).length || Object.keys(Store.getNotes()).length)) parts.push('exercise notes');
+        if (data.dayOrder && (Object.keys(data.dayOrder).length || Object.keys(Store.getDayOrder()).length)) parts.push('workout order');
 
         askFirst({
           title: 'Restore from backup?', ok: 'Restore',
@@ -7912,6 +8166,7 @@ Store.saveActiveWorkout({
       Object.keys(data.notes).forEach(id => { const t = cleanNote(data.notes[id]); if (t) notes[id] = t; });
       ok.push(Store.set('notes', notes));
     }
+    if (data.dayOrder) ok.push(Store.set('dayOrder', data.dayOrder));   // v0.66; an older backup has none, so this phone's stays
     if (data.settings) {
       // A backup from before v0.43 has no program or figure: keep this phone's.
       const mine = Store.getSettings();
@@ -7931,6 +8186,7 @@ Store.saveActiveWorkout({
       state.bodyWeight = data.settings.bodyWeight || 180;
       state.weightUnit = data.settings.weightUnit || 'lbs';
       state.distUnit = data.settings.distUnit === 'km' ? 'km' : 'mi';
+      applyTheme();   // v0.66: the backup's look shows at once
     }
     if (ok.some(x => !x)) throw new Error('write failed');   // before anything reads the half-written mix
 
@@ -7982,13 +8238,14 @@ Store.saveActiveWorkout({
     if (data.prs != null && !isObj(data.prs)) return 'the records are damaged';
     if (data.settings != null && !isObj(data.settings)) return 'the settings are damaged';
     if (data.notes != null && (!isObj(data.notes) || Object.values(data.notes).some(t => typeof t !== 'string'))) return 'the exercise notes are damaged';
+    if (data.dayOrder != null && (!isObj(data.dayOrder) || Object.values(data.dayOrder).some(o => !Array.isArray(o) || o.some(k => typeof k !== 'string')))) return 'the workout order is damaged';
     if (data.completedDays != null) {
       if (!Array.isArray(data.completedDays) || data.completedDays.some(c => !isObj(c) || typeof c.date !== 'string')) return 'the calendar is damaged';
     }
     return '';
   }
 
-  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes'];
+  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder'];
   // The parts exactly as stored (null where the phone has none).
   function snapshotData() {
     const out = { takenAt: new Date().toISOString() };
@@ -8007,6 +8264,7 @@ Store.saveActiveWorkout({
     state.weightUnit = s.weightUnit || 'lbs';
     state.distUnit = s.distUnit === 'km' ? 'km' : 'mi';
     state.workoutSize = s.workoutSize || 'normal';
+    applyTheme();
     applyProgram(s.program);
     state.pickedDayId = null;
     applyBwModes();
@@ -8125,6 +8383,7 @@ Store.saveActiveWorkout({
     openKeySheet,
     setWorkoutSize,
     openPickerSheet,
+    openOrderSheet, resetOrder, gripDown, gripTap, gripKeys, nudgeRow,
     pickDay,
     toggleCountsAs,
     calendarPrev,
