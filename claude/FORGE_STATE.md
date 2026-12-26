@@ -37,6 +37,7 @@ One app, one link, since December 25, 2026 (Jonny: "We are no longer updating th
 
 - Never update, sync, edit or test Forge-Uncle or Forge-JonnyBo. Don't attach those repos to a session. Any older line, here or in another doc, that says to update a copy is history.
 - Forge-Uncle stopped at v0.57.2, Forge-JonnyBo at v0.41. Their links still open. Their `guide.html` pages describe old versions.
+- The opening comment in `js/config.js` still explains how to update a copy. Fix it in the next release: a test wants a new cache version for any change to an app file, comments included.
 - Because a merge now reaches everyone at once, a What's new entry is the only warning people get before a change. Write one for anything they would notice.
 
 Shared origin. Every repo on the account is served from lumen-drogulus.github.io, and browser storage is per address. A phone that used an old copy finds the same history at the main link in the same browser. It also means an old copy opened there still reads and writes the same `forge_*` keys, with old code. Old home screen icons should be removed.
