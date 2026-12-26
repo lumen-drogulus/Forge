@@ -80,6 +80,6 @@
 [data-view=ez] .add-filters .add-select:first-child{flex-grow:1.35}
 @media(max-width:389px){[data-view=ez] .exercise-actions:has(.action-btn:nth-child(4)) .action-btn{font-size:14px;gap:3px;padding:0 5px}[data-view=ez] .exercise-actions:has(.action-btn:nth-child(4)) .ti{font-size:15px}}
 /* Dark, Light and Match phone size to their words. */
-[data-view=ez] #theme-pick .action-btn{flex:1 1 auto}
+[data-view=ez] #theme-pick .action-btn{flex:1 1 auto;width:auto;padding:0 10px}
 /* 4. Locked: the opening logo and the PR celebration look the same in every view. */
 [data-view=ez] :is(.splash,.pr-overlay){--font-display:'Barlow Condensed','Arial Narrow',sans-serif;--font-body:'Barlow','Helvetica Neue',Arial,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--text-primary:#E6E8EB;--text-secondary:#B4BAC2;--text-muted:#A3A9B2}
