@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 25, 2026 · this PR is v0.65, cache v87 (main was v0.64)
+Last updated: December 25, 2026 · main is v0.65, cache v87; phone check passed
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -15,7 +15,7 @@ Deeper detail lives elsewhere:
 
 A workout planner and logger for lifters. It tells you what to lift today, logs sets, tracks records and shows progress. No account, no subscription, all data on the phone. Marketing aims at lifters over 40 getting back into the gym; the app itself is for everyone. Name FORGE; store title "FORGE: Guided Strength Plans" for now.
 
-Today it is a vanilla JS web app (no framework, no build step except the figures) on GitHub Pages, with a main copy and a second copy in use. Data lives in `localStorage` under `forge_` keys.
+Today it is a vanilla JS web app (no framework, no build step except the figures) on GitHub Pages. Everyone uses the one link, so a merge reaches every phone. Data lives in `localStorage` under `forge_` keys.
 
 ## Where it stands
 
@@ -72,6 +72,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Any workout, any program (Dec 25, v0.64): "Everyone should be able to pick from any workout. List their plan first, but show all the options." A tester on a preset looked for the calisthenics days and couldn't find them; only PH-PPL listed them. The picker now has all 35 days on every program, the rest sorted by type with the plan's name under each. An exception to the freeze. A workout from another plan counts as that day's by default; Back & Core and Kettlebell stay bonuses.
 - EZ View (Dec 25, v0.65): a second look for easier reading, bigger text and rounder shapes, after two people found FORGE hard to read. "It's not two apps though, it's a single layout with two painted versions." Classic View stays the default. New people pick one on the first setup screen, people already using it on the What's new card, everyone in Settings under Appearance. An exception to the freeze, because he wants to hear which view people like: the feedback email asks and says which one is on. Every styling ruling for both views is in `claude/STYLE_RULES.md`.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
+- One link for everyone (Dec 25): "We are no longer updating the other copies." Everyone uses the main link. This replaces the rule that one copy waited for its own go.
 - Rest presets (Dec 21, v0.59): Settings has Short, Recommended and Long, a set-and-forget preference kept apart from session length. Short is FORGE's original timers, Recommended the bottom of the researched range, Long the top: 2 to 5 min on weighted compounds at 6 reps or fewer, 90 s to 3 min on other compounds, 1 to 2 min on small lifts. New phones start on Recommended, phones in use stay on Short. No supersets for now.
 - Before launch: "users will find them confusing" (old day names and calendar codes); the codes are already off screen.
 
@@ -79,15 +80,15 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 
 - Main is protected. Every change is a pull request on a `claude/` branch; Jonny merges it himself. The `smoke` check must pass.
 - Two-release cap: no more than two feature releases out before Jonny checks one on his phone. Fixes are exempt.
-- Each release bumps `CACHE_VERSION` in `sw.js`, the matching `?v=` on every css and js line of `index.html`, and `APP_VERSION` in `js/app.js`, adds a What's new entry when a user would notice, and updates this page and `FORGE_STATE.md`.
+- Each release bumps `CACHE_VERSION` in `sw.js`, the matching `?v=` on every css and js line of `index.html`, and `APP_VERSION` in `js/app.js`, adds a What's new entry when a user would notice, and updates this page and `FORGE_STATE.md`. The release log, `claude/FORGE_HISTORY.md` in the Claude Project, gets its entry in the same session (it once missed everything from v0.47 to v0.64).
 - Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. They are built from `claude/figures-src/`. `js/logo.js` and the icons are built from `claude/logo-src/`.
-- The second copy (repo Forge-Uncle) gets a release only after Jonny's phone check and his go.
+- Forge-Uncle and Forge-JonnyBo are retired (Dec 25). Never update, sync or test them. Everyone is on the main link and gets every release when Jonny merges it.
 - Neon spend cap: $15 a month through Dec 31, 2026, then $8.50. Every consult is reported to Jonny, even one that changed nothing.
 
 ## Small open items
 
 - A domain and a one-page site for the store listing's privacy policy and support link, added at listing time. Not a data move (ledger 37).
-- The web copy stays up as a fallback for the two copies in use. In Phase 2 Jonny moves to the Android internal test build by backup and restore, the first real test of restore.
+- The web app stays up for the people testing on its link. In Phase 2 Jonny moves to the Android internal test build by backup and restore, the first real test of restore.
 
 ## Open questions waiting on Jonny
 
@@ -100,7 +101,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 | File | What it is |
 |---|---|
 | `index.html` | Page shell: splash, panels; loads the scripts below |
-| `js/config.js` | Whose copy this is, and the switch for the web testers' feedback button. The only app file that differs between copies |
+| `js/config.js` | The owner's name, and the switch for the web testers' feedback button |
 | `js/data.js` | `MOVES` (each exercise once: name, tip, video, muscles, equipment), the library, cardio machines |
 | `js/programs.js` | Program format, goals, quiz goals, warmups, the six presets, `buildProgram()` and `applyProgram()` |
 | `js/app.js` | Everything the app does: state, `Store` (most storage reads and writes; `programs.js` and the sandbox read localStorage directly), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |
