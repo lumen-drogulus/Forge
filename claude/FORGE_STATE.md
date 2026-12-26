@@ -1,8 +1,8 @@
-# FORGE: current state (v0.66)
+# FORGE: current state (v0.66.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 25, 2026 (v0.66, cache v88). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 25, 2026 (v0.66.1, cache v89). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -640,6 +640,14 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.66.1 (Change order on a tap, Undo, the space before "each")
+
+- `state.sorting`: the workout list has grips only while it is on. `sortWorkout(on)` is the Change order button (`#order-start`) and Done. It goes off when the phase isn't `overview`, on `resumeWorkout()` and on a new workout. While it is on, Add exercise, Complete workout and the remove buttons are away; a tap on a row still opens the move.
+- `state.moves`: the moves made since Home's sheet opened, or in this workout, newest last, each `{ key, name, from, to, before, step }`. Taps on Up and Down in a row on one move are one entry. In memory only. `orderBar(done)` shows the newest one with Undo above Done, on both lists.
+- `undoMove()`: on Home it saves the order from before; in a workout it puts the log's own entries back by key, so a set, skip or added move since stays with its move. `removeAdded()` drops the entries of the move it takes out.
+- `shortReps()` keeps the space before "ea" or "each" and drops every other one: "10-12 each", "30-60s ea", "4D×10s". It writes the reps on Home, Change order, the workout list, Up next and Add exercise. The programs write both words; the lists show whichever the slot has. In Classic View `.up-next-detail.tight` pulls the spaces in, so the name in Up next keeps its room; never do that in EZ View, whose spaces are half as wide.
+- Tests: `tests/v0661.spec.js`.
 
 ### v0.66 (Change order, List, no emojis, Dark or Light)
 

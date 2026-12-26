@@ -187,7 +187,9 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
     await page.locator('.nav-item[data-tab="home"]').click();
     await page.evaluate(() => { FORGE.pickDay('pull-a'); FORGE.startWorkout(); });
     await same(page, 'Workout list');
+    await page.locator('#order-start').click(); await same(page, 'Workout list, Change order');
     await page.locator('.order-list[data-where="live"] .wo-grip').nth(1).click(); await same(page, 'Workout list, Up and Down');
+    await page.locator('.wo-nudge[data-dir="1"]').click(); await same(page, 'Workout list, what moved and Undo');
     await page.evaluate(() => FORGE.goToWarmup()); await same(page, 'Warm-up');
     const n = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_activeWorkout')).activeWorkoutLog.exercises.length);
     for (let i = 0; i < n; i++) { await page.evaluate(i => FORGE.goToExercise(i), i); await same(page, 'move ' + (i + 1)); }

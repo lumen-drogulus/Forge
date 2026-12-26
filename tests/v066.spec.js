@@ -27,9 +27,14 @@ const keysOf = (page, where) => page.locator(`.order-list[data-where="${where}"]
 const rowOf = (page, where, key) => page.locator(`.order-list[data-where="${where}"] .wo-item[data-key="${key}"]`);
 // Up and Down, the way a tap on the grip gives them.
 async function nudge(page, where, key, dir, times = 1) {
+  if (where === 'live') await sort(page);
   const row = rowOf(page, where, key);
   if (await row.locator('.wo-nudge').count() === 0) await row.locator('.wo-grip').click();
   for (let i = 0; i < times; i++) await row.locator(`.wo-nudge[data-dir="${dir}"]`).click();
+}
+// v0.66.1: the workout list has its grips only after Change order is tapped.
+async function sort(page) {
+  if (await page.locator('.order-list[data-where="live"] .wo-grip').count() === 0) await page.locator('#order-start').click();
 }
 const start = page => page.evaluate(() => FORGE.startWorkout());
 const homeNames = page => page.locator('.mt-name-text').allTextContents();
@@ -143,6 +148,7 @@ test('sets, skips and added moves go with their move, and the order is for that 
   expect(list.filter(e => e.skipped).map(e => e.id)).toEqual(['weighted-dips-a']);
   expect(list.filter(e => e.added).map(e => e.id)).toEqual(['plank']);
   await expect(rowOf(page, 'live', 'weighted-dips-a')).toHaveClass(/skipped/);
+  await page.locator('#order-done').click();
   await expect(rowOf(page, 'live', 'plank').locator('.wo-remove')).toHaveCount(1);
   await expect(page.locator('.wo-remove')).toHaveCount(1);
 
@@ -182,6 +188,7 @@ test('a skipped move with sets in it, and an added one taken back after a move, 
   await page.evaluate(() => { FORGE.addExercise('plank'); FORGE.addExercise('cardio-bike'); });
   await nudge(page, 'live', 'cardio-bike', -1, 8);
   await nudge(page, 'live', 'plank', -1, 4);
+  await page.locator('#order-done').click();
   await rowOf(page, 'live', 'plank').locator('.wo-remove').click();
   expect((await live(page)).map(e => e.id)).toEqual(['cardio-bike'].concat(PUSH));
   await page.evaluate(() => FORGE.removeAdded(1));                   // a planned move can't be taken out
@@ -271,6 +278,7 @@ test('a number typed and not saved yet never turns up on another move', async ({
 test('the grip works with a keyboard and a screen reader, and opening a row still works', async ({ page }) => {
   await open(page);
   await start(page);
+  await sort(page);
   const grip = key => rowOf(page, 'live', key).locator('.wo-grip');
   await expect(grip('bb-flat-bench')).toHaveAttribute('aria-label', 'Change the order. Barbell Flat Bench Press, 2 of 7');
   await expect(page.locator('.wo-nudge')).toHaveCount(0);
@@ -314,6 +322,7 @@ for (const view of ['classic', 'ez']) {
     await page.setViewportSize({ width: 360, height: 740 });
     await open(page, { settings: { workoutSize: 'extended', view } });
     await start(page);
+    await sort(page);
     const f = await finger(page, context);
     const at = () => page.locator('#main-content').evaluate(m => m.scrollTop);
     const before = await keysOf(page, 'live');
@@ -357,7 +366,7 @@ for (const view of ['classic', 'ez']) {
     await expect.poll(() => keysOf(page, 'day')).toEqual(after);
     await expect(page.locator('#info-panel')).toHaveClass(/open/);
     expect(await page.locator('#info-panel').evaluate(p => p.style.transform)).toBe('');
-    await page.waitForTimeout(120);                                      // Chrome itself drops a tap in the first 0.1 s
+    await page.waitForTimeout(350);                                      // Chrome itself drops a tap in the first 0.1 s, later on a busy machine
     await rowOf(page, 'day', after[2]).locator('.wo-grip').tap();        // right after a drop: it counts
     await expect(page.locator('.wo-nudge')).toHaveCount(2);
     // a swipe down that starts on a name still closes it
@@ -370,6 +379,7 @@ for (const view of ['classic', 'ez']) {
 test('a mouse drag moves the row and opens nothing, and one the phone takes over changes nothing', async ({ page }) => {
   await open(page);
   await start(page);
+  await sort(page);
   const before = await keysOf(page, 'live');
   const m = await middle(rowOf(page, 'live', before[2]).locator('.wo-grip'));
   const h = (await rowOf(page, 'live', before[2]).boundingBox()).height;

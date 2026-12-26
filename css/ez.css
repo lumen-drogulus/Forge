@@ -74,6 +74,9 @@
 [data-view=ez] .wk-day{gap:2px}[data-view=ez] .wk-dow{line-height:1.1}[data-view=ez] .ex-progress{gap:4px}[data-view=ez] .ex-progress span{height:5px}
 [data-view=ez] .set-indicator.current .si-label{color:var(--text-primary)}
 [data-view=ez] .mt-name{font-size:16px}
+[data-view=ez] .up-next-detail.tight{word-spacing:0}
+[data-view=ez] .order-msg{border-radius:28px;padding-left:18px}
+@media(max-width:340px){[data-view=ez] :is(.mt-head,.mt-row){gap:4px}[data-view=ez] .ov-pair .add-ex-btn{font-size:14px;gap:4px}}
 [data-view=ez] .mt-name-text{white-space:normal;line-height:1.15;padding:3px 0}
 [data-view=ez] :is(.quiz-back,.quiz-skip){white-space:nowrap;flex-shrink:0}
 [data-view=ez] .quiz-opts .quiz-opt{border-radius:28px;padding-left:18px;padding-right:18px}[data-view=ez] .add-filters .add-select{letter-spacing:-.4px;padding:0 4px 0 10px}

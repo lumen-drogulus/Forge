@@ -12,6 +12,7 @@ const COACH_TEXT = {
   // ----- Change order (v0.66): under the main lift, once something meant for
   // later is in front of it. A note, never a block. -----
   order: {
+    how: 'Drag the dots to move an exercise, or tap them for up and down.',
     main: 'Main lift. It goes best early, while you\u2019re fresh.'
   },
 
