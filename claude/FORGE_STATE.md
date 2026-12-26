@@ -1,10 +1,10 @@
-# FORGE: current state (v0.65)
+# FORGE: current state (v0.66)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 25, 2026 (v0.65, cache v87). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 25, 2026 (v0.66, cache v88). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -37,7 +37,6 @@ One app, one link, since December 25, 2026 (Jonny: "We are no longer updating th
 
 - Never update, sync, edit or test Forge-Uncle or Forge-JonnyBo. Don't attach those repos to a session. Any older line, here or in another doc, that says to update a copy is history.
 - Forge-Uncle stopped at v0.57.2, Forge-JonnyBo at v0.41. Their links still open. Their `guide.html` pages describe old versions.
-- The opening comment in `js/config.js` still explains how to update a copy. Fix it in the next release: a test wants a new cache version for any change to an app file, comments included.
 - Because a merge now reaches everyone at once, a What's new entry is the only warning people get before a change. Write one for anything they would notice.
 
 Shared origin. Every repo on the account is served from lumen-drogulus.github.io, and browser storage is per address. A phone that used an old copy finds the same history at the main link in the same browser. It also means an old copy opened there still reads and writes the same `forge_*` keys, with old code. Old home screen icons should be removed.
@@ -95,7 +94,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `css/styles.css` | Styles, with the `@font-face` rules at the top, about 1,770 lines |
 | `css/ez.css` | EZ View (v0.65): its size list and shapes. Loaded last |
 | `css/figures.css` | Figure styles |
-| `css/icons.css` | The 28 Tabler outline icons the app uses, as CSS masks (v0.34) |
+| `css/icons.css` | The Tabler outline icons the app uses, as CSS masks (v0.34; grip and up and down arrows since v0.66) |
 | `fonts/` | Eleven woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34); Rubik, one variable file, Latin (EZ View, v0.65; SIL Open Font License) |
 | `sw.js` | Service worker. Opens the app from the release's own cache; see v0.61.1 |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v4-512.png` |
@@ -386,14 +385,15 @@ What's new card: a phone shows one card listing every release newer than its `se
 ## State shape (localStorage, forge_ prefix)
 
 ```
-logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name, sets, completed, added?, skipped? (v0.61.3) } ], completedAt, durationMin, extras? } ] }
+logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name, sets, completed, added?, skipped? (v0.61.3) } ], completedAt, durationMin, extras? (until v0.65, read by nothing) } ] }
 prs            { [id]: { name, mode: 'weight', weight, entered, weightMode, reps, e1rm, date, prVersion: 3, perHand? }
                      | { name, mode: 'reps', bestReps, date, prVersion: 3 }
                      | { name, mode: 'time', bestTime, isTime, date, prVersion: 2 } }
                push-ups and other plain body weight moves may also carry other: the record of the other kind, weight or reps (v0.61.3)
 settings       { bodyWeight (lb), weightUnit ('lbs' | 'kg', v0.45 switchable), distUnit? ('mi' | 'km', v0.45), workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure?, view? ('classic' | 'ez', v0.65; none = classic) }   (program, figure v0.43)
 completedDays  [ { date, type, dayId, size, completedAt, slotId, manual? } ]   rebuilt every boot
-activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, skippedExercises, activeWorkoutLog (away: [[from, to]] = hours left open, v0.61.3), workoutStartTime } | null   cleared on the recap screen (v0.34)
+activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, activeWorkoutLog (away: [[from, to]] = hours left open, v0.61.3), workoutStartTime } | null   cleared on the recap screen (v0.34). Until v0.65 also skippedExercises (positions)
+dayOrder       { [dayId]: [slot key] }   the lifter's own order for a workout (v0.66). Only days that differ from the program
 lastBackup     ISO time of the last share or download
 seenRelease    "v0.43"   (v0.38.1, v0.38.2 and v0.42 had no card)
 ```
@@ -403,6 +403,8 @@ Set: `{ weight, entered, reps, repsDisplay, display, timestamp, perHand? }`. `we
 A log keeps every planned move, empty ones included (`sets: []`); the recap's Not done list depends on it.
 
 While a session runs, a move's entry may carry `moreSets` (extra slots from Add a set, v0.39). It is stripped on save, so `forge_logs` never has it.
+
+A slot's key (v0.66) is its move's id, or `id#2` for a second copy of a move on the same day, counted over the whole day at every size. While a session runs, each entry of the log has its `key`, `added` and `skipped` on itself, and the order of `exercises` is the order of the list: nothing is matched by position any more. `key` is stripped on save; `skipped` is kept only on a move with no sets.
 
 A bonus workout (Back & Core, Kettlebell) is saved with `slotId: null`, so the rotation doesn't move.
 
@@ -638,6 +640,18 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.66 (Change order, List, no emojis, Dark or Light)
+
+- The order: `slotKeys(list)`, `dayPlan(workout)` (every slot of the day in the lifter's order; a slot new in an update goes after the one it follows in the program), `planFor(workout, size)` (what Home lists and Start runs). `exercisesFor()` still gives the program's own order, for counts and minutes.
+- `activeExercises()` maps the live log's entries to their slots by key. Gone: `addedExercises()`, `log.extras`, `state.skippedExercises`. `keyActiveLog(saved)` runs in `restoreActiveWorkout()` and turns the positions of a workout started before v0.66 into marks on its entries, once.
+- `currentKey()`: drafts (`captureDraft()`), coach offers and the push-up angle (`inclineKey()`) go by it too.
+- Screens: `openOrderSheet()`, `renderOrderSheet()`, `resetOrder()` on Home; `gripHtml()` on both lists. `moveRow(list, from, to, focus)` is the one way in for drag, buttons and arrow keys; it calls `moveInDay()` or `moveInWorkout()`. `state.gripOpen` = the row showing Up and Down, `state.movedToday` = a move was made on this list, so the main lift note may show (`mainMovedDown()`, words in `COACH_TEXT.order`).
+- Dragging: pointer events on the grip, which has `touch-action: none`; nothing changes until it is let go; `pointercancel` puts the row back; the listeners are on the document while a drag runs; the list scrolls near its edges. `swipeMayStart()` ignores a grip. `say(text)` is the screen reader line (`#sr-say` in `index.html`).
+- `settleTheme()`: a saved theme of `system` becomes `dark` or `light`, whichever shows, the first time `applyTheme()` runs. A restore calls `applyTheme()` now, so the backup's look shows at once.
+- Backups carry `dayOrder`; one without it leaves the phone's alone.
+- `roleTag(ex)`: the Finisher and Primer words, everywhere they show.
+- Tests: `tests/v066.spec.js`.
 
 ### v0.65 (EZ View)
 

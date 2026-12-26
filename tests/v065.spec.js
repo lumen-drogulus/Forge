@@ -180,11 +180,14 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
     const close = async () => { await page.evaluate(() => FORGE.dismissPanel()); await page.waitForTimeout(400); };
     await same(page, 'Home');
     await page.evaluate(() => FORGE.openPickerSheet()); await page.waitForTimeout(400); await same(page, 'Change workout'); await close();
+    await page.evaluate(() => FORGE.openOrderSheet()); await page.waitForTimeout(400); await same(page, 'Change order');
+    await page.locator('.wo-grip').nth(1).click(); await same(page, 'Change order, Up and Down'); await close();
     for (const t of ['tracker', 'prs', 'settings']) { await page.locator(`.nav-item[data-tab="${t}"]`).click(); await same(page, t); }
     await page.evaluate(() => FORGE.openProgramSheet()); await page.waitForTimeout(400); await same(page, 'Change program'); await close();
     await page.locator('.nav-item[data-tab="home"]').click();
     await page.evaluate(() => { FORGE.pickDay('pull-a'); FORGE.startWorkout(); });
     await same(page, 'Workout list');
+    await page.locator('.order-list[data-where="live"] .wo-grip').nth(1).click(); await same(page, 'Workout list, Up and Down');
     await page.evaluate(() => FORGE.goToWarmup()); await same(page, 'Warm-up');
     const n = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_activeWorkout')).activeWorkoutLog.exercises.length);
     for (let i = 0; i < n; i++) { await page.evaluate(i => FORGE.goToExercise(i), i); await same(page, 'move ' + (i + 1)); }

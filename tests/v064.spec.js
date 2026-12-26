@@ -28,7 +28,7 @@ async function seeded(page, raw) {
 }
 const read = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), key);
 const sheet = page => page.locator('#info-panel-content');
-const openPicker = page => page.locator('.day-picker-btn').click();
+const openPicker = page => page.locator('.day-picker-btn').first().click();
 // Closing a sheet steps back in the browser's history, a moment after the tap: a
 // sheet opened in that same instant would close too.
 const tapRow = async (page, row) => { await row.click(); await expect(page.locator('#info-panel.open')).toHaveCount(0); await page.waitForTimeout(400); };
