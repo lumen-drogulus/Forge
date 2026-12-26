@@ -1,10 +1,10 @@
-# FORGE: current state (v0.64)
+# FORGE: current state (v0.65)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 25, 2026 (v0.64, cache v86). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 25, 2026 (v0.65, cache v87). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), and the new logo and pinned exercise notes (v0.62, December 23). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -20,6 +20,7 @@ This file lives in the Forge repo at `claude/FORGE_STATE.md` since December 16. 
 | `claude/FORGE_STATE.md` | This page: current state, rules, quirks, what was closed. Open work is in Jonny's backlog, not here | Every release, in the release's pull request |
 | `claude/FORGE_HISTORY.md` | Release history from v0.33 on, newest first | One new entry at the top per release |
 | `claude/FORGE_LOG.md` | Frozen archive, v0.1 to v0.32. Its Part 2 is the full early history. Its Part 1 is superseded by this page, but still the deep reference for the figure engine, the function list and platform learnings | Never edited again |
+| `claude/STYLE_RULES.md` | The style rules for Classic View and EZ View, and the check before any screen change (v0.65) | With every styling ruling, in the same pull request |
 | `claude/PROGRAM.md` | The program day by day, generated from `js/data.js` (no tips) | Regenerate after any program change |
 | `claude/FIGURE_GUIDE.md` | How to build or change a figure | Rarely |
 | `claude/FIGURE_SPEC.md` | Pose research, figures up to v0.31 | Frozen |
@@ -105,9 +106,10 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `js/figures.js`, `js/moves.js` | Figure engine and figures. Built files |
 | `js/logo.js` | The logo's amber piece at every angle of the hammer swing (v0.62). Built by `claude/logo-src/build.py` |
 | `css/styles.css` | Styles, with the `@font-face` rules at the top, about 1,770 lines |
+| `css/ez.css` | EZ View (v0.65): its size list and shapes. Loaded last |
 | `css/figures.css` | Figure styles |
 | `css/icons.css` | The 28 Tabler outline icons the app uses, as CSS masks (v0.34) |
-| `fonts/` | Ten woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34) |
+| `fonts/` | Eleven woff2 files: Barlow Condensed 500/600/700, Barlow 400/500/600, JetBrains Mono 400/500/700/800, Latin set (v0.34); Rubik, one variable file, Latin (EZ View, v0.65; SIL Open Font License) |
 | `sw.js` | Service worker. Opens the app from the release's own cache; see v0.61.1 |
 | `manifest.json` | Theme colour #0E0F11 since v0.34; maskable icon `icon-maskable-v4-512.png` |
 | Icons | `icon-v4-192.png`, `icon-v4-512.png`, `icon-maskable-v4-512.png`, `apple-touch-icon-v4.png`, `favicon-v4-32.png`. Built by `claude/logo-src/build.py` |
@@ -402,7 +404,7 @@ prs            { [id]: { name, mode: 'weight', weight, entered, weightMode, reps
                      | { name, mode: 'reps', bestReps, date, prVersion: 3 }
                      | { name, mode: 'time', bestTime, isTime, date, prVersion: 2 } }
                push-ups and other plain body weight moves may also carry other: the record of the other kind, weight or reps (v0.61.3)
-settings       { bodyWeight (lb), weightUnit ('lbs' | 'kg', v0.45 switchable), distUnit? ('mi' | 'km', v0.45), workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure? }   (program, figure v0.43)
+settings       { bodyWeight (lb), weightUnit ('lbs' | 'kg', v0.45 switchable), distUnit? ('mi' | 'km', v0.45), workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure?, view? ('classic' | 'ez', v0.65; none = classic) }   (program, figure v0.43)
 completedDays  [ { date, type, dayId, size, completedAt, slotId, manual? } ]   rebuilt every boot
 activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, skippedExercises, activeWorkoutLog (away: [[from, to]] = hours left open, v0.61.3), workoutStartTime } | null   cleared on the recap screen (v0.34)
 lastBackup     ISO time of the last share or download
@@ -424,6 +426,8 @@ Sandbox: a copy of every `forge_*` key in sessionStorage `forge_sandbox`.
 Two doors into the sandbox: five fast taps on the header logo (asks first), or opening `index.html?sandbox` (v0.46.1, no confirm). The second is what the home screen shortcut in `manifest.json` opens: long-press the FORGE icon, Sandbox. `Sandbox.fromLink()` runs at boot inside `Sandbox.load()`, before anything reads storage, so it copies straight from localStorage (a live workout included) with no reload, then strips `?sandbox` from the address. Already in the sandbox, the link keeps the copy. `programs.js` reads settings before `app.js` runs, so on a link launch it reads the real settings, which are the same as the copy.
 
 ## Design
+
+Two views since v0.65: Classic View ("Machined", below) and EZ View. The rules for both are in `claude/STYLE_RULES.md`; it wins over this section.
 
 "Machined": background #0E0F11, surfaces #121417 / #16181B / #1D2025, rules #23262B / #2B2F35, 2px corners. Day colours amber #F5A524 power, cyan #22C3E6 hypertrophy, green #4ADE80 calisthenics, violet #A78BFA Back & Core, rose #F472B6 kettlebell (v0.37), grey #8A9099 rest. Colour only where something is happening. Trend colours: green up, red #F87171 down, grey level.
 
@@ -647,6 +651,19 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.65 (EZ View)
+
+- One layout, two views. `settings.view` is `'ez'` or `'classic'`. `applyTheme()` puts `data-view="ez"` on `<html>`, and the script in `index.html` does it before the first frame, like light mode.
+- `css/styles.css`: every text size, letter spacing and capitals setting on the screens now reads from the size list near the top (`--t14`, `--d20`, `--n64`, `--i16`, `--track`, `--caps`). Classic's values are the numbers that were there, so Classic did not change. `css/ez.css` has the same names with bigger numbers, then the shapes. The logo, the opening and the PR celebration keep their own sizes and fonts.
+- `VIEWS`, `viewSetting()`, `setView(v)`; `viewPickerHtml()`, `openViewSlider()`, `viewSlide(i)`, `viewSlid()`, `viewSlideAt()` are the slider, used by setup and by the What's new card (`pickView: true` on a RELEASES entry, `ackRelease(true)` saves the pick).
+- Setup: `quizSteps()` puts `VIEW_STEP` first, except on a retake. `quizView()` keeps the pick in `state.quiz.answers.view`, which `viewSetting()` reads, so the rest of setup shows in it; `quizSaveAbout()` saves it when setup ends. Nothing is written before that, so a setup left halfway starts over in Classic View.
+- Backgrounds in EZ View: Home has the side pools, a workout glows from the top edge. `paintStatusBar()` follows with `BAR_GLOW_EZ`.
+- Save set: `position: sticky` at the bottom of `#main-content`, only when it is the last thing on the screen. It turns itself off under 501px of height, so with a keyboard that shrinks the page (some Android setups) it can't cover the boxes.
+- Short phones: one `@media (max-height: 780px)` block near the end of `styles.css`.
+- "Change workout" replaces the workout's name and SWAP on Home. Start workout, Resume, Use N lb and the dates in Recent workouts are typed in normal capitals now; Classic's capitals come from the stylesheet.
+- The check in Change workout is in the workout's own color (it was always amber): `.pick-row` got the short tone names.
+- The feedback email asks which view people like and says which one is on. The questions in the welcome email are Jonny's to match.
 
 ### v0.64 (any workout, on any program)
 

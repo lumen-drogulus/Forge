@@ -573,9 +573,12 @@ test('52 (ledger 48): pinch zoom is allowed, double-tap zoom stays off', async (
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'styles.css'), 'utf8');
   expect(css).toMatch(/html, body, button[^{]*\{ touch-action: manipulation; \}/);
   // Safari zooms in by itself on a box with text under 16 px once zoom is allowed.
+  // v0.65: the size is a name from the size list, so it is looked up in both views' lists.
+  const ez = fs.readFileSync(path.join(__dirname, '..', 'css', 'ez.css'), 'utf8');
+  const px = (t, name) => Math.min(...[...t.matchAll(new RegExp('--' + name + ': ?([\\d.]+)px', 'g'))].map(m => Number(m[1])));
   const sizes = ['.load-input', '.reps-input', '.weight-input', '.add-search', '.add-select'].map(c => {
-    const m = new RegExp('\\n\\' + c + ' \\{[^}]*font-size: (\\d+)px').exec(css);
-    return [c, m ? Number(m[1]) : 0];
+    const m = new RegExp('\\n\\' + c + ' \\{[^}]*font-size: var\\(--(\\w+)\\)').exec(css);
+    return [c, m ? Math.min(px(css, m[1]), px(ez, m[1])) : 0];
   });
   sizes.forEach(([c, px]) => expect(px, c).toBeGreaterThanOrEqual(16));
 });

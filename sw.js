@@ -11,10 +11,10 @@
 //     until the open page has loaded (app.js then sends SKIP_WAITING) and takes
 //     over. The next open is the new release.
 //   - Old and new files never mix. A release's files come only from its own
-//     cache, and a page asks for its css and js by version (?v=86), so a page
+//     cache, and a page asks for its css and js by version (?v=87), so a page
 //     caught loading during a takeover still gets the version it started with.
 //     That is why the cache before this one is kept.
-const CACHE_VERSION = 'v86';
+const CACHE_VERSION = 'v87';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -23,6 +23,7 @@ const ASSETS = [
   './css/styles.css',
   './css/figures.css',
   './css/icons.css',
+  './css/ez.css',
   './fonts/barlow-condensed-latin-500-normal.woff2',
   './fonts/barlow-condensed-latin-600-normal.woff2',
   './fonts/barlow-condensed-latin-700-normal.woff2',
@@ -33,6 +34,7 @@ const ASSETS = [
   './fonts/jetbrains-mono-latin-500-normal.woff2',
   './fonts/jetbrains-mono-latin-700-normal.woff2',
   './fonts/jetbrains-mono-latin-800-normal.woff2',
+  './fonts/rubik-latin-variable.woff2',
   './js/config.js',
   './js/data.js',
   './js/programs.js',
@@ -45,6 +47,8 @@ const ASSETS = [
   './icon-v4-192.png',
   './img/facets-lit.png',
   './img/facets-shade.png',
+  './img/view-classic.webp',
+  './img/view-ez.webp',
   './favicon-v4-32.png'
 ];
 

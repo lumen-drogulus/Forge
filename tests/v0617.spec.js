@@ -70,7 +70,13 @@ test('the bar only shows the way: no taps, no screen reader, no animation', asyn
 
 test('no text in the app\'s stylesheet is under 10 px, and only tags are under 11', async () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'styles.css'), 'utf8');
-  const sizes = [...css.matchAll(/font-size: ([\d.]+)px/g)].map(m => Number(m[1]));
+  // v0.65: most sizes are names from the size list. Both views' lists are checked.
+  const ez = fs.readFileSync(path.join(__dirname, '..', 'css', 'ez.css'), 'utf8');
+  const list = t => Object.fromEntries([...t.matchAll(/--([tdni]\d+(?:_5)?): ?([\d.]+)px/g)].map(m => [m[1], Number(m[2])]));
+  const small = [...ez.matchAll(/(?:--[tdni]\d+(?:_5)?|font-size): ?([\d.]+)px/g)].map(m => Number(m[1]));
+  expect(small.filter(n => n < 11)).toEqual([]);
+  const named = list(css);
+  const sizes = [...css.matchAll(/font-size: (?:([\d.]+)px|var\(--([tdni]\d+(?:_5)?)\))/g)].map(m => m[1] ? Number(m[1]) : named[m[2]]);
   expect(sizes.length).toBeGreaterThan(150);
   expect(sizes.filter(n => n < 10)).toEqual([]);
   expect(sizes.filter(n => n < 11).length).toBe(2);   // PRIMER and FINISHER, and the numbers on the drawn plates

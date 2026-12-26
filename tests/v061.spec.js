@@ -52,6 +52,7 @@ test('Bro runs muscle reps on every goal, Arnold follows the goal', () => {
 
 test('the quiz never suggests either split, and its list warns when days are thin', async ({ page }) => {
   await open(page, null);
+  await page.locator('#view-go').click();   // v0.65: Pick your view comes first
   for (const l of ['Male', null, '3', 'Experienced', 'Get stronger']) {
     if (l === null) { await page.locator('#quiz-age').fill('45'); await page.locator('#quiz-bw').fill('190'); await page.locator('#quiz-about-go').click(); continue; }
     await page.locator('.quiz-opt', { has: page.locator('.quiz-opt-label', { hasText: new RegExp('^' + l + '$', 'i') }) }).click();
