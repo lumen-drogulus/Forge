@@ -1,6 +1,7 @@
 // v0.54: a Disclaimer and privacy sheet, opened from one link in Settings.
 // Runs at the uncle's Moto G size (360 x 800, the config's default).
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 
 const PPL = { bodyWeight: 180, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
 
@@ -16,26 +17,21 @@ async function seeded(page, { seen = 'v9.99', url = '/index.html' } = {}) {
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
 }
 
-test('Settings has one Disclaimer and privacy link, between Advanced and the version line', async ({ page }) => {
+test('Settings has one Disclaimer and privacy link, above the version line', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'about');
   const link = page.locator('#legal-link');
   await expect(link).toHaveCount(1);
   await expect(link).toHaveText(/Disclaimer and privacy/);
-  const order = await page.evaluate(() => {
-    const adv = document.getElementById('settings-advanced');
-    const link = document.getElementById('legal-link');
-    const ver = document.getElementById('app-version');
-    const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return after(adv, link) && after(link, ver) && !adv.contains(link);
-  });
-  expect(order).toBe(true);
+  expect(await page.evaluate(() => document.getElementById('legal-link').nextElementSibling.id)).toBe('app-version');
   await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[4-9]|[6-9]\d)/);   // v0.54 or later
 });
 
 test('the sheet opens with both halves and the draft note, fits the phone, and closes', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'about');
   await page.locator('#legal-link').click();
   const sheet = page.locator('#legal-sheet');
   await expect(sheet).toBeVisible();
@@ -74,6 +70,7 @@ test('the privacy claims hold: nothing is fetched from another site, through ope
   });
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'about');
   await page.locator('#legal-link').click();
   await expect(page.locator('#legal-sheet')).toBeVisible();
   await page.goBack();
@@ -92,6 +89,7 @@ test('What\'s new from v0.53 shows the five newest releases, and the page opens 
   await expect(card.locator('.release-ver', { hasText: /^v0\.54$/ })).toHaveCount(0);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'about');
   await page.locator('#legal-link').click();
   await expect(page.locator('#legal-sheet')).toBeVisible();
 });

@@ -1,7 +1,8 @@
-// v0.56: light mode (Settings > Appearance: Dark default, or Light; Match phone went in v0.66),
+// v0.56: light mode (Settings, Look: Dark default, or Light; Match phone went in v0.66),
 // figures on a light plate, brighter grey labels in dark, and Start as a new
 // user in the sandbox. Runs at the uncle's Moto G size (the config's default).
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes, sayNo } = require('./ask');
 
 const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
@@ -28,7 +29,7 @@ const bodyBg = page => page.evaluate(() => getComputedStyle(document.body).backg
 const metaColor = page => page.evaluate(() => document.querySelector('meta[name="theme-color"]').getAttribute('content'));
 const settingsTab = page => page.click('.nav-item[data-tab="settings"]');
 
-test('Dark is the default: no theme set means dark, and Appearance shows Dark picked, under Form figures', async ({ page }) => {
+test('Dark is the default: no theme set means dark, and the Look folder shows Dark picked', async ({ page }) => {
   await seeded(page, { colorScheme: 'light' });   // even on a phone set to light
   expect(await theme(page)).toBeNull();
   expect(await bodyBg(page)).toBe('rgb(14, 15, 17)');
@@ -36,16 +37,13 @@ test('Dark is the default: no theme set means dark, and Appearance shows Dark pi
   const pick = page.locator('#theme-pick button');
   await expect(pick).toHaveText(['Dark', 'Light']);
   await expect(pick.nth(0)).toHaveAttribute('aria-pressed', 'true');
-  const order = await page.evaluate(() => {
-    const keys = [...document.querySelectorAll('.settings-k')].map(e => e.textContent.trim());
-    return keys.indexOf('Form figures') < keys.indexOf('Appearance') && keys.indexOf('Appearance') < keys.indexOf('Weight');
-  });
-  expect(order).toBe(true);
 });
 
 test('Light switches at once, stays put on the page, saves, and is painted before the app starts on a reload', async ({ page }) => {
   await seeded(page);
   await settingsTab(page);
+  await folder(page, 'look');
+  await page.waitForTimeout(500);   // the folder scrolls itself into view
   await page.locator('#main-content').evaluate(m => { m.scrollTop = 200; });
   const before = await page.locator('#main-content').evaluate(m => m.scrollTop);
   await page.locator('#theme-pick button', { hasText: 'Light' }).click();
@@ -67,6 +65,7 @@ test('back to Dark turns light off, and the phone\'s own setting changes nothing
   await seeded(page, { settings: Object.assign({}, PPL, { theme: 'light' }), colorScheme: 'dark' });
   expect(await theme(page)).toBe('light');
   await settingsTab(page);
+  await folder(page, 'look');
   await page.locator('#theme-pick button', { hasText: 'Dark' }).click();
   expect(await theme(page)).toBeNull();
   expect(await metaColor(page)).toBe('#0E0F11');
@@ -199,7 +198,7 @@ test('outside the sandbox there is no Start as a new user button', async ({ page
   await expect(page.locator('#sandbox-new-user')).toHaveCount(0);
 });
 
-test('no em dashes in the v0.56 notes and Appearance words', async ({ page }) => {
+test('no em dashes in the v0.56 notes and the Look folder', async ({ page }) => {
   await seeded(page);
   await settingsTab(page);
   const words = await page.locator('#theme-pick').locator('..').innerText();

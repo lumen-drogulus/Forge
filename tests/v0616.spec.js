@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes, sayNo } = require('./ask');
 
 const PPL = { bodyWeight: 190, bwSet: true, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
@@ -111,13 +112,14 @@ test('End left open for hours: the left-open question takes its place', async ({
   expect(await read(page, 'logs')).toBeNull();
 });
 
-test('Clear all data asks twice, and No to either one keeps everything', async ({ page }) => {
+test('Erase everything asks twice, and No to either one keeps everything', async ({ page }) => {
   await seeded(page, { logs: { 'push-a': [{ completedAt: new Date(Date.now() - 48 * HOUR).toISOString(), exercises: live([set(135, 1)], 1).activeWorkoutLog.exercises }] } });
   await page.click('.nav-item[data-tab="settings"]');
-  const clear = page.locator('.action-btn', { hasText: 'Clear all data' });
+  await folder(page, 'over');
+  const clear = page.locator('#set-over .action-btn', { hasText: 'Erase everything and start over' });
   const kept = async () => expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
   await clear.click();
-  expect(await sayNo(page)).toContain('ALL workout data');
+  expect(await sayNo(page)).toContain('all your workouts');
   await expect(ask(page)).toHaveCount(0);
   await kept();
   await clear.click();
@@ -147,6 +149,7 @@ test('the second Clear question ignores a double tap on the first', async ({ pag
 test('changing program: No keeps the program and the sheet, Yes switches', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'plan');
   await page.locator('button', { hasText: 'Change program' }).click();
   const row = page.locator('.pick-row', { hasText: 'Full Body 3' }).first();
   await row.click();
@@ -161,6 +164,7 @@ test('changing program: No keeps the program and the sheet, Yes switches', async
 test('Back with a question over a sheet: both close and nothing changes', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'plan');
   await page.locator('button', { hasText: 'Change program' }).click();
   await page.locator('.pick-row', { hasText: 'Full Body 3' }).first().click();
   await expect(ask(page)).toBeVisible();
@@ -186,7 +190,6 @@ test('restoring: Cancel changes nothing and the same file can be picked again', 
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ settings: Object.assign({}, PPL, { bodyWeight: 172 }) }));
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   expect(await sayNo(page)).toContain('This will replace your current: settings.');
   expect((await read(page, 'settings')).bodyWeight).toBe(190);
@@ -216,15 +219,15 @@ for (const [width, theme] of [[320, 'light'], [360, 'dark'], [390, 'light']]) {
   test(`the pop-up fits at ${width} px in ${theme}, with thumb-sized buttons (layout)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 });
     await seeded(page, { settings: Object.assign({}, PPL, { theme }) });
-    await page.evaluate(() => FORGE.seeAsNewUser());           // the longest one
+    await page.evaluate(() => FORGE.clearData());           // the one with three buttons
     await expect(ask(page)).toBeVisible();
-    for (const id of ['#ask-overlay-title', '#ask-body', '#ask-yes', '#ask-no']) {
+    for (const id of ['#ask-overlay-title', '#ask-body', '#ask-first', '#ask-yes', '#ask-no']) {
       const b = await page.locator(id).boundingBox();
       expect(b.x, id).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width, id).toBeLessThanOrEqual(width);
       expect(b.y, id).toBeGreaterThanOrEqual(0);
       expect(b.y + b.height, id).toBeLessThanOrEqual(640);
-      if (id === '#ask-yes' || id === '#ask-no') expect(b.height, id).toBeGreaterThanOrEqual(40);
+      if (/first|yes|no$/.test(id)) expect(b.height, id).toBeGreaterThanOrEqual(40);
     }
   });
 }

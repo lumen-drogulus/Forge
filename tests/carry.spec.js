@@ -1,6 +1,7 @@
 // Carries (v0.48): a set is a timed walk, weight plus seconds, no reps.
 // History logged as reps before v0.48 must read and rank exactly as before.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { timeIt } = require('./timed');
 
 const at = new Date(Date.now() - 86400000).toISOString();
@@ -69,6 +70,7 @@ test('a carry set is a timed walk: weight and seconds, no reps', async ({ page }
   await page.evaluate(() => FORGE.backToOverview());
   // kg shows the load converted and keeps the time.
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'units');
   await page.locator('#units-weight button', { hasText: /^kg$/ }).click();
   await page.click('.nav-item[data-tab="prs"]');
   await expect(page.locator('#main-content')).toContainText('2×22.7 · 52s');
@@ -110,11 +112,13 @@ test('old carries logged as reps read, rank and store exactly as before', async 
 
   // Switching units and back never touches the stored history.
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'units');
   await page.locator('#units-weight button', { hasText: /^kg$/ }).click();
   await page.click('.nav-item[data-tab="tracker"]');
   await page.evaluate(() => FORGE.toggleWorkoutDetail(0));
   expect((await page.locator('.detail-sets').allInnerTexts()).join(' | ')).toContain('2×22.7 × 40');
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'units');
   await page.locator('#units-weight button', { hasText: /^lb$/ }).click();
   expect(await snap()).toBe(before);
 });

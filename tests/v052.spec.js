@@ -1,6 +1,7 @@
 // v0.52: the fix release from the Gemini review. One test (or a few) per fix,
 // named by the review point it covers.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { timeIt } = require('./timed');
 const { sayYes, sayOK } = require('./ask');
 const fs = require('fs');
@@ -100,9 +101,8 @@ test('49: unreadable workouts are copied aside, the app says so, and a backup ca
   expect(copy).toBeTruthy();
   expect(await page.evaluate(k => localStorage.getItem(k), copy)).toBe('{"push-a": [broken');
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   const dl = page.waitForEvent('download');
-  await page.locator('.action-btn', { hasText: 'Back up data' }).click();
+  await page.locator('#backup-btn').click();
   const file = info.outputPath('backup.json');
   await (await dl).saveAs(file);
   expect(JSON.parse(fs.readFileSync(file, 'utf8')).unreadable[copy]).toBe('{"push-a": [broken');
@@ -116,7 +116,6 @@ test('59: a damaged backup is turned away and nothing changes', async ({ page },
   const file = info.outputPath('bad.json');
   fs.writeFileSync(file, JSON.stringify({ logs: { 'push-a': 'not a list' }, settings: {} }));
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   expect(await sayOK(page)).toMatch(/Nothing was changed/);
   expect(await page.evaluate(() => localStorage.getItem('forge_logs'))).toBe(before);
@@ -137,7 +136,6 @@ test('59: a restore that runs out of room puts the phone back', async ({ page },
     };
   });
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
   expect(await sayOK(page)).toMatch(/put back what was on the phone/);
@@ -152,7 +150,6 @@ test('59: Undo last restore puts back what was on the phone', async ({ page }, i
   const file = info.outputPath('other.json');
   fs.writeFileSync(file, JSON.stringify({ logs: theirs, prs: {}, settings: Object.assign({}, PPL, { bodyWeight: 230 }), completedDays: [] }));
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
   await sayOK(page);
@@ -161,7 +158,6 @@ test('59: Undo last restore puts back what was on the phone', async ({ page }, i
   expect((await read(page, 'settings')).bodyWeight).toBe(230);
 
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.locator('#undo-restore').click();
   await sayYes(page);
   await sayOK(page);
@@ -169,7 +165,6 @@ test('59: Undo last restore puts back what was on the phone', async ({ page }, i
   expect((await read(page, 'settings')).bodyWeight).toBe(172);
   expect(await read(page, 'preRestore')).toBeNull();
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await expect(page.locator('#undo-restore')).toHaveCount(0);
 });
 
@@ -178,6 +173,7 @@ test('63: switching kg and lb back and forth never moves body weight', async ({ 
   await seeded(page, { settings: Object.assign({}, PPL, { bodyWeight: 187 }) });
   await page.click('.nav-item[data-tab="settings"]');
   for (let i = 0; i < 4; i++) {
+    await folder(page, 'units');
     await page.locator('#units-weight button', { hasText: /^kg$/ }).click();
     await page.locator('#units-weight button', { hasText: /^lb$/ }).click();
   }
@@ -188,8 +184,9 @@ test('27: a body weight that makes no sense is refused', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
   for (const bad of ['5', '9000']) {
+    await folder(page, 'you');
     await page.locator('#settings-bw').fill(bad);
-    await page.locator('button', { hasText: 'Save settings' }).click();
+    await page.locator('button', { hasText: /^Save$/ }).click();
     expect(await sayOK(page)).toMatch(/between 50 and 800/);
   }
   expect((await read(page, 'settings')).bodyWeight).toBe(190);
@@ -327,6 +324,7 @@ test('69: switching back to a program you ran before starts at its first day', a
   await expect(page.locator('.ro-name')).toHaveText('Deadlift Day');
   for (const name of ['Power/Hypertrophy PPL', 'Full Body 3']) {
     await page.click('.nav-item[data-tab="settings"]');
+    await folder(page, 'plan');
     await page.locator('button', { hasText: 'Change program' }).click();
     await page.locator('.pick-row', { hasText: name }).first().click();
     await sayYes(page);
@@ -403,7 +401,6 @@ test('69: an old backup with no program picks up the cycle where its workouts le
   const file = info.outputPath('old.json');
   fs.writeFileSync(file, JSON.stringify({ logs, prs: {}, settings: { workoutSize: 'normal' }, completedDays: [] }));
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
   await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);

@@ -1,6 +1,7 @@
 // v0.56.1: light mode is a soft grey with darker, 1.5px lines (Jonny's phone
 // check: too bright, thin lines hard to read at low brightness). Dark is unchanged.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes } = require('./ask');
 
 const PPL = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, program: { id: 'ph-ppl' } };
@@ -70,6 +71,7 @@ test('light: every piece of text on Home, Settings and an exercise reads at 4.5:
   await seeded(page, 'light');
   expect(await lowContrast(page)).toEqual([]);
   await page.click('.nav-item[data-tab="settings"]');
+  await page.evaluate(() => document.querySelectorAll('#main-content details').forEach(d => { d.open = true; }));
   expect(await lowContrast(page)).toEqual([]);
   await page.click('.nav-item[data-tab="home"]');
   await page.locator('.start-btn').click();
@@ -82,6 +84,7 @@ test('light: every piece of text on Home, Settings and an exercise reads at 4.5:
 test('Settings reads v0.56.1 and What\'s new has the softer light mode note, with no em dashes', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'about');
   await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[6-9]|[6-9]\d)/);
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
   const notes = src.slice(src.indexOf("{ id: 'v0.56.1'"), src.indexOf("{ id: 'v0.56'"));
@@ -89,36 +92,30 @@ test('Settings reads v0.56.1 and What\'s new has the softer light mode note, wit
   expect(notes).not.toContain('\u2014');
 });
 
-test('Settings has Cancel under Save: it leaves without saving a typed body weight or age', async ({ page }) => {
+test('Cancel under Save puts a typed body weight and age back, saves nothing and stays on Settings', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#settings-cancel')).toHaveText(/Cancel/);
+  await folder(page, 'you');
+  await expect(page.locator('#settings-save-row')).toBeHidden();   // nothing typed, nothing to save
   await page.fill('#settings-bw', '210');
   await page.fill('#settings-age', '44');
   await page.locator('#settings-cancel').click();
-  await expect(page.locator('.home-readout')).toBeVisible();
-  await expect(page.locator('.nav-item[data-tab="home"]')).toHaveClass(/active/);
+  await expect(page.locator('#settings-bw')).toHaveValue('190');
+  await expect(page.locator('#settings-age')).toHaveValue('');
+  await expect(page.locator('#settings-save-row')).toBeHidden();
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
   expect(s.bodyWeight).toBe(190);
   expect(s.age).toBeUndefined();
-  await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#settings-bw')).toHaveValue('190');
-  // nothing typed: it just leaves
-  await page.locator('#settings-cancel').click();
-  await expect(page.locator('.home-readout')).toBeVisible();
 });
 
-test('Save settings still saves, and Cancel sits right under it', async ({ page }) => {
+test('Save saves, and Cancel sits right under it', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
-  const below = await page.evaluate(() => {
-    const save = document.querySelector('.start-btn[onclick="FORGE.saveSettings()"]');
-    return save.nextElementSibling && save.nextElementSibling.id;
-  });
-  expect(below).toBe('settings-cancel');
+  await folder(page, 'you');
+  expect(await page.evaluate(() => document.querySelector('.start-btn[onclick="FORGE.saveSettings()"]').nextElementSibling.id)).toBe('settings-cancel');
   await page.fill('#settings-bw', '200');
-  await page.locator('.start-btn', { hasText: 'Save settings' }).click();
+  await page.locator('.start-btn', { hasText: /^Save$/ }).click();
   await sayYes(page);
-  await expect(page.locator('.home-readout')).toBeVisible();
+  await expect(page.locator('#set-line-you')).toHaveText('200 lb, no age set');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).bodyWeight)).toBe(200);
 });

@@ -2,6 +2,7 @@
 // day shows its stats, read only. Everything else is blank and does nothing.
 // A rest mark stored before v0.48 stays in the data but isn't shown.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes } = require('./ask');
 
 function ymd(off) {
@@ -122,6 +123,7 @@ test('the picker and the recap name each day distinctly', async ({ page }) => {
   // Full Body 3: three distinct names in the picker.
   await page.evaluate(() => FORGE.dismissPanel());
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'plan');
   await page.locator('button', { hasText: 'Change program' }).click();
   await page.locator('.pick-row', { hasText: 'Full Body 3' }).first().click();
   await sayYes(page);

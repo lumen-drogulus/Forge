@@ -155,7 +155,6 @@ test('1: restoring a backup that holds an empty set heals it', async ({ page }, 
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ logs: DAMAGED(), settings: PPL }));
   await page.locator('.nav-item[data-tab="settings"]').click();
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
   await sayOK(page);

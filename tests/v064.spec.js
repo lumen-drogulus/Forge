@@ -237,14 +237,12 @@ test('back up and restore keep a workout from another plan, and the place in the
   await seeded(page, { settings: settings('ulf'), logs: { 'cal-push': [log] } });
   await expect(page.locator('.ro-name')).toHaveText('Lower');
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   const dl = page.waitForEvent('download');
-  await page.locator('.action-btn', { hasText: 'Back up data' }).click();
+  await page.locator('#backup-btn').click();
   const file = info.outputPath('backup.json');
   await (await dl).saveAs(file);
   await seeded(page, { settings: settings('bro') });
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('input[type="file"]', file);
   await sayYes(page);
   await page.waitForTimeout(300);

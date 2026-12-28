@@ -140,7 +140,7 @@ const COACH_TEXT = {
       'Setting it up: was anything unclear before you got to your first workout?',
       'During the workout: where did you get stuck or confused? Which screen, what did you tap, and what did you expect?',
       'Did anything look broken, hard to read or slow?',
-      'FORGE has two looks, Classic View and EZ View. You can switch in Settings, under Appearance. Which do you like better, and why?',
+      'FORGE has two looks, Classic View and EZ View. You can switch in Settings, under Look. Which do you like better, and why?',
       'Would you use it for your next workout? Why or why not?',
       'Now that you have finished a workout, which features surprised you, or were you really glad the app had? Why?'
     ],

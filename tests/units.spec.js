@@ -2,6 +2,7 @@
 // unit, always; the setting changes only what screens show and what typing
 // means. Switching must never change a stored number.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 
 const LB_PER_KG = 2.20462262185;
 const at = new Date(Date.now() - 86400000).toISOString();
@@ -31,6 +32,7 @@ async function seeded(page) {
 
 async function units(page, w, d) {
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'units');
   if (w) await page.locator('#units-weight button', { hasText: new RegExp('^' + w + '$') }).click();
   if (d) await page.locator('#units-dist button', { hasText: new RegExp('^' + d + '$') }).click();
 }
@@ -63,6 +65,7 @@ test('kg and km change what shows, never what is stored', async ({ page }) => {
   await page.click('.nav-item[data-tab="prs"]');   // records get built on boot; take the baseline after
   const before = await stored(page);
   await units(page, 'kg', 'km');
+  await folder(page, 'you');
   await expect(page.locator('#settings-bw')).toHaveValue('86.2');
   let t = await trackerText(page);
   expect(t).toContain('83.9 × 5');

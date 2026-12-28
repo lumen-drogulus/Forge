@@ -2098,28 +2098,20 @@ body.sandbox .header-date { display: none; }
 .pick-tone.core { background: var(--violet); }
 .pick-tone.kb { background: var(--rose); }
 
-/* ===== Settings: Advanced and version (v0.51) ===== */
-.settings-advanced { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-.settings-advanced > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-bottom: var(--line-w) solid var(--border); }
-.settings-advanced > summary::-webkit-details-marker { display: none; }
-.settings-advanced > summary .ti { font-size: var(--i14); transition: transform .2s; }
-.settings-advanced[open] > summary .ti { transform: rotate(180deg); }
-.settings-advanced[open] { gap: 10px; }
-.settings-advanced[open] > *:not(summary) { margin-top: 0; }
+/* ===== Settings: version line (v0.51) ===== */
 .app-version { margin-top: 18px; text-align: center; font-family: var(--font-mono); font-size: var(--t12); letter-spacing: calc(2px * var(--track)); color: var(--text-muted); text-transform: var(--caps); }
 
-/* v0.54: Disclaimer and privacy. The link sits just above the version line;
+/* v0.54: Disclaimer and privacy. The link is in Help and privacy (v0.67);
    the sheet reuses the What's new list look. */
-.legal-link { margin-top: 14px; }
 .legal .legal-list { margin-bottom: 6px; }
 .legal .legal-list b { font-size: var(--d15); }
 .legal .legal-list span { font-size: var(--t14); }
 
 
-/* v0.56.1: Cancel sits under Save settings */
+/* v0.56.1: Cancel sits under Save */
 .settings-cancel { margin-top: 8px; }
 
-/* v0.56: Appearance in Settings: its buttons sit on their own lines */
+/* v0.56: the Look folder: its buttons sit on their own lines */
 .theme-pick { margin-top: 10px; }
 /* v0.59: "Recommended" is the wide one, so the buttons size to their words. */
 #rest-pick .vib-toggle { flex: 1 1 auto; width: auto; padding: 0 8px; letter-spacing: calc(0.04em * var(--track)); }
@@ -2172,11 +2164,10 @@ body.sandbox .header-date { display: none; }
   height: clamp(250px, calc(100vh - 360px), 470px); height: clamp(250px, calc(100dvh - 360px), 470px);
   scroll-snap-align: center; border-radius: 12px; border: var(--box-w) solid var(--border-light);
 }
-#view-pick .action-btn, #theme-pick .action-btn { flex: 1; }
-#view-pick + .settings-help { margin-bottom: 6px; }
+#view-pick .action-btn, #theme-pick .action-btn, #fig-pick .action-btn { flex: 1; }
 
 /* ===== v0.56: LIGHT MODE =====
-   Settings > Appearance: Dark (default) or Light. app.js (and a
+   Settings, Look: Dark (default) or Light. app.js (and a
    tiny script in index.html, so there's no dark flash) sets data-theme="light"
    on <html>. Bright day colours stay as fills with black text on them; text in
    a day colour uses the -ink shade (4.5:1 on white) and borders the -line
@@ -2230,3 +2221,33 @@ body.sandbox .header-date { display: none; }
 /* v0.61: Start waits for a days answer on the body-part splits. */
 .release-btn:disabled { opacity: 0.4; }
 #program-days-go { margin: 16px 0 8px; }
+
+/* Settings in folders (v0.67). Same rules for both views; sizes come from the list. */
+.set-name { font-family: var(--font-display); font-weight: 700; font-size: var(--d20); letter-spacing: calc(1px * var(--track)); text-transform: var(--caps); line-height: 1.15; color: var(--text-primary); }
+.set-data { gap: 10px; }
+.set-data .settings-row { align-items: baseline; }
+.set-data .start-btn { margin: 2px 0 0; gap: 12px; }
+.set-folder.warmup-card { padding: 0; }
+.set-folder > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 11px 16px; }
+.set-folder > summary::-webkit-details-marker, .set-more > summary::-webkit-details-marker { display: none; }
+.set-folder > summary > .ti, .set-more > summary > .ti { font-size: var(--i18); color: var(--text-secondary); transition: transform .2s; }
+.set-folder[open] > summary > .ti, .set-more[open] > summary > .ti { transform: rotate(180deg); }
+.set-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.set-line { font-size: var(--t14_5); line-height: 1.3; color: var(--text-secondary); }
+.set-line.unsaved { color: var(--amber-ink); font-weight: 600; }
+.set-body { padding: 14px 16px 16px; border-top: var(--line-w) solid var(--rule); gap: 8px; }
+.set-body > .theme-pick { margin-top: 0; }
+.set-body > .settings-help + .settings-k, .set-body > .settings-help + .settings-row, .set-body > .settings-help + .action-btn { margin-top: 12px; }
+.set-body > .settings-row + .settings-row { margin-top: 4px; }
+.set-body #rest-pick-help { margin-bottom: 0; }
+.set-body .settings-row .fig-pick .action-btn { min-width: 60px; }   /* lb and kg were 28 px wide in EZ View */
+#settings-save-row { margin-top: 8px; }
+#settings-save-row[hidden] { display: none; }
+.set-more { margin-top: -8px; }
+.set-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-bottom: -12px; font-size: var(--t14_5); color: var(--text-secondary); }
+.set-more[open] > summary { margin-bottom: 0; }
+.set-more > summary > .ti { font-size: var(--i16); }
+.set-gap { height: 18px; }
+@media (prefers-reduced-motion: reduce) { .set-folder > summary > .ti, .set-more > summary > .ti { transition: none; } }
+.set-body > .settings-next + .action-btn { margin-top: 8px; }
+#settings-save-row { scroll-margin-bottom: 20px; }
