@@ -304,3 +304,16 @@ for (const view of ['classic', 'ez']) for (const width of [360, 320]) {
     expect(got).toEqual({ lines: 1, over: 0, off: 0, small: 0 });
   });
 }
+
+// ---- One set is both sides (the suitcase carry's tip said otherwise) ----
+test('no one-sided move tells you to switch sides for the next set', () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm');
+  const ctx = { window: {} };
+  vm.createContext(ctx);
+  vm.runInContext(['config', 'data', 'tips', 'programs'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n;\n') + '\n;this.out = { MOVES, MOVE_TIPS };', ctx);
+  const { MOVES, MOVE_TIPS } = ctx.out;
+  const sided = Object.keys(MOVES).filter(id => MOVES[id].each);
+  expect(sided).toHaveLength(27);
+  for (const id of sided) expect(JSON.stringify(MOVE_TIPS[id]), id).not.toMatch(/(next|other|second|another) set/i);
+  expect(MOVE_TIPS['suitcase-carry'].move.pop()).toBe('Switch hands and walk again. Both sides are one set.');
+});

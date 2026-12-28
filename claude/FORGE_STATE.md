@@ -1,8 +1,8 @@
-# FORGE: current state (v0.68)
+# FORGE: current state (v0.68.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.68, cache v93). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 28, 2026 (v0.68.1, cache v94). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -644,6 +644,14 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.68.1 (back up after an easy day)
+
+- Added: `backAfterEasy()` and `plan.back` (rule 6 under Progression), `offerKind(prog)` (the one offer a plan has before set 1: up, deload, steady or back; `showCoach()`, `saidNo()` and `renderExercise()` go by it), `workoutTimes()`, `awaySince(at)`, `COACH_TEXT.back`, `COACH_TEXT.note.backTaken`, `PROGRESSION.easy` and `easyDays`.
+- `topSetPlan()` takes the sessions to read as an optional last argument. `moveSessions()` also gives each session's workout day.
+- A No is kept in `forge_coachNo` like the others (`kind: 'back'`) and holds 3 workouts of the move. A Yes doesn't clear a No to another offer.
+- Suitcase carry's last step says both sides are one set. It said to switch hands for the next set.
+- Tests: `tests/v0681.spec.js`.
 
 ### v0.68 (tips in steps, How to breathe)
 

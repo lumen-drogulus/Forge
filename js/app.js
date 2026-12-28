@@ -1716,6 +1716,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.68.1', items: [
+      ['Back up after an easy day', 'If you went a lot lighter last time, FORGE asks before set 1 whether you want the weight from before it. Say no and it stays where it is.'],
+    ] },
     { id: 'v0.68', items: [
       ['New tips for every move', 'Tips are now short numbered steps: Setup, The move and Common mistakes. Most moves also say how to make them easier or harder, and when to stop.'],
       ['How to breathe', 'The top of every warm-up has a line on breathing. Tap it for the whole page. It is also in Settings, under Help and privacy.'],
@@ -2006,7 +2009,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.68';
+  const APP_VERSION = 'v0.68.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.

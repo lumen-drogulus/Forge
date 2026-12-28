@@ -1276,7 +1276,7 @@ const MOVE_TIPS = {
       "Walk with short, steady steps and look ahead. Your body doesn't lean to either side.",
       "Keep the weight still at your side.",
       "Stop before your grip gives out. Bend your hips and knees to set the weight down.",
-      "Switch hands for the next set.",
+      "Switch hands and walk again. Both sides are one set.",
     ],
     mistakes: [
       { name: "Leaning away from the weight", fix: "use a lighter one and stand straight." },

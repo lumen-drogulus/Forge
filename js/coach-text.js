@@ -102,7 +102,7 @@ const COACH_TEXT = {
   },
 
   // ----- 6. Last time was an easy day: back to the weight before it (v0.68.1) -----
-  // The question is Jonny's, Dec 27. Never call the easy day a step back.
+  // Jonny said yes to this question on Dec 27. Never call the easy day a step back.
   // assist: last time used assistance, so "lighter" would read the wrong way round.
   back: {
     tag: 'Before set 1',
