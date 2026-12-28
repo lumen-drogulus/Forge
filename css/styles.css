@@ -235,7 +235,7 @@ button { font: inherit; color: inherit; }
 .bottom-nav {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 0 12px calc(10px + var(--sab));
+  padding: 0 12px max(10px, var(--sab));   /* not both: an iPhone's own room is room enough */
   border-top: var(--line-w) solid var(--rule);
   flex-shrink: 0;
   background: var(--bg-primary);
@@ -2151,7 +2151,7 @@ body.sandbox .header-date { display: none; }
 @media (max-height:780px){
 :root{--d34:30px;--n64:60px;--n34:32px}
 .header{height:42px}
-.nav-item{height:48px;gap:1px}.bottom-nav{padding-bottom:calc(4px + var(--sab))}
+.nav-item{height:48px;gap:1px}.bottom-nav{padding-bottom:max(4px,var(--sab))}
 .main:has(.exercise-header){padding-top:6px;padding-bottom:6px}
 .main:has(.exercise-header)>*+*{margin-top:7px}
 .main:has(.exercise-header)>.exercise-params{margin-top:2px}

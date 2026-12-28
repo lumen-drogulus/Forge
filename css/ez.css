@@ -45,7 +45,7 @@
 [data-view=ez] .app-bg[data-look=glow]{--g:var(--acc);--a:32%}
 @supports (color:color-mix(in srgb,red 50%,blue)){[data-view=ez] .app-bg[data-look=color]{--g:var(--acc);background:radial-gradient(130% 48% at 50% -6%,color-mix(in srgb,var(--g) calc(40%*var(--glow)),transparent),transparent),radial-gradient(120% 34% at 50% 108%,color-mix(in srgb,var(--g) calc(26%*var(--glow)),transparent),transparent)}}
 [data-view=ez] :is(.home-dock,.bottom-nav){background:none;border-color:transparent}
-[data-view=ez] .bottom-nav{margin:0 12px calc(8px + var(--sab));padding:4px;border:0;border-radius:34px;background:var(--bar);box-shadow:var(--glass-edge)}
+[data-view=ez] .bottom-nav{margin:0 12px max(8px,var(--sab));padding:4px;border:0;border-radius:34px;background:var(--bar);box-shadow:var(--glass-edge)}
 [data-view=ez] :is(.nav-item,.size-btn){border-radius:28px}[data-view=ez] .size-btn{border-color:transparent}
 [data-view=ez] :is(.info-panel){border-color:transparent;border-radius:34px 34px 0 0;box-shadow:inset 0 1.5px 1px rgba(255,255,255,.45)}
 [data-view=ez] .release-overlay .release-card{background:var(--bg-sheet);border-radius:34px}

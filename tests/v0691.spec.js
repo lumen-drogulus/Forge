@@ -270,8 +270,8 @@ for (const view of ['classic', 'ez']) for (const theme of ['dark', 'light']) {
     const r = await low(page);
     expect(r.short).toBe(false);
     expect(Math.abs(r.app)).toBeLessThan(1);
-    expect(r.bar).toBeLessThanOrEqual(view === 'ez' ? 42.5 : 0.5);
-    expect(r.label).toBeGreaterThanOrEqual(34); expect(r.label).toBeLessThan(50);
+    expect(r.bar).toBeLessThanOrEqual(view === 'ez' ? 34.5 : 0.5);
+    expect(r.label).toBeGreaterThanOrEqual(33.5); expect(r.label).toBeLessThan(40);
     await picture(page, `whole-${view}-${theme}`);
   });
 
