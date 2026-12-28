@@ -133,7 +133,7 @@ for (const [width, unit] of [[360, 'lbs'], [360, 'kg'], [320, 'lbs']]) {
     await page.setViewportSize({ width, height: 800 });
     await seeded(page, { weightUnit: unit });
     await tab(page, 'settings');
-    await page.evaluate(() => { document.getElementById('settings-advanced').open = true; });
+    await page.evaluate(() => { document.querySelectorAll('#main-content details').forEach(d => { d.open = true; }); });
     const bad = await page.evaluate(() => {
       const main = document.getElementById('main-content');
       const out = main.scrollWidth > main.clientWidth ? ['scrolls sideways'] : [];

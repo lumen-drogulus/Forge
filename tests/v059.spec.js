@@ -3,6 +3,7 @@
 // the top. Kept apart from the session length, and short rest can't set off a
 // false stall.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();
@@ -61,6 +62,7 @@ test('a new phone starts on Recommended', async ({ page }) => {
   await page.evaluate(() => FORGE.quizSkip());
   expect((await read(page, 'settings')).restPreset).toBe('recommended');
   await settingsTab(page);
+  await folder(page, 'rest');
   await expect(page.locator('#rest-pick button.on')).toHaveText('Recommended');
 });
 
@@ -97,6 +99,7 @@ test('every main and secondary lift is classed as a compound, every isolation as
 test('Settings: three buttons save at once and leave the session length alone', async ({ page }, info) => {
   await seeded(page);
   await settingsTab(page);
+  await folder(page, 'rest');
   await expect(page.locator('#rest-pick button')).toHaveText(['Short', 'Recommended', 'Long']);
   await expect(page.locator('#rest-pick button.on')).toHaveText('Short');
   for (const [label, val, text] of [['Recommended', 'recommended', '2 minutes on heavy lifts'], ['Long', 'long', '5 minutes on heavy lifts'], ['Short', 'short', '30 to 70 seconds']]) {
@@ -126,6 +129,7 @@ test('the timer after a set, the screens and the day\u2019s minutes follow the p
   await page.evaluate(() => FORGE.pickDay('push-a'));
   const short = await minutes();
   await settingsTab(page);
+  await folder(page, 'rest');
   await pick(page, 'Long');
   await page.evaluate(() => FORGE.pickDay('push-a'));
   expect(await minutes()).toBeGreaterThan(short + 20);
@@ -141,6 +145,7 @@ test('the timer after a set, the screens and the day\u2019s minutes follow the p
   expect((await read(page, 'activeWorkout')).activeWorkoutLog.rest).toBe('long');
   // Switching with sets already logged: the workout matches no single preset.
   await settingsTab(page);
+  await folder(page, 'rest');
   await pick(page, 'Recommended');
   expect((await read(page, 'activeWorkout')).activeWorkoutLog.rest).toBe('mixed');
 });

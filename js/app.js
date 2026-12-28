@@ -994,7 +994,7 @@
         if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
         else { maybeShowRelease(); maybeShowWelcome(); }   // v0.55: welcome waits for What's new, and so does a workout left open (v0.61.3)
       };
-      if (Store.moved.length) tell('FORGE couldn\u2019t read some of your saved data', 'It kept a copy and set it aside. Back up data under Settings > Advanced now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.', open);
+      if (Store.moved.length) tell('FORGE couldn\u2019t read some of your saved data', 'It kept a copy and set it aside. Back up data at the top of Settings now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.', open);
       else open();
     }, 2000);
   }
@@ -1085,7 +1085,7 @@
   }
 
   // v0.65: which view comes first, so the rest of setup is already in it. A
-  // retake skips it: the switch is in Settings, under Appearance.
+  // retake skips it: the switch is in Settings, under Look.
   const VIEW_STEP = { key: 'view', view: true, title: 'Pick your view', sub: 'Swipe to compare. You can switch any time in Settings.' };
   const quizSteps = () => state.quiz && state.quiz.retake ? QUIZ_STEPS : [VIEW_STEP].concat(QUIZ_STEPS);
   const QUIZ_STEPS = [
@@ -1390,31 +1390,7 @@
     return `At ${days} days a week, each muscle comes round about every ${daysBetween(p, days)} days.`;
   }
 
-  function renderProgramCard(settings) {
-    const c = programChoice();
-    const p = PROGRAMS[c.id] || PROGRAMS['ph-ppl'];
-    const preset = p.id !== 'ph-ppl';
-    const fig = settings.figure === 'female' ? 'female' : 'male';
-    return `
-        <div class="warmup-card settings-field">
-          <span class="settings-k">Program</span>
-          <div class="settings-next">${p.title || p.name}</div>
-          <div class="settings-help">${p.askDays && c.days ? c.days + ' days a week' : p.perWeek}${preset ? ' \u00b7 ' + repsLabel(p, c.goal) : ''}</div>
-          <button class="action-btn" onclick="FORGE.openProgramSheet()"><i class="ti ti-barbell"></i> Change program</button>
-        </div>
-        <div class="warmup-card settings-field">
-          <div class="settings-row">
-            <span class="settings-k">Form figures</span>
-            <span class="fig-pick">
-              <button class="action-btn vol-test vib-toggle${fig === 'male' ? ' on' : ''}" onclick="FORGE.setFigure('male')" aria-pressed="${fig === 'male'}">Male</button>
-              <button class="action-btn vol-test vib-toggle${fig === 'female' ? ' on' : ''}" onclick="FORGE.setFigure('female')" aria-pressed="${fig === 'female'}">Female</button>
-            </span>
-          </div>
-          <div class="settings-help">The female figures aren\u2019t drawn yet. Until they are, both show the same figure.</div>
-        </div>`;
-  }
-
-  // ===== APPEARANCE (v0.56) =====
+  // ===== DARK OR LIGHT (v0.56) =====
   // Dark (the default) or Light. Saves at once and repaints in place.
   function themeSetting() { return Store.getSettings().theme === 'light' ? 'light' : 'dark'; }
   // Match phone went in v0.66 (Jonny: "Yes, cut it"). A phone or a backup still
@@ -1499,18 +1475,6 @@
     const part = (hex, i) => parseInt(hex.slice(i, i + 2), 16), k = (ez ? BAR_GLOW_EZ : BAR_GLOW)[light ? 'light' : 'dark'];
     meta.setAttribute('content', '#' + [1, 3, 5].map(i => Math.round(part(base, i) + (part(acc, i) - part(base, i)) * k).toString(16).padStart(2, '0')).join('').toUpperCase());
   }
-  function renderAppearanceCard() {
-    const t = themeSetting();
-    const btn = (val, label) => `<button class="action-btn vol-test vib-toggle${t === val ? ' on' : ''}" onclick="FORGE.setTheme('${val}')" aria-pressed="${t === val}">${label}</button>`;
-    return `
-        <div class="warmup-card settings-field">
-          <span class="settings-k">Appearance</span>
-          <span class="fig-pick theme-pick" id="view-pick">${VIEWS.map(([k, name]) => `<button class="action-btn vol-test vib-toggle${viewSetting() === k ? ' on' : ''}" onclick="FORGE.setView('${k}')" aria-pressed="${viewSetting() === k}">${name}</button>`).join('')}</span>
-          <div class="settings-help">EZ View has bigger text and rounder buttons. Everything stays in the same place.</div>
-          <span class="fig-pick theme-pick" id="theme-pick">${btn('dark', 'Dark')}${btn('light', 'Light')}</span>
-          <div class="settings-help">Dark is the default.</div>
-        </div>`;
-  }
   function setTheme(t) {
     const settings = Store.getSettings();
     settings.theme = t === 'light' ? 'light' : 'dark';
@@ -1522,22 +1486,24 @@
   // ===== UNITS SETTING (v0.45) =====
   // Two switches, because plenty of people lift in kg and run in miles. Each
   // saves at once and changes only what the screens show.
-  function renderUnitsCard() {
-    const btn = (on, call, label) => `<button class="action-btn vol-test vib-toggle${on ? ' on' : ''}" onclick="${call}" aria-pressed="${on}">${label}</button>`;
+  // One button of a pair or a row, lit when it is the pick.
+  function pickBtn(on, call, label) {
+    return `<button class="action-btn vol-test vib-toggle${on ? ' on' : ''}" onclick="${call}" aria-pressed="${on}">${label}</button>`;
+  }
+  function unitsBody() {
     return `
-        <div class="warmup-card settings-field">
           <div class="settings-row">
             <span class="settings-k">Weight</span>
             <span class="fig-pick" id="units-weight">
-              ${btn(!isKg(), "FORGE.setUnits('weight','lbs')", 'lb')}
-              ${btn(isKg(), "FORGE.setUnits('weight','kg')", 'kg')}
+              ${pickBtn(!isKg(), "FORGE.setUnits('weight','lbs')", 'lb')}
+              ${pickBtn(isKg(), "FORGE.setUnits('weight','kg')", 'kg')}
             </span>
           </div>
           <div class="settings-row">
             <span class="settings-k">Distance</span>
             <span class="fig-pick" id="units-dist">
-              ${btn(state.distUnit !== 'km', "FORGE.setUnits('dist','mi')", 'mi')}
-              ${btn(state.distUnit === 'km', "FORGE.setUnits('dist','km')", 'km')}
+              ${pickBtn(state.distUnit !== 'km', "FORGE.setUnits('dist','mi')", 'mi')}
+              ${pickBtn(state.distUnit === 'km', "FORGE.setUnits('dist','km')", 'km')}
             </span>
           </div>
           <div class="settings-help">
@@ -1546,11 +1512,10 @@
           <div class="settings-row plate-sizes">
             <span class="settings-k">${COACH_TEXT.plates.label}</span>
             <span class="fig-pick" id="units-plate">
-              ${SMALL_PLATES[wUnit()].map(v => btn(smallestPlate() === v, `FORGE.setSmallestPlate(${v})`, `${v} ${wUnit()}`)).join('')}
+              ${SMALL_PLATES[wUnit()].map(v => pickBtn(smallestPlate() === v, `FORGE.setSmallestPlate(${v})`, `${v} ${wUnit()}`)).join('')}
             </span>
           </div>
-          <div class="settings-help" id="units-plate-help">${COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), wUnit())}</div>
-        </div>`;
+          <div class="settings-help" id="units-plate-help">${COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), wUnit())}</div>`;
   }
 
   function setUnits(kind, val) {
@@ -1572,7 +1537,7 @@
       settings.distUnit = state.distUnit;
     }
     Store.saveSettings(settings);
-    if (state.currentTab === 'settings') redrawSettingsInPlace();
+    if (state.currentTab === 'settings') redrawSettingsInPlace(kind !== 'weight');
   }
 
   function setFigure(f) {
@@ -1582,18 +1547,20 @@
     if (state.currentTab === 'settings') redrawSettingsInPlace();
   }
 
-  // v0.55.1: redraw Settings where you are, keeping a typed but unsaved age
-  // (renderTab() scrolls to the top, which made a tap look like a jump).
-  function redrawSettingsInPlace() {
-    const main = document.getElementById('main-content');
-    const top = main ? main.scrollTop : 0, wy = window.scrollY;
-    const age = document.getElementById('settings-age');
-    const typedAge = age ? age.value : null;
+  // v0.55.1: redraw Settings where you are, keeping a typed but unsaved age and
+  // body weight (renderTab() scrolls to the top, which made a tap look like a
+  // jump). keepWeight false: the unit changed, so the typed number would be wrong.
+  function redrawSettingsInPlace(keepWeight = true) {
+    const main = document.getElementById('main-content'), top = main.scrollTop;
+    const box = id => document.getElementById(id);
+    const kept = youTyped() ? { bw: box('settings-bw').value, age: box('settings-age').value } : null;
     renderTab('settings');
-    const again = document.getElementById('settings-age');
-    if (again && typedAge !== null) again.value = typedAge;
-    if (main) main.scrollTop = top;
-    window.scrollTo(0, wy);
+    if (kept) {
+      if (keepWeight) box('settings-bw').value = kept.bw;
+      box('settings-age').value = kept.age;
+      paintLines();
+    }
+    main.scrollTop = top;
   }
 
   function openProgramSheet(keepGoal) {
@@ -1710,6 +1677,12 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.67', items: [
+      ['Settings in folders', 'Settings is shorter. Tap a folder to open it: You, Units and plates, Plan, Look, Rest and sound, Help and privacy. The line under each name shows what is set now.'],
+      ['Back up on top', 'Back up, Restore and the date of your last backup are at the top of Settings, always open.'],
+      ['Start over', 'Clear all data is now called Erase everything and start over, at the bottom of Settings. It offers a backup first.'],
+      ['Saving age and weight', 'Save shows up under You once you change your age or body weight. Everything else saves as you tap it.'],
+    ] },
     { id: 'v0.66.2', items: [
       ['Rest beeps on time', 'Open another app during a rest and the beeps could come late. Now they line up with the timer again when you come back, or stay quiet if the rest is over.'],
       ['Easing in, asked less', 'FORGE only asks if you want to ease in after your second working set, and only when both came up 2 or more reps under the range.'],
@@ -1728,7 +1701,7 @@
       ['Dark or Light', 'Match phone is gone from Settings, Appearance. If you used it, FORGE stays the way it looks now.'],
     ] },
     { id: 'v0.65', items: [
-      ['Two ways to see FORGE', 'EZ View is new: bigger text, rounder buttons, everything in the same place. Classic View is the one you know. Swipe below to compare and pick one. You can switch any time in Settings, under Appearance.'],
+      ['Two ways to see FORGE', 'EZ View is new: bigger text, rounder buttons, everything in the same place. Classic View is the one you know. Swipe below to compare and pick one. You can switch any time in Settings, under Look.'],
       ['Save set stays put', 'During a workout, Save set is always at the bottom of the screen. On a shorter phone everything above it is a little tighter, so the timer shows too.'],
       ['Change workout', 'The button on Home that lets you pick another workout now says so.'],
     ], pickView: true },
@@ -1985,7 +1958,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.66.2';
+  const APP_VERSION = 'v0.67';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2109,23 +2082,6 @@
         Sandbox.frozen = true;   // the reload below must not write anything
         try { sessionStorage.setItem('forge_sandbox', '{}'); }
         catch (e) { Sandbox.frozen = false; tell('Could not reset the sandbox on this device'); return; }
-        location.reload();
-      }
-    });
-  }
-
-  // v0.57 (Jonny): the same new-user view in one tap from
-  // normal Settings. Opens an empty sandbox, so the first-run screens show
-  // and real localStorage is never read or written by it. Exit from the header.
-  function seeAsNewUser() {
-    if (Sandbox.on) return;
-    askFirst({
-      title: 'See FORGE as a new user?', body: 'Opens a practice copy of FORGE from the very first screen, the way someone new sees it. Your real workouts are not touched. Exit from the header to come back.', ok: 'Open it',
-      yes: () => {
-        persistWorkoutState();   // a live workout is safe in the real store first
-        try { sessionStorage.setItem('forge_sandbox', '{}'); }
-        catch (e) { tell('Could not open the practice copy on this device'); return; }
-        Sandbox.frozen = true;   // the reload below must not write anything
         location.reload();
       }
     });
@@ -2327,6 +2283,7 @@
     // v0.61.1: a finished workout is over once its recap is left, by Done or by
     // a bottom tab. It used to stay "in progress" until Done was found.
     if (state.workoutActive && state.workoutPhase === 'complete') leaveRecap();
+    if (state.currentTab !== 'settings') { state.setFolder = null; state.setMore = false; }   // Settings opens with every folder shut
     state.currentTab = tab;
     document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
     const activeBtn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
@@ -3900,7 +3857,9 @@
   // nothing at all for a tester who opened FORGE from an email.
   // askFirst() returns right away and yes() runs only when its button is tapped.
   // Cancel, Escape, Android's Back and a question that is replaced all mean No.
-  // q: { title, body, ok, cancel, yes, no }. The words are put in as plain text,
+  // first: { label, run } puts a filled button above the others for the safer
+  // thing to do, and ok becomes a red outline under it (v0.67).
+  // q: { title, body, ok, cancel, yes, no, first }. The words are put in as plain text,
   // since a day or set name can come out of a backup file.
   const ASK_WAIT_MS = 350;   // the second half of a double tap answers nothing
   let asking = null;
@@ -3929,6 +3888,12 @@
     part('#ask-body').textContent = q.body || '';
     part('#ask-body').hidden = !q.body;
     part('#ask-yes span').textContent = q.ok;
+    if (q.first) {
+      part('#ask-yes').insertAdjacentHTML('beforebegin', '<button class="release-btn" id="ask-first" onclick="FORGE.askAnswer(\'first\')" disabled><span></span> <i class="ti ti-share"></i></button>');
+      part('#ask-first span').textContent = q.first.label;
+      part('#ask-yes').className = 'action-btn danger quiz-own';
+      part('#ask-yes .ti').remove();
+    }
     if (q.only) { part('#ask-no').remove(); el.setAttribute('role', 'alertdialog'); }
     else part('#ask-no').textContent = q.cancel || 'Cancel';
     el.setAttribute('aria-describedby', 'ask-body');
@@ -3953,6 +3918,7 @@
     if (from && from.isConnected && from.matches('button')) from.focus({ preventScroll: true });
     try {
       if (yes === true) q.yes();
+      else if (yes === 'first') q.first.run();
       else if (q.no) q.no();
     } finally {
       if (!asking && toTell.length) tell(...toTell.shift());
@@ -5727,6 +5693,7 @@
       const help = document.getElementById('units-plate-help');
       if (help) help.textContent = COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), u);
     } else if (state.currentTab === 'settings') renderTab('settings');
+    paintLines();
   }
   // A barbell move loaded with plates: equip says barbell (not the EZ bar,
   // whose weight varies), logged as one load.
@@ -7749,7 +7716,7 @@
   // talks to the network (analytics, a font or script from another site, a
   // sync), this text has to change in the same release. So does the move to
   // a store app (Capacitor): the hosting and storage lines describe the PWA.
-  const LEGAL_UPDATED = 'December 23, 2026';
+  const LEGAL_UPDATED = 'December 28, 2026';
   function openLegal() {
     const item = (h, t) => `<li><b>${h}</b><span>${t}</span></li>`;
     document.getElementById('info-panel-content').innerHTML = `
@@ -7769,7 +7736,7 @@
           ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them.')}
           ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
           ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
-          ${item('Deleting your data', 'Clear all data in Settings deletes it from this device. So does clearing your browser\u2019s data for the FORGE site, so back up first if you want to keep it. Removing FORGE from your home screen may leave the data in the browser.')}
+          ${item('Deleting your data', 'Erase everything and start over, at the bottom of Settings, deletes it from this device. So does clearing your browser\u2019s data for the FORGE site, so back up first if you want to keep it. Removing FORGE from your home screen may leave the data in the browser.')}
         </ul>
         <div class="sheet-note" id="legal-draft">Last updated ${LEGAL_UPDATED}. This is a working draft. An attorney will review it before FORGE goes into the app stores.</div>
       </div>`;
@@ -7946,9 +7913,64 @@
     `;
   }
 
-  // ===== SETTINGS TAB =====
+  // ===== SETTINGS TAB, IN FOLDERS (v0.67) =====
+  // Back up and Restore are never inside a folder. The rest opens one folder at a time.
+  const FOLDERS = [['you', 'You'], ['units', 'Units and plates'], ['plan', 'Plan'], ['look', 'Look'], ['rest', 'Rest and sound'], ['about', 'Help and privacy'], ['over', 'Start over']];
+  function folderLine(key) {
+    const s = Store.getSettings();
+    if (key === 'you') return youTyped() ? 'Not saved yet' : `${fmtLoad(shownW(s.bodyWeight))} ${wUnit()}, ${s.age > 0 ? 'age ' + s.age : 'no age set'}`;
+    if (key === 'units') return `${wUnit()} and ${state.distUnit === 'km' ? 'km' : 'miles'}, smallest plate ${smallestPlate()} ${wUnit()}`;
+    if (key === 'plan') { const c = programChoice(), p = PROGRAMS[c.id] || PROGRAMS['ph-ppl']; return `${p.title || p.name}, ${p.askDays && c.days ? c.days + ' days a week' : p.perWeek}`; }
+    if (key === 'look') return `${viewSetting() === 'ez' ? 'EZ View' : 'Classic View'}, ${themeSetting()}, ${s.figure === 'female' ? 'female' : 'male'} figures`;
+    if (key === 'rest') return [{ short: 'Short', recommended: 'Recommended', long: 'Long' }[restPreset()], restVolume() ? 'volume ' + restVolume() : 'silent', restVibrateOn() && 'vibrate', celebrationSoundOn() && 'PR sounds'].filter(Boolean).join(', ');   // a switch that is off is left out
+    if (key === 'about') return `Disclaimer, privacy, ${APP_VERSION}`;
+    return 'Clear today, or everything';
+  }
+  function paintLines() {
+    FOLDERS.forEach(([k]) => { const e = document.getElementById('set-line-' + k); if (e) { e.textContent = folderLine(k); e.classList.toggle('unsaved', k === 'you' && youTyped()); } });
+    const row = document.getElementById('settings-save-row');
+    if (row && row.hidden === youTyped()) { row.hidden = !youTyped(); if (!row.hidden && row.offsetParent) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  }
+  // Body weight or age typed and not saved yet.
+  function youTyped() {
+    const bw = document.getElementById('settings-bw'), age = document.getElementById('settings-age');
+    if (!bw || !age) return false;
+    const s = Store.getSettings();
+    return bw.value !== String(shownW(s.bodyWeight)) || age.value !== String(s.age > 0 ? s.age : '');
+  }
+  function toggleFolder(e, key) {
+    e.preventDefault();
+    const main = document.getElementById('main-content');
+    const el = document.getElementById('set-' + key);
+    const open = !el.open, y = el.getBoundingClientRect().top;
+    document.querySelectorAll('.set-folder').forEach(d => { d.open = false; });
+    el.open = open;
+    state.setFolder = open ? key : null;
+    // The row you tapped stays under your thumb when another folder above it closes.
+    main.scrollTop += el.getBoundingClientRect().top - y;
+    if (!open) return;
+    const r = el.getBoundingClientRect(), m = main.getBoundingClientRect();
+    const by = Math.min(r.bottom - m.bottom + 12, r.top - m.top - 8);
+    if (by > 0) main.scrollBy({ top: by, behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
+  }
+
   function renderSettings(el) {
     const settings = Store.getSettings();
+    const c = programChoice();
+    const p = PROGRAMS[c.id] || PROGRAMS['ph-ppl'];
+    const preset = p.id !== 'ph-ppl';
+    const fig = settings.figure === 'female' ? 'female' : 'male';
+    const folder = (key, body) => `
+        <details class="warmup-card set-folder" id="set-${key}"${state.setFolder === key ? ' open' : ''}>
+          <summary onclick="FORGE.toggleFolder(event, '${key}')">
+            <span class="set-head"><span class="set-name">${FOLDERS.find(f => f[0] === key)[1]}</span><span class="set-line" id="set-line-${key}"></span></span>
+            <i class="ti ti-chevron-down"></i>
+          </summary>
+          <div class="set-body settings-field">${body}</div>
+        </details>`;
+    const b = backupInfo();
+    const last = b.last ? 'Last backup: ' + agoText(b.days) : 'Never backed up';
+
     el.innerHTML = `
       <h1 class="page-title">Settings</h1>
       <div class="settings-list">
@@ -7966,23 +7988,46 @@
             <i class="ti ti-x"></i> Exit sandbox
           </button>
         </div>` : ''}
-        <div class="warmup-card settings-field">
-          <label for="settings-bw">Body weight (${state.weightUnit})</label>
-          <input type="number" class="weight-input" id="settings-bw" value="${shownW(settings.bodyWeight)}" inputmode="decimal">
+        <div class="warmup-card settings-field set-data" id="set-data">
+          <div class="settings-row"><span class="set-name">Your data</span><span class="settings-help backup-status${b.overdue ? ' overdue' : ''}">${last}</span></div>
+          <button class="start-btn" id="backup-btn" onclick="FORGE.exportData()"><i class="ti ti-share"></i> Back up data</button>
+          <div class="settings-help">Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.</div>
+          <button class="action-btn" onclick="document.getElementById('import-file').click()"><i class="ti ti-upload"></i> Restore from backup</button>
+          <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)">
+          ${Store.get('preRestore') ? `<button class="action-btn" id="undo-restore" onclick="FORGE.undoRestore()">
+            <i class="ti ti-rotate-2"></i> Undo last restore
+          </button>
+          <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(Store.get('preRestore').takenAt))}.</div>` : ''}
+          <details class="set-more"${state.setMore ? ' open' : ''} ontoggle="FORGE.setMore(this.open)">
+            <summary>What's in a backup <i class="ti ti-chevron-down"></i></summary>
+            <div class="settings-help">Your workouts and sets, records, calendar, exercise notes, the order of your workouts, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
+          </details>
+        </div>
+        ${folder('you', `
+          <label for="settings-bw">Body weight (${wUnit()})</label>
+          <input type="number" class="weight-input" id="settings-bw" value="${shownW(settings.bodyWeight)}" inputmode="decimal" oninput="FORGE.paintLines()">
           <label for="settings-age">Age</label>
-          <input type="number" class="weight-input" id="settings-age" value="${settings.age > 0 ? settings.age : ''}" inputmode="numeric" placeholder="Not set">
-        </div>
-        ${renderProgramCard(settings)}
-        ${renderAppearanceCard()}
-        ${renderUnitsCard()}
-        <div class="warmup-card settings-field">
-          <span class="settings-k">Next up</span>
-          <div class="settings-next">${nextDay().name}</div>
-          <div class="settings-help">
-            Worked out from your log. To do a different day today, use Change workout on Home.
-          </div>
-        </div>
-        <div class="warmup-card settings-field">
+          <input type="number" class="weight-input" id="settings-age" value="${settings.age > 0 ? settings.age : ''}" inputmode="numeric" placeholder="Not set" oninput="FORGE.paintLines()">
+          <div id="settings-save-row" hidden>
+            <button class="start-btn" onclick="FORGE.saveSettings()">Save</button>
+            <button class="action-btn settings-cancel" id="settings-cancel" onclick="FORGE.cancelSettings()">Cancel</button>
+          </div>`)}
+        ${folder('units', unitsBody())}
+        ${folder('plan', `
+          ${preset ? `<span class="settings-k">Goal</span>
+          <div class="settings-next">${repsLabel(p, c.goal)}</div>` : ''}
+          <button class="action-btn" onclick="FORGE.openProgramSheet()"><i class="ti ti-barbell"></i> Change program</button>`)}
+        ${folder('look', `
+          <span class="settings-k">View</span>
+          <span class="fig-pick theme-pick" id="view-pick">${VIEWS.map(([k, name]) => pickBtn(viewSetting() === k, `FORGE.setView('${k}')`, name)).join('')}</span>
+          <div class="settings-help">EZ View has bigger text and rounder buttons. Everything stays in the same place.</div>
+          <span class="settings-k">Colors</span>
+          <span class="fig-pick theme-pick" id="theme-pick">${pickBtn(themeSetting() === 'dark', "FORGE.setTheme('dark')", 'Dark')}${pickBtn(themeSetting() === 'light', "FORGE.setTheme('light')", 'Light')}</span>
+          <div class="settings-help">Dark is the default.</div>
+          <span class="settings-k">Form figures</span>
+          <span class="fig-pick theme-pick" id="fig-pick">${pickBtn(fig === 'male', "FORGE.setFigure('male')", 'Male')}${pickBtn(fig === 'female', "FORGE.setFigure('female')", 'Female')}</span>
+          <div class="settings-help">The female figures aren\u2019t drawn yet. Until they are, both show the same figure.</div>`)}
+        ${folder('rest', `
           ${renderRestPreset()}
           <div class="settings-row">
             <label for="settings-restvol">Rest alert volume</label>
@@ -8004,47 +8049,26 @@
               aria-pressed="${celebrationSoundOn()}" aria-label="PR sounds"><i class="ti ti-volume"></i> <span id="settings-prsnd-val">${celebrationSoundOn() ? 'On' : 'Off'}</span></button>
           </div>
           <div class="settings-help" id="settings-restvol-help">
-            Everything here saves as you change it. 0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner; on iPhone the silent switch mutes them too.
-          </div>
-        </div>
-        <button class="start-btn" onclick="FORGE.saveSettings()">Save settings</button>
-        <button class="action-btn settings-cancel" id="settings-cancel" onclick="FORGE.cancelSettings()">Cancel</button>
-        <div class="section-header" style="margin-top:10px;">Data</div>
-        <button class="action-btn warn" onclick="FORGE.clearToday()">
-          <i class="ti ti-rotate-2"></i> Clear today's workout
-        </button>
-        <button class="action-btn danger" onclick="FORGE.clearData()">
-          <i class="ti ti-trash"></i> Clear all data
-        </button>
-        <!-- v0.51: Back up and Restore live under Advanced, closed by default
-             (Jonny: export "should be hidden behind advance settings"). -->
-        <details class="settings-advanced" id="settings-advanced">
-          <summary class="section-header">Advanced <i class="ti ti-chevron-down"></i></summary>
-          <div class="settings-help">For moving your data to another phone, or keeping a copy off this one.</div>
-          <button class="action-btn" onclick="FORGE.exportData()">
-            <i class="ti ti-share"></i> Back up data
+            0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner; on iPhone the silent switch mutes them too.
+          </div>`)}
+        ${folder('about', `
+          <button class="action-btn" id="legal-link" onclick="FORGE.openLegal()">
+            <i class="ti ti-info-circle"></i> Disclaimer and privacy
           </button>
-          ${renderBackupStatus()}
-          <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)">
-          <button class="action-btn" onclick="document.getElementById('import-file').click()">
-            <i class="ti ti-upload"></i> Restore from backup
+          <div class="app-version" id="app-version">FORGE ${APP_VERSION}</div>`)}
+        <div class="set-gap"></div>
+        ${folder('over', `
+          <button class="action-btn warn" onclick="FORGE.clearToday()">
+            <i class="ti ti-rotate-2"></i> Clear today's workout
           </button>
-          ${Store.get('preRestore') ? `<button class="action-btn" id="undo-restore" onclick="FORGE.undoRestore()">
-            <i class="ti ti-arrow-back-up"></i> Undo last restore
+          <div class="settings-help">Only today. Everything before it stays.</div>
+          <button class="action-btn danger" onclick="FORGE.clearData()">
+            <i class="ti ti-trash"></i> Erase everything and start over
           </button>
-          <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(Store.get('preRestore').takenAt))}.</div>` : ''}
-        </details>
-        <!-- v0.54: the one link to the disclaimer and privacy sheet. -->
-        ${Sandbox.on ? '' : `<button class="action-btn" id="see-new-user" onclick="FORGE.seeAsNewUser()">
-          <i class="ti ti-flask"></i> See FORGE as a new user
-        </button>
-        <div class="settings-help">Opens a practice copy from the very first screen, the way someone new sees it. Your real workouts aren't touched. Exit from the header.</div>`}
-        <button class="action-btn legal-link" id="legal-link" onclick="FORGE.openLegal()">
-          <i class="ti ti-info-circle"></i> Disclaimer and privacy
-        </button>
-        <div class="app-version" id="app-version">FORGE ${APP_VERSION}</div>
+          <div class="settings-help">Deletes every workout, record and setting on this phone. Back up first. ${last}.</div>`)}
       </div>
     `;
+    paintLines();
   }
 
   // v0.27: rest alert volume. Saved straight away (no Save button needed),
@@ -8058,6 +8082,7 @@
     const lab = document.getElementById('settings-restvol-val');
     if (lab) lab.textContent = volLabel(v);
     if (restOut) restOut.gain.value = restGain(v);
+    paintLines();
   }
   // v0.32: the rest-end vibration has its own switch. Absent = on, so
   // nobody's phone goes quiet just by updating.
@@ -8072,6 +8097,7 @@
     const val = document.getElementById('settings-vib-val');
     if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); }
     if (val) val.textContent = on ? 'On' : 'Off';
+    paintLines();
   }
   // v0.57: the hammer sounds on PRs have their own switch. Absent = on.
   function celebrationSoundOn() { return Store.getSettings().celebrationSound !== false; }
@@ -8085,6 +8111,7 @@
     const val = document.getElementById('settings-prsnd-val');
     if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); }
     if (val) val.textContent = on ? 'On' : 'Off';
+    paintLines();
   }
 
   // The zero beeps at the current level, so the slider can be set by ear.
@@ -8110,10 +8137,13 @@
     return lb >= BW_MIN_LB - 0.5 && lb <= BW_MAX_LB + 0.5 ? lb : 'bad';   // the kg ends of the range round
   }
 
-  // v0.56.1 (Jonny): Cancel leaves Settings without saving. Only body weight
-  // and age wait for Save; everything else on the page saves as you tap it.
+  // Only body weight and age wait for Save; everything else on the page saves as
+  // you tap it. Cancel (v0.67) puts both boxes back to what's saved and stays here.
   function cancelSettings() {
-    renderTab('home');
+    const saved = Store.getSettings();
+    document.getElementById('settings-bw').value = shownW(saved.bodyWeight);
+    document.getElementById('settings-age').value = saved.age > 0 ? saved.age : '';
+    paintLines();
   }
 
   function saveSettings() {
@@ -8136,14 +8166,7 @@
     // Cancel closes the pop-up and leaves you on Settings, nothing saved.
     askFirst({
       title: 'Save your settings?', ok: 'Save',
-      no: () => {
-        // v0.57.1 (Jonny's phone check): Cancel also puts the boxes back to
-        // what's saved, so nothing typed lingers looking as if it was kept.
-        const saved = Store.getSettings();
-        const bwBox = document.getElementById('settings-bw');
-        if (bwBox) bwBox.value = shownW(saved.bodyWeight);
-        if (ageBox) ageBox.value = saved.age > 0 ? saved.age : '';
-      },
+      no: cancelSettings,   // v0.57.1 (Jonny's phone check): nothing typed lingers looking as if it was kept
       yes: () => {
         state.bodyWeight = bw;
 
@@ -8155,7 +8178,7 @@
         settings.weightUnit = state.weightUnit;
         if (age === null) delete settings.age; else settings.age = age;
         Store.saveSettings(settings);
-        renderTab('home');
+        cancelSettings();   // the boxes and the folder's line show what was saved
       }
     });
   }
@@ -8215,7 +8238,8 @@
 
   function markBackedUp() {
     Store.set('lastBackup', new Date().toISOString());
-    if (state.currentTab === 'settings' || state.currentTab === 'home') renderTab(state.currentTab);
+    if (state.currentTab === 'settings') redrawSettingsInPlace();   // the open folder and anything typed stay
+    else if (state.currentTab === 'home') renderTab('home');
   }
 
   // Whole days since an ISO time, by local calendar date.
@@ -8245,15 +8269,6 @@
 
   function agoText(days) {
     return days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago';
-  }
-
-  function renderBackupStatus() {
-    const b = backupInfo();
-    const text = b.last ? 'Last backup: ' + agoText(b.days) : 'Never backed up';
-    return `<div class="settings-help backup-status${b.overdue ? ' overdue' : ''}">
-      ${text}. Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.
-    </div>
-    <div class="settings-help backup-includes">A backup holds your workouts and sets, records, calendar, exercise notes, the order of your workouts, and settings, including age, body weight and units.</div>`;
   }
 
   // Home nudge: never in the sandbox or during a workout, and only when overdue.
@@ -8371,7 +8386,7 @@
       const back = putBack(before);
       if (!back) Store.set('preRestore', before);
       tell('The restore didn\u2019t finish', back ? 'FORGE put back what was on the phone.'
-        : 'The phone is too full to put everything back. Free up some space, then tap Undo last restore under Advanced.');
+        : 'The phone is too full to put everything back. Free up some space, then tap Undo last restore in Settings.');
       renderTab('settings');
       return;
     }
@@ -8434,7 +8449,7 @@
     return all;
   }
 
-  // Settings > Advanced: put back what was on the phone before the last restore.
+  // Settings, Your data: put back what was on the phone before the last restore.
   function undoRestore() {
     const snap = Store.get('preRestore');
     if (!snap) return;
@@ -8512,7 +8527,8 @@
   function clearData() {
     // Two questions, one after the other, each with its own tap.
     askFirst({
-      title: 'Clear all data?', body: 'This will delete ALL workout data, PRs, exercise notes and settings. Are you sure?', ok: 'Delete everything',
+      title: 'Erase everything and start over?', body: 'This deletes all your workouts, records, exercise notes and settings.', ok: 'Erase everything',
+      first: { label: 'Back up first', run: exportData },   // v0.67: saves a backup and erases nothing
       yes: () => askFirst({ title: 'Really?', body: 'This cannot be undone.', ok: 'Yes, delete it all', yes: () => {
         Store.clearAll();   // in the sandbox, this wipes only the copy
         Store.set('seenRelease', RELEASE.id);   // a fresh start has nothing "new" to read
@@ -8606,6 +8622,7 @@
     openNote, saveNote,
     clearData,
     clearToday,
+    toggleFolder, paintLines, setMore: v => { state.setMore = v; },
     askAnswer,
     toggleWorkoutDetail,
     importData,
@@ -8619,7 +8636,7 @@
     plateClear,
     plateApply,
     updatePairTotal,
-    exitSandbox, sandboxNewUser, seeAsNewUser, setTheme, setRestPreset, cancelSettings, pickAngle,
+    exitSandbox, sandboxNewUser, setTheme, setRestPreset, cancelSettings, pickAngle,
     setView, viewSlide, viewSlid, quizView, quizAnswer, quizBack, quizFinish, quizSkip, quizCancel, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, pickProgramDays, startProgramDays, retakeQuiz, setFigure, setUnits
   };
 

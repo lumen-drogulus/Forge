@@ -2,6 +2,7 @@
 // build at the uncle's Moto G size (360 × 800, the config's default), in the
 // sandbox, the way Jonny would tap through them.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 
 const DAY = 86400000;
 const ago = n => new Date(Date.now() - n * DAY).toISOString();
@@ -48,6 +49,7 @@ test('phone check, step 1: Settings reads FORGE v0.53 or later and What\'s new l
   await expect(card.locator('.release-ver')).toHaveCount(5);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'about');
   await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[3-9]|[6-9]\d)/);   // v0.53 or later
 });
 

@@ -1,10 +1,10 @@
-# FORGE: current state (v0.66.2)
+# FORGE: current state (v0.67)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.66.2, cache v90). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 28, 2026 (v0.67, cache v91). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -297,11 +297,11 @@ Phase 2, only on Jonny's go: the female figure. It is in the engine (`setSex("f"
 
 Frame cost (headless Chromium, 360×800, 4× CPU throttle, 4 s per move): main-thread time per frame went from 7.2 to 8.7 ms to 7.8 to 11.0 ms (about +30%), all 60 fps. At 6× the new figures take 12 to 16 ms per frame against 16.7 ms, and farmer carry and dips dip to 57 fps. The phone check is the real test.
 
-## Backup and the Advanced section (v0.51)
+## Backup (v0.51, moved to the top of Settings in v0.67)
 
-Jonny, December 17: export "should be hidden behind advance settings or something like that". Phase 3 is Capacitor for both stores, so the phone's own backup will restore data; export stays for moving between Android and iPhone.
+Jonny, December 17: export "should be hidden behind advance settings or something like that". Replaced on December 28 (v0.67): Back up, Restore and the last backup date are always open at the top. Phase 3 is Capacitor for both stores, so the phone's own backup will restore data; export stays for moving between Android and iPhone.
 
-- Settings, bottom to top: the version line (`FORGE v0.51`, from `APP_VERSION`), Advanced (a `<details>`, closed by default: Back up data, the backup status, what a backup holds, Restore from backup), Data (Clear today's workout, Clear all data).
+- Settings, top to bottom: the sandbox box (sandbox only), Your data, the folders, Start over. The version line (from `APP_VERSION`) is in Help and privacy. See v0.67 under Function list changes.
 - What a backup holds: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest), `completedDays`, and since v0.62 `notes`. There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
 - Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did.
 - The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
@@ -379,7 +379,7 @@ Google Sheets: gone from the code since v0.61.9 (unused since v0.34). Lines for 
 
 Backups: Settings → Back up data opens the share menu with a .txt (Android won't share .json); Restore from backup reads .txt or .json. The Home nudge shows for everyone: 7 days after the first workout with no backup, then every 14 days.
 
-Clear all data (v0.34): removes only `forge_*` keys, then marks the current release as seen, so a cleared phone set up from scratch gets no What's new card.
+Erase everything and start over (Clear all data until v0.67): removes only `forge_*` keys, then marks the current release as seen, so a cleared phone set up from scratch gets no What's new card.
 
 What's new card: a phone shows one card listing every release newer than its `seenRelease`, newest first, up to `RELEASE_SHOW_MAX = 5` (v0.37; was 3). One Got it stamps the newest. A sixth missed release drops silently. A phone with no data stamps silently and shows nothing. The card scrolls inside itself; Got it sits at the bottom.
 
@@ -641,6 +641,18 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.67 (Settings in folders)
+
+- `renderSettings()` draws Your data (`#set-data`: `#backup-btn`, Restore, Undo last restore, What's in a backup) and `FOLDERS`, each a `<details class="set-folder" id="set-KEY">`: `you`, `units`, `plan`, `look`, `rest`, `about`, `over`. Add a setting to the folder it fits.
+- `toggleFolder(e, key)` keeps one open and the tapped row in place. `state.setFolder` and `state.setMore` remember what is open; `renderTab()` clears both when you arrive from another tab.
+- `folderLine(key)` writes the line under each name; `paintLines()` refreshes them all and shows Save only while `youTyped()`. Call `paintLines()` after any setting changed without a redraw.
+- Save and Cancel stay on Settings (they went Home before). `redrawSettingsInPlace(keepWeight)` keeps a typed, unsaved age and body weight; false after a unit change, where `setUnits()` has saved the typed weight. `markBackedUp()` uses it too.
+- Body weight is marked as the lifter's own (`bwSet`) by a save, and Save needs a change first. A phone still on the 180 lb default counts it once an age is saved.
+- `askFirst()` takes `first: { label, run }`: a filled button above, with `ok` as a red outline. Used by `clearData()`; `run` is `exportData()`.
+- Added: `pickBtn()`, `unitsBody()`. Removed: `renderProgramCard()`, `renderAppearanceCard()`, `renderUnitsCard()`, `renderBackupStatus()`, `seeAsNewUser()`, the Next up card.
+- Undo last restore used an icon that `icons.css` never had; a test now checks every icon named in `app.js`. lb, kg, mi and km are at least 60 px wide (28 in EZ View before).
+- Tests: `tests/v067.spec.js`; `tests/folder.js` opens a folder for the older ones.
 
 ### v0.66.2 (rest beeps, ease-in, plateau and nudge, each leg)
 

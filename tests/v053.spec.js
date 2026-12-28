@@ -1,6 +1,7 @@
 // v0.53: smarter weight steps (wider ranges on small lifts, a deload after a
 // stall, typed-in weights like 17.5) and PH-PPL's arm moves on matching days.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes } = require('./ask');
 
 const DAY = 86400000;
@@ -251,6 +252,7 @@ test('version line says v0.53 or later, and What\'s new from v0.52.1 shows the n
   await expect(page.locator('.release-card .release-ver')).toHaveCount(5);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'about');
   await expect(page.locator('#app-version')).toHaveText(/^FORGE v0\.(5[3-9]|[6-9]\d)/);   // v0.53 or later
 });
 

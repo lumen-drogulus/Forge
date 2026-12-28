@@ -5,6 +5,7 @@
 // banner plays with Reduce Motion on.
 const fs = require('fs');
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes, sayNo, sayOK } = require('./ask');
 
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -44,7 +45,6 @@ async function resume(page) {
 }
 async function advanced(page) {
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
 }
 const fill = (page, key) => page.evaluate(k => {
   const orig = Storage.prototype.setItem;
@@ -128,8 +128,9 @@ test('77: restore and undo say how they went, over the screen they lead to', asy
 test('77: a bad age, and nothing to clear today', async ({ page }) => {
   await seeded(page, {});
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'you');
   await page.fill('#settings-age', '7');
-  await page.locator('button', { hasText: 'Save settings' }).click();
+  await page.locator('button', { hasText: /^Save$/ }).click();
   expect(await sayOK(page)).toMatch(/^Check your age\nEnter \d+ to \d+, or leave it blank\.$/);
   await page.evaluate(() => FORGE.clearToday());
   expect(await sayOK(page)).toBe('Nothing logged today');
@@ -138,10 +139,7 @@ test('77: a bad age, and nothing to clear today', async ({ page }) => {
 test('77: the sandbox says when it can\'t open, and nothing reloads', async ({ page }) => {
   await seeded(page, {});
   await fill(page, 'forge_sandbox');
-  await page.evaluate(() => { window.__here = true; FORGE.seeAsNewUser(); });
-  await sayYes(page);
-  expect(await sayOK(page)).toBe('Could not open the practice copy on this device');
-  await page.evaluate(() => { for (let i = 0; i < 5; i++) document.querySelector('.header-brand').click(); });
+  await page.evaluate(() => { window.__here = true; for (let i = 0; i < 5; i++) document.querySelector('.header-brand').click(); });
   await sayYes(page);
   expect(await sayOK(page)).toBe('Could not start the sandbox on this device');
   expect(await page.evaluate(() => window.__here)).toBe(true);
@@ -152,10 +150,10 @@ test('77: a message that comes while a question is open shows after the answer',
   const file = info.outputPath('bad.json');
   fs.writeFileSync(file, 'hello');
   await advanced(page);
-  await page.evaluate(() => FORGE.seeAsNewUser());
+  await page.evaluate(() => FORGE.clearData());
   await page.setInputFiles('#import-file', file);
   await page.waitForTimeout(300);
-  await expect(page.locator('#ask-overlay-title')).toHaveText('See FORGE as a new user?');
+  await expect(page.locator('#ask-overlay-title')).toHaveText('Erase everything and start over?');
   await sayNo(page);
   expect(await sayOK(page)).toMatch(/^Could not read that file/);
   await expect(ask(page)).toHaveCount(0);

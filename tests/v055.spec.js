@@ -4,6 +4,7 @@
 // a smallest-plate setting, dips and pull-ups on the same rules, and the Last
 // time card's drop-set line. Backlog 1, 2, 3, 7, 8, 13, 16, 17.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const fs = require('fs');
 const path = require('path');
 
@@ -161,6 +162,7 @@ test('16: the step up needs the program\'s sets at the top both times', async ({
 test('3: Settings has a smallest plate setting, 5 lb by default; 2.5 lb plates allow 190 and show in the calculator', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'units');
   await expect(page.locator('#units-plate button.on')).toHaveText('5 lb');
   await expect(page.locator('#units-plate-help')).toContainText('10 lb');
   await page.locator('#units-plate button', { hasText: '2.5 lb' }).click();
@@ -345,6 +347,7 @@ test('Neon: dips at body weight keep climbing reps (13 after 13, 13 offers 14)',
 test('the privacy list names age now that the app stores it', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'about');
   await page.locator('#legal-link').click();
   await expect(page.locator('#legal-sheet')).toContainText('your age and body weight');
 });
@@ -409,17 +412,21 @@ test('v0.55.1: a lighter warm-up set on dumbbells asks nothing; the planned weig
 test('v0.55.1: tapping a smallest plate leaves Settings where it was, and keeps a typed age', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'you');
   await page.locator('#settings-age').fill('47');   // typed, not saved yet
+  await folder(page, 'units');
   const btn = page.locator('#units-plate button', { hasText: '2.5 lb' });
   await btn.scrollIntoViewIfNeeded();
   const where = () => page.evaluate(() => [document.getElementById('main-content').scrollTop, window.scrollY]);
   const before = await where();
   const y = (await btn.boundingBox()).y;
   await btn.click();
+  await folder(page, 'units');
   await expect(page.locator('#units-plate button.on')).toHaveText('2.5 lb');
   expect(await where()).toEqual(before);
   expect(Math.abs((await btn.boundingBox()).y - y)).toBeLessThan(2);
   await expect(page.locator('#units-plate-help')).toContainText('5 lb');
+  await folder(page, 'you');
   await expect(page.locator('#settings-age')).toHaveValue('47');
   expect((await read(page, 'settings')).smallestPlate).toEqual({ lb: 2.5 });
 });
@@ -427,10 +434,12 @@ test('v0.55.1: tapping a smallest plate leaves Settings where it was, and keeps 
 test('v0.55.1: switching lb and kg also stays where it was', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'units');
   const kg = page.locator('#units-weight button', { hasText: /^kg$/ });
   await kg.scrollIntoViewIfNeeded();
   const y = (await kg.boundingBox()).y;
   await kg.click();
+  await folder(page, 'units');
   await expect(page.locator('#units-plate button.on')).toHaveText('2.5 kg');
   expect(Math.abs((await page.locator('#units-weight button', { hasText: /^kg$/ }).boundingBox()).y - y)).toBeLessThan(2);
 });

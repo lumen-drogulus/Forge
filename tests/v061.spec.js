@@ -1,6 +1,7 @@
 // v0.61: Arnold Split and Bro Split (backlog 45). Pick my own only. The days
 // answer sets the pace, never the workouts; Bro keeps muscle reps on any goal.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
 const BASE = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, restPreset: 'short' };
@@ -26,6 +27,7 @@ async function open(page, settings) {
 }
 async function sheet(page) {
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'plan');
   await page.getByRole('button', { name: 'Change program' }).click();
 }
 const row = (page, name) => page.locator('.pick-row', { hasText: name });
@@ -68,7 +70,9 @@ test('the quiz never suggests either split, and its list warns when days are thi
   await expect(page.locator('.ro-name')).toHaveText('Chest');
   expect(await saved(page)).toMatchObject({ id: 'bro', goal: 'power', days: 3 });
   await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('.settings-help', { hasText: '3 days a week' })).toHaveText('3 days a week \u00b7 Build muscle');
+  await expect(page.locator('#set-line-plan')).toHaveText('Bro Split, 3 days a week');
+  await folder(page, 'plan');
+  await expect(page.locator('#set-plan .settings-next')).toHaveText('Build muscle');
 });
 
 test('Settings asks for days with the last answer filled in', async ({ page }) => {

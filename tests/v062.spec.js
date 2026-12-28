@@ -195,7 +195,6 @@ test('on a full phone the sheet stays open with the words in it', async ({ page 
 // ---- Notes in a backup ----
 async function advanced(page) {
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
 }
 async function restore(page, file) {
   await advanced(page);
@@ -205,7 +204,7 @@ test('a backup carries the notes, a restore brings them back, and Undo puts this
   await seeded(page, { logs: LOGS, notes: { 'bb-flat-bench': 'Seat 3', 'lat-pulldown': 'Pad <2>' } });
   await advanced(page);
   const dl = page.waitForEvent('download');
-  await page.locator('.action-btn', { hasText: 'Back up data' }).click();
+  await page.locator('#backup-btn').click();
   const file = info.outputPath('backup.json');
   await (await dl).saveAs(file);
   expect(JSON.parse(fs.readFileSync(file, 'utf8')).notes).toEqual({ 'bb-flat-bench': 'Seat 3', 'lat-pulldown': 'Pad <2>' });
@@ -250,7 +249,7 @@ test('a backup with damaged notes is turned away', async ({ page }, info) => {
   expect(await read(page, 'notes')).toEqual({ 'bb-flat-bench': 'Seat 3' });
 });
 
-test('Clear all data clears the notes', async ({ page }) => {
+test('Erase everything clears the notes', async ({ page }) => {
   await seeded(page, { logs: LOGS, notes: { 'bb-flat-bench': 'Seat 3' } });
   await page.evaluate(() => FORGE.clearData());
   expect(await sayYes(page)).toContain('exercise notes');

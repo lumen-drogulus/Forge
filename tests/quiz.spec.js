@@ -1,6 +1,7 @@
 // The first-run quiz and program switching (v0.43).
 // A phone with nothing on it gets the quiz; a phone with history never does.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes } = require('./ask');
 
 async function waitSplash(page) {
@@ -127,10 +128,11 @@ test('switching program in Settings keeps history readable', async ({ page }) =>
   await expect(page.locator('.ro-name')).toHaveText('Deadlift Day');
   // Settings > Change program > Power/Hypertrophy PPL.
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'plan');
   await page.locator('button', { hasText: 'Change program' }).click();
   await page.locator('.pick-row', { hasText: 'Power/Hypertrophy PPL' }).click();
   await sayYes(page);
-  await expect(page.locator('.settings-next').first()).toHaveText('Power/Hypertrophy PPL');
+  await expect(page.locator('#set-line-plan')).toContainText('Power/Hypertrophy PPL');
   await page.click('.nav-item[data-tab="home"]');
   await expect(page.locator('.ro-name')).toHaveText('Heavy Push');
   // The Squat Day session is still on the calendar, marked and readable.
@@ -201,6 +203,7 @@ test('About you saves age and body weight, and Settings shows both', async ({ pa
   expect(s.bodyWeight).toBe(205);
   expect(s.weightUnit).toBe('lbs');
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'you');
   await expect(page.locator('#settings-age')).toHaveValue('52');
   await expect(page.locator('#settings-bw')).toHaveValue('205');
 });
@@ -255,15 +258,15 @@ test('a phone from before v0.55 adds age in Settings; blank leaves it unset; a b
   await waitSplash(page);
   await expect(page.locator('#quiz-overlay')).toHaveCount(0);   // never forced through the quiz
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'you');
   await expect(page.locator('#settings-age')).toHaveValue('');
   await page.locator('#settings-age').fill('58');
-  await page.locator('button', { hasText: 'Save settings' }).click();
+  await page.locator('button', { hasText: /^Save$/ }).click();
   await sayYes(page);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')).age)).toBe(58);
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   const dl = page.waitForEvent('download');
-  await page.locator('.action-btn', { hasText: 'Back up data' }).click();
+  await page.locator('#backup-btn').click();
   const file = info.outputPath('backup.json');
   await (await dl).saveAs(file);
   expect(JSON.parse(require('fs').readFileSync(file, 'utf8')).settings.age).toBe(58);

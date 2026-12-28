@@ -2,6 +2,7 @@
 // the names carry the review ledger's or the full review's number where it has
 // one. The "layout" tests need a browser with layout.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { timeIt } = require('./timed');
 const { sayYes, sayNo } = require('./ask');
 const fs = require('fs');
@@ -525,7 +526,7 @@ test('52: with only a workout in progress it names that one', async ({ page }) =
   expect(await read(page, 'activeWorkout')).toBeNull();
 });
 
-test('52 (ledger 44): Clear all data puts units, size and theme back on screen at once', async ({ page }) => {
+test('52 (ledger 44): Erase everything puts units, size and theme back on screen at once', async ({ page }) => {
   await seeded(page, { settings: Object.assign({}, PPL, { weightUnit: 'kg', distUnit: 'km', workoutSize: 'extended', theme: 'light', bwModes: { [PUSH[0]]: 'bw-plus' } }) });
   await page.evaluate(() => FORGE.clearData());
   await sayYes(page);
@@ -533,7 +534,8 @@ test('52 (ledger 44): Clear all data puts units, size and theme back on screen a
   await page.evaluate(() => FORGE.quizSkip());
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).not.toBe('light');
   await page.locator('.nav-item[data-tab="settings"]').click();
-  await expect(page.locator('label[for="settings-bw"]')).toHaveText('Body weight (lbs)');
+  await expect(page.locator('label[for="settings-bw"]')).toHaveText('Body weight (lb)');
+  await folder(page, 'you');
   await expect(page.locator('#settings-bw')).toHaveValue('180');
   await page.locator('.nav-item[data-tab="home"]').click();
   await page.locator('.start-btn').click();

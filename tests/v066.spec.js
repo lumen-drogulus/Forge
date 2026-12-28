@@ -2,6 +2,7 @@
 // their move and not to its place in the list, the List button, no emojis, and
 // Appearance without Match phone.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes } = require('./ask');
 const fs = require('fs');
 const path = require('path');
@@ -400,9 +401,8 @@ test('a backup carries the order, a restore brings it in, Undo takes it out, and
   const kept = { 'push-a': ['db-lateral-raise'].concat(PUSH.slice(0, 6)) };
   await open(page, { dayOrder: kept });
   await page.locator('.nav-item[data-tab="settings"]').click();
-  await page.locator('#settings-advanced > summary').click();
   const dl = page.waitForEvent('download');
-  await page.locator('.action-btn', { hasText: 'Back up data' }).click();
+  await page.locator('#backup-btn').click();
   const file = info.outputPath('backup.json');
   await (await dl).saveAs(file);
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -437,7 +437,6 @@ test('a backup from a phone on Match phone: the look it has now, saved as Dark o
   const file = info.outputPath('old.json');
   fs.writeFileSync(file, JSON.stringify({ logs: {}, settings: Object.assign({}, PPL, { theme: 'system' }) }));
   await page.locator('.nav-item[data-tab="settings"]').click();
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await expect(page.locator('#ask-overlay')).toBeVisible();
   await sayYes(page);
@@ -486,6 +485,7 @@ for (const colorScheme of ['dark', 'light']) {
     expect(await look()).toBe(colorScheme);
     expect((await read(page, 'settings')).theme).toBe(colorScheme);
     await page.locator('.nav-item[data-tab="settings"]').click();
+    await folder(page, 'look');
     await expect(page.locator('#theme-pick button')).toHaveText(['Dark', 'Light']);
     await expect(page.locator('#theme-pick button[aria-pressed="true"]')).toHaveText(colorScheme === 'dark' ? 'Dark' : 'Light');
     // it stays when the phone changes later

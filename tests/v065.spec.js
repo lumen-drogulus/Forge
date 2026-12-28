@@ -1,6 +1,7 @@
 // v0.65: EZ View. One layout in two coats of paint: the picker in setup, on the
 // What's new card and in Settings, and the two views compared screen by screen.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const fs = require('fs');
 const path = require('path');
 const { sayYes } = require('./ask');
@@ -106,10 +107,11 @@ for (const pick of ['classic', 'ez']) {
   });
 }
 
-test('Settings, Appearance: the switch works at once, with light mode, and sticks', async ({ page }) => {
+test('Settings, Look: the switch works at once, with light mode, and sticks', async ({ page }) => {
   await seed(page);
   await page.locator('.nav-item[data-tab="settings"]').click();
   const box = page.locator('.warmup-card', { has: page.locator('#theme-pick') });
+  await folder(page, 'look');
   await expect(box.locator('#view-pick button')).toHaveText([/Classic View/i, /EZ View/i]);
   await box.locator('#view-pick button').nth(1).click();
   expect(await view(page)).toBe('ez');
@@ -183,6 +185,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
     await page.evaluate(() => FORGE.openOrderSheet()); await page.waitForTimeout(400); await same(page, 'Change order');
     await page.locator('.wo-grip').nth(1).click(); await same(page, 'Change order, Up and Down'); await close();
     for (const t of ['tracker', 'prs', 'settings']) { await page.locator(`.nav-item[data-tab="${t}"]`).click(); await same(page, t); }
+    for (const f of ['you', 'units', 'plan', 'look', 'rest', 'about', 'over']) { await folder(page, f); await same(page, 'Settings, ' + f); }
     await page.evaluate(() => FORGE.openProgramSheet()); await page.waitForTimeout(400); await same(page, 'Change program'); await close();
     await page.locator('.nav-item[data-tab="home"]').click();
     await page.evaluate(() => { FORGE.pickDay('pull-a'); FORGE.startWorkout(); });

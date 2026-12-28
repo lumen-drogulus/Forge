@@ -1,6 +1,7 @@
-// Backups (v0.51): Back up / Restore under Advanced in Settings, a version
+// Backups (v0.51): Back up / Restore in Settings, a version
 // line, and body weight plus units carried through a backup and restore.
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes, sayOK } = require('./ask');
 const fs = require('fs');
 const path = require('path');
@@ -23,25 +24,14 @@ async function seeded(page, { logs, settings }) {
 }
 const settingsNow = page => page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
 
-test('Back up and Restore sit under Advanced, closed; a version line shows', async ({ page }) => {
+test('Back up and Restore are at the top of Settings, always open; a version line shows', async ({ page }) => {
   await seeded(page, { settings: SETTINGS });
   await page.click('.nav-item[data-tab="settings"]');
-  const adv = page.locator('#settings-advanced');
-  await expect(adv).toBeVisible();
-  await expect(adv).not.toHaveAttribute('open', '');
-  await expect(page.locator('.action-btn', { hasText: 'Back up data' })).toBeHidden();
-  await expect(page.locator('.action-btn', { hasText: 'Restore from backup' })).toBeHidden();
-  // Advanced is the last section; Clear stays under Data, above it.
-  const order = await page.evaluate(() => {
-    const a = document.getElementById('settings-advanced');
-    const c = [...document.querySelectorAll('.action-btn')].find(b => /Clear all data/.test(b.textContent));
-    return !!(c.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-  expect(order).toBe(true);
-  await page.locator('#settings-advanced > summary').click();
-  await expect(page.locator('.action-btn', { hasText: 'Back up data' })).toBeVisible();
   await expect(page.locator('.action-btn', { hasText: 'Restore from backup' })).toBeVisible();
-  await expect(page.locator('.backup-includes')).toContainText('body weight and units');
+  await expect(page.locator('#backup-btn')).toBeInViewport();
+  await page.locator('.set-more > summary').click();
+  await expect(page.locator('.set-more')).toContainText('body weight and units');
+  await folder(page, 'about');
   expect((await page.locator('#app-version').textContent()).trim()).toMatch(/^FORGE v\d+\.\d+(\.\d+)?$/);
   // The version is the newest What's new entry and the service worker was bumped with it.
   const v = (await page.locator('#app-version').textContent()).trim().replace('FORGE ', '');
@@ -54,9 +44,8 @@ test('Back up and Restore sit under Advanced, closed; a version line shows', asy
 test('a backup carries body weight and units, and restore brings them back', async ({ page }, info) => {
   await seeded(page, { logs: LOGS, settings: SETTINGS });
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   const dl = page.waitForEvent('download');
-  await page.locator('.action-btn', { hasText: 'Back up data' }).click();
+  await page.locator('#backup-btn').click();
   const file = info.outputPath('backup.json');
   await (await dl).saveAs(file);
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -68,7 +57,6 @@ test('a backup carries body weight and units, and restore brings them back', asy
   // A different phone: other weight, lb and miles, no history.
   await seeded(page, { settings: { bodyWeight: 200, workoutSize: 'normal', weightUnit: 'lbs', distUnit: 'mi', program: { id: 'ph-ppl' } } });
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
   expect(await sayOK(page)).toMatch(/^Data restored/);
@@ -92,7 +80,6 @@ test('an older backup with no body weight or units restores cleanly and keeps th
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#settings-advanced > summary').click();
   await page.setInputFiles('#import-file', file);
   await sayYes(page);
   expect(await sayOK(page)).toMatch(/^Data restored/);

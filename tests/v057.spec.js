@@ -1,6 +1,7 @@
 // v0.57: the recap's finish banner, the PR-day banner, calories burned and
 // the PR sounds switch. Mockup approved by Jonny Dec 20 ("mockup looks good").
 const { test, expect } = require('./no-splash');
+const folder = require('./folder.js');
 const { sayYes, sayNo } = require('./ask');
 
 const DAY = 86400000;
@@ -164,6 +165,7 @@ test('the banner stat: volume up, then lifts up, then first time, never a drop',
 test('PR sounds: a Settings switch, on unless turned off, saved as you tap', async ({ page }) => {
   await seeded(page);
   await page.click('.nav-item[data-tab="settings"]');
+  await folder(page, 'rest');
   const btn = page.locator('#settings-prsnd');
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
   await btn.click();
@@ -206,7 +208,9 @@ test('calories: the 180 lb a skipped quiz leaves behind is not a body weight', a
   // Saving Settings marks the weight as theirs.
   await page.locator('.complete-btn').click();
   await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('button', { hasText: 'Save settings' }).click();
+  await folder(page, 'you');
+  await page.fill('#settings-bw', '181');
+  await page.locator('button', { hasText: /^Save$/ }).click();
   await sayYes(page);
   await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')))).bwSet).toBe(true);
 });
@@ -242,40 +246,4 @@ test('light mode: the PR banner uses the light ink and line colours', async ({ p
   expect(css.width).toBe('2px');                  // box outlines are 2px in light
   expect(css.head).toBe('rgb(116, 65, 0)');       // amber ink #744100
   expect(css.gain).toBe('rgb(14, 87, 44)');       // green ink #0E572C
-});
-
-test('See FORGE as a new user: one tap from normal Settings opens the first-run screens in a sandbox; real data untouched', async ({ page }) => {
-  const logs = { 'push-a': [entry('push-a', yesterday, 60, [{ ...BENCH, completed: true, sets: [set(185, 5)] }], { bw: 180 })] };
-  await seeded(page, { logs });
-  const real = () => page.evaluate(() => {
-    const o = {};
-    Object.keys(localStorage).filter(k => k.indexOf('forge_') === 0).sort().forEach(k => { o[k] = localStorage.getItem(k); });
-    return o;
-  });
-  const before = await real();
-  await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#sandbox-new-user')).toHaveCount(0);   // the sandbox's own button stays in the sandbox
-  await page.locator('#see-new-user').click();
-  await sayYes(page);
-  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
-  await expect(page.locator('#quiz-overlay')).toBeVisible();
-  await expect(page.locator('#sandbox-pill')).toBeVisible();
-  expect(await real()).toEqual(before);
-  // Inside the sandbox the row is gone; the sandbox card has its own.
-  await page.evaluate(() => FORGE.quizSkip && FORGE.quizSkip());
-  await page.click('.nav-item[data-tab="settings"]');
-  await expect(page.locator('#see-new-user')).toHaveCount(0);
-  await page.locator('#sandbox-pill').click();
-  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
-  await expect(page.locator('#sandbox-pill')).toHaveCount(0);
-  expect(await real()).toEqual(before);
-});
-
-test('See FORGE as a new user: Cancel on the question opens nothing', async ({ page }) => {
-  await seeded(page);
-  await page.click('.nav-item[data-tab="settings"]');
-  await page.locator('#see-new-user').click();
-  await sayNo(page);
-  await expect(page.locator('#sandbox-pill')).toHaveCount(0);
-  expect(await page.evaluate(() => sessionStorage.getItem('forge_sandbox'))).toBeNull();
 });

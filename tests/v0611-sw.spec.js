@@ -3,6 +3,7 @@
 // run sw.js itself against a made-up network and cache; the last one runs the
 // real thing in the browser, on a server that can stall.
 const { test, expect } = require('@playwright/test');
+const folder = require('./folder.js');
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
@@ -168,6 +169,7 @@ test('3: in the browser: opens on a stalled network, and a deploy shows on the s
   const shown = async () => {
     await expect(page.locator('#splash')).toHaveCount(0, { timeout: 15000 });
     await page.locator('.nav-item[data-tab="settings"]').click();
+    await folder(page, 'about');
     return { code: (await page.locator('#app-version').textContent()).trim(),
       page: await page.evaluate(() => document.querySelector('script[src*="js/app.js"]').getAttribute('src').split('v=')[1]) };
   };
