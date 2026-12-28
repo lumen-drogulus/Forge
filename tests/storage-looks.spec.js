@@ -13,7 +13,8 @@ const LOGS = { 'push-a': [3, 2, 1].map(n => ({ dayId: 'push-a', slotId: 'push-a'
 
 const isDraft = (() => { try { return JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request.draft === true; } catch (e) { return false; } })();
 async function picture(page, name) {
-  if (!isDraft) return;
+  await page.waitForTimeout(350);   // pop-ups fade in
+  if (!isDraft || test.info().retry) return;
   const s = (await page.screenshot({ type: 'jpeg', quality: 60 })).toString('base64');
   for (let i = 0; i * 4000 < s.length; i++) console.log(`IMG|${name}.jpg|${i}|${s.slice(i * 4000, i * 4000 + 4000)}`);
 }
@@ -41,7 +42,7 @@ async function check(page, box, where) {
     });
     return out;
   }, box);
-  expect(bad, where).toEqual([]);
+  expect.soft(bad, where).toEqual([]);   // soft: one run shows what is wrong on every screen
 }
 
 for (const view of ['classic', 'ez']) for (const theme of ['dark', 'light']) for (const [w, h] of [[320, 568], [360, 740], [390, 844]]) {
@@ -62,7 +63,7 @@ for (const view of ['classic', 'ez']) for (const theme of ['dark', 'light']) for
     await expect(page.locator('#have-forge')).toBeVisible();
     await picture(page, look + '-1-setup');
     await check(page, '#quiz-overlay', 'setup');
-    if (h > 600) await expect(page.locator('#have-forge')).toBeInViewport({ ratio: 1 });
+    if (h > 600) await expect.soft(page.locator('#have-forge')).toBeInViewport({ ratio: 1 });
     await page.locator('#have-forge').click();
     await expect(page.locator('#ask-yes')).toBeEnabled();
     await picture(page, look + '-2-bring');
