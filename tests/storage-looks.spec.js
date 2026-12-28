@@ -86,6 +86,11 @@ for (const view of ['classic', 'ez']) for (const theme of ['dark', 'light']) for
     await page.waitForTimeout(500);   // the sheet slides up
     await picture(page, look + '-5-moving');
     await check(page, '#info-panel', 'changing phones');
+    // The button's picture sits beside its words, not at the far end of the button.
+    expect.soft(await page.locator('#moving-sheet .start-btn').evaluate(b => {
+      const r = document.createRange(); r.selectNodeContents(b.lastChild);
+      return r.getBoundingClientRect().left - b.querySelector('.ti').getBoundingClientRect().right;
+    }), 'gap between the picture and the words').toBeLessThan(24);
     await picture(page, look + '-6-moving-end');
 
     // The two screens for data that can't be opened, in the look the phone had.

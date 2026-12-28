@@ -2123,6 +2123,10 @@ body.sandbox .header-date { display: none; }
 .legal .legal-list { margin-bottom: 6px; }
 .legal .legal-list b { font-size: var(--d15); }
 .legal .legal-list span { font-size: var(--t14); }
+/* Changing phones (store app): the button reads like the same one in Settings, and the last part gets air */
+#moving-sheet .start-btn { justify-content: center; gap: 12px; }
+#moving-sheet .settings-help { margin-top: 10px; }
+#moving-sheet .settings-row { margin-top: 12px; }
 
 
 /* v0.56.1: Cancel sits under Save */
