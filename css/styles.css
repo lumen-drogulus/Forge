@@ -112,6 +112,18 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 body { background: var(--bg-primary); }
+/* v0.69.1: FORGE on an iPhone's home screen (data-app, set in index.html). There
+   100% stops short of the screen by the height of the status bar, which left a
+   gap under the tabs; 100vh is the whole screen. Some iOS 26 and 27 versions keep
+   the end of the screen for themselves whatever the page asks for: then
+   fitInstalled() in app.js sets data-short, everything fits what is left, and the
+   room for the swipe-up bar goes, because that bar is already below the page.
+   --sab is that room. Use it, never env(), for anything at the bottom. */
+:root { --sab: env(safe-area-inset-bottom, 0px); }
+:root[data-app="ios"], :root[data-app="ios"] body { height: 100vh; }
+:root[data-app="ios"] .splash { bottom: auto; height: 100vh; }   /* so the logo stays put when iOS makes the page taller */
+:root[data-app="ios"][data-short] { --sab: 0px; }
+:root[data-app="ios"][data-short], :root[data-app="ios"][data-short] body { height: 100%; }
 /* v0.61.2: fast taps on + and - zoomed the page on iPhone (double-tap zoom, which
    Safari allows whatever the viewport tag says). "manipulation" turns off only
    that; scrolling and pinch zoom work. Pinch zoom was off on Android until
@@ -223,7 +235,7 @@ button { font: inherit; color: inherit; }
 .bottom-nav {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 0 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 0 12px max(10px, var(--sab));   /* not both: an iPhone's own room is room enough */
   border-top: var(--line-w) solid var(--rule);
   flex-shrink: 0;
   background: var(--bg-primary);
@@ -729,7 +741,7 @@ button { font: inherit; color: inherit; }
   max-height: 82vh;
   background: var(--bg-sheet);
   border-top: var(--line-w) solid var(--border);
-  padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 20px calc(24px + var(--sab));
   transform: translateY(100%);
   transition: transform var(--sheet-move);
   z-index: 100;
@@ -1002,7 +1014,7 @@ button { font: inherit; color: inherit; }
 .info-panel .order-how { margin-top: 8px; }
 .order-list .wo-item { scroll-margin: 12px 0 130px; }
 .order-bar { position: sticky; bottom: 0; z-index: 3; margin-top: 14px; }
-.info-panel .order-bar { bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); margin: 6px -20px 0; padding: 8px 20px 12px; background: var(--bg-sheet); box-shadow: 0 0 0 2px var(--bg-sheet); }   /* no row shows through or under it, and no hairline at its edge */
+.info-panel .order-bar { bottom: calc(-24px - var(--sab)); margin: 6px -20px 0; padding: 8px 20px 12px; background: var(--bg-sheet); box-shadow: 0 0 0 2px var(--bg-sheet); }   /* no row shows through or under it, and no hairline at its edge */
 .order-msg { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; margin-bottom: 8px; padding: 3px 4px 3px 14px; background: var(--bg-sheet); border: var(--box-w) solid var(--border); border-radius: var(--radius); font-size: var(--t15); line-height: 1.25; font-weight: 500; color: var(--text-primary); }
 .order-msg span { min-width: 0; }
 #order-reset { margin-top: 8px; }
@@ -1698,7 +1710,7 @@ button { font: inherit; color: inherit; }
 }
 .splash-tag {
   position: absolute;
-  bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(40px + var(--sab));
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 3px;
@@ -1796,7 +1808,7 @@ button { font: inherit; color: inherit; }
 .pr-delta b { color: var(--green-ink); font-weight: 700; }
 .pr-cont {
   position: absolute;
-  bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(36px + var(--sab));
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 2.5px;
@@ -1884,7 +1896,7 @@ body.sandbox .header-date { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, var(--sab)) max(16px, env(safe-area-inset-left, 0px));
   background: var(--scrim);
   animation: release-in 0.22s ease-out;
 }
@@ -2139,7 +2151,7 @@ body.sandbox .header-date { display: none; }
 @media (max-height:780px){
 :root{--d34:30px;--n64:60px;--n34:32px}
 .header{height:42px}
-.nav-item{height:48px;gap:1px}.bottom-nav{padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+.nav-item{height:48px;gap:1px}.bottom-nav{padding-bottom:max(4px,var(--sab))}
 .main:has(.exercise-header){padding-top:6px;padding-bottom:6px}
 .main:has(.exercise-header)>*+*{margin-top:7px}
 .main:has(.exercise-header)>.exercise-params{margin-top:2px}

@@ -1,8 +1,8 @@
-# FORGE: current state (v0.69)
+# FORGE: current state (v0.69.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.69, cache v95). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 28, 2026 (v0.69.1, cache v96). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -647,6 +647,16 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.69.1 (fix release, second iPhone check)
+
+- Why: on an iPhone the opening strike looked rushed, with Low Power Mode on and off, and choppy with it on; Tips was checked in Safari's Reader by accident, which shows the page's text and a video it can't load; and on the home screen there was a gap under the tabs.
+- `fxClock()` in js/app.js runs the opening strike: the animations stand paused and are moved on by hand each frame, 66 ms at most, so a slow frame never skips a part. The same clock ends the splash, 2 s after the first frame (`endSplash()`); the 6 s timer in `hideSplash()` is only for a page that draws nothing. On an iPhone the first picture is held until frames come steadily for 350 ms. The PR screen and the recap banner still use `fxDrive()`: their sounds run on the phone's clock.
+- Proven by test: before this, a late frame ate the start of the strike and the splash left on time all the same. Inferred: that this is what the iPhone did. WebKit draws 30 frames a second in Low Power Mode on purpose (bug 215745), so it stays less smooth there.
+- js/figplay.js: `video.load()` inside the tap that opens the sheet, so an iPhone in Low Power Mode may start the video (inferred from how Safari counts taps, unproven until a phone shows it). `watch()` goes by what the video does: one that should run and stands still for 1.2 s says TAP TO PLAY. The words are bigger and in the day color.
+- Home screen on an iPhone: `data-app="ios"` on `<html>` (index.html) makes the page 100vh tall, because 100% there stops short by the status bar (WebKit bug 254868). `fitInstalled()` sets `data-short` when iOS keeps the end of the screen anyway (reported on iOS 26 and 27, bug 301994) and takes the room for the swipe-up bar out. `--sab` is that room: use it for anything at the bottom, never `env(safe-area-inset-bottom)`.
+- Reader can't be turned off by a page. It isn't there on the home screen.
+- Tests: `tests/v0691.spec.js`.
 
 ### v0.69 (the new figures)
 
