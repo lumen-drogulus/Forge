@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 28, 2026 · v0.68.1 (the way back up after an easy day, cache v94) is built; the phone checks for v0.66.2, v0.67.1 and v0.68 are open
+Last updated: December 28, 2026 · v0.69 (the new figures, cache v95) is built; its phone checks are open
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -43,7 +43,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Calendar shows a mark only on days worked out; tap shows that day's stats. No editing past days, no adding missed workouts (open in the ledger, point 10).
 - Day codes (A/B, P1) are gone from every screen; days are named by focus and main lift. Carries are timed sets.
 - Free core is never paywalled: split picker, schedule and swap-a-move stay free. Pro is $39.99, one time (Dec 19). An AI coach would only ever be a separate add-on subscription. Nothing for sale during the beta.
-- Figures: no paid license. Female figure is the next figure phase, only on Jonny's go. Until then the quiz offers female; only Settings says both show the same figure (the quiz itself doesn't, ledger 26).
+- Figures: no paid license. Since v0.69 every move is a video of him or her, picked in the quiz or in Settings (this closes ledger 26).
 - Weight tracking is a later phase; when it lands it joins the backup.
 - "Each side" reps become a property of the move before any custom program builder.
 - Progression (Dec 18, ledger 87 to 89): small lifts earn the jump with reps: isolations 12-15, dumbbell presses and rows 8-12. A stall is reps down two sessions in a row at the same weight (v0.66.2); the fix is the loadable weight nearest 10% off, and the pop-up says the real step. Typed weights are kept as typed.
@@ -78,6 +78,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Quiz fixes for the testers using it now (Dec 28, v0.67.1), not the new quiz, which still waits: Skip keeps every answer already given and fills the rest with 3 days, New to it and General fitness, so skipping at once lands on Full Body Restart and never opens on a barbell squat day (this replaces Full Body 3 as the Skip program). Age and body weight may be left blank, in the quiz and in Settings. Blank means not set and is never saved as 0 or 180. New to it reads "Just starting, or under a year in".
 - New tips (Dec 28, v0.68), a rewrite he asked for before the new figures go in: Setup, The move and Common mistakes in short numbered steps, then notes (easier, harder, stop if). Plain words, the same tip on every plan, layout approved from a mockup. Breathing is not in the tips, "because it effects every exercise": one line on top of every warm-up opens one How to breathe page, which is also in Settings, Help and privacy.
 - Back up after an easy day (Dec 28, v0.68.1), Jonny: "Yes, add it". FORGE still opens on last time's weight. When last time was 10% and a loadable step or more lighter than the session before it, one question comes before set 1: "Last time was lighter. Back to 185 lb?" It stays quiet after an accepted rebuild, a missed heavy day, a new goal, a long break, or two lighter sessions in a row, and a No holds for 3 workouts of the move.
+- New figures (Dec 28, v0.69): 113 loops and 8 holds he passed one by one, him and her, dark and light, in all five day colors. Painted colors, not tinted by the phone ("Yes, painted"). One angle per move for now; he has said some moves will need a second view. They play with Reduce Motion on, like the drawn ones since v0.61.2. An exception to the freeze.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
 - One link for everyone (Dec 25): "We are no longer updating the other copies." Everyone uses the main link. This replaces the rule that one copy waited for its own go.
@@ -115,7 +116,8 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 | `js/programs.js` | Program format, goals, quiz goals, warmups, the six presets, `buildProgram()` and `applyProgram()` |
 | `js/app.js` | Everything the app does: state, `Store` (most storage reads and writes; `programs.js` and the sandbox read localStorage directly), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |
 | `js/logo.js`, `*.png` icons, the logo shapes in `index.html` | The logo and its hammer swing (v0.62). Built by `claude/logo-src/build.py`, never hand-edited |
-| `js/figures.js`, `js/moves.js`, `css/figures.css` | Animated form figures. Built output, never hand-edited |
+| `figs/`, `js/figplay.js`, `js/figlist.js` | The figures (v0.69): videos and stills, the player, and the generated list of cue words and tempo |
+| `js/figures.js`, `js/moves.js`, `css/figures.css` | The drawn figures before v0.69. The two scripts are no longer loaded; the css still styles the panel. Built output, never hand-edited |
 | `claude/figures-src/` | Figure source and generator (`build.py`) |
 | `css/styles.css`, `css/icons.css` | Look and icons. Text sizes come from the size list near the top (v0.65) |
 | `css/ez.css` | EZ View: its own size list and shapes, loaded last (v0.65) |

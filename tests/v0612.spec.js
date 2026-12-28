@@ -47,6 +47,7 @@ async function tips(page) {
 // ---- 1. Animations play on every phone ----
 for (const motion of ['reduce', 'no-preference']) {
   test.describe('Reduce Motion: ' + motion, () => {
+    test.use({ serviceWorkers: 'block' });   // so page.route sees every request
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ reducedMotion: motion });
       // Every animation the page starts, by element, and which canvases draw.
@@ -87,9 +88,12 @@ for (const motion of ['reduce', 'no-preference']) {
     });
 
     test('a figure opens moving, and a tap still pauses it', async ({ page }) => {
+      // v0.69: a video now, and this browser can't play the app's own (no H.264)
+      await page.route(/\/figs\/.*\.mp4$/, r => r.fulfill({ path: path.join(__dirname, 'fixtures', 'loop.webm'), contentType: 'video/webm' }));
       await seeded(page);
       await open(page, 'push-a', 'Standing Barbell OHP');
       await tips(page);
+      await expect(page.locator('.ffig-box')).toHaveClass(/live/);
       const now = () => page.evaluate(() => { const c = [...ForgeFigures._live][0]; return { t: c.time, playing: c.playing }; });
       const a = await now();
       await page.waitForTimeout(300);
@@ -99,7 +103,7 @@ for (const motion of ['reduce', 'no-preference']) {
       await expect(page.locator('.ffig-box .state')).toHaveText('');
       await page.locator('#info-panel .ffig-box').click();
       expect((await now()).playing).toBe(false);
-      await expect(page.locator('.ffig-box .state')).toContainText('PAUSED');
+      await expect(page.locator('.ffig-box .state')).toHaveText('PAUSED');
       await page.locator('#info-panel .ffig-box').click();
       expect((await now()).playing).toBe(true);
     });
@@ -271,32 +275,7 @@ test('no dead demo videos: the six that were gone are out, every link is a YouTu
 });
 
 // ---- 6 and 7. Sizes ----
-for (const theme of ['dark', 'light']) {
-  test('camera angles look and work like buttons: ' + theme, async ({ page }) => {
-    await seeded(page, { theme });
-    await open(page, 'push-a', 'Standing Barbell OHP');
-    await tips(page);
-    const b = page.locator('.ffig-views button');
-    await expect(b).toHaveText(['SIDE', 'FRONT']);
-    const got = await page.evaluate(() => {
-      const fig = document.querySelector('.ffig-box').getBoundingClientRect(), edge = document.getElementById('info-panel').getBoundingClientRect();
-      return [...document.querySelectorAll('.ffig-views button')].map(n => {
-        const r = n.getBoundingClientRect(), cs = getComputedStyle(n);
-        return { h: r.height, clear: r.top >= fig.bottom && r.left >= edge.left && r.right <= edge.right, size: parseFloat(cs.fontSize), border: parseFloat(cs.borderTopWidth), bg: cs.backgroundColor };
-      });
-    });
-    for (const g of got) {
-      expect(g.h).toBeGreaterThanOrEqual(36);
-      expect(g.clear).toBe(true);   // under the figure, covering none of it
-      expect(g.size).toBeGreaterThanOrEqual(12);
-      expect(g.border).toBeGreaterThanOrEqual(1);
-    }
-    expect(got[0].bg).not.toBe(got[1].bg);   // the picked one stands out
-    await b.nth(1).click();
-    await expect(b.nth(1)).toHaveAttribute('aria-pressed', 'true');
-    expect(await page.evaluate(() => [...ForgeFigures._live][0].playing)).toBe(true);   // picking an angle doesn't pause it
-  });
-}
+// The camera angle buttons are out since v0.69: the new figures have one angle each.
 
 for (const width of [390, 360, 320]) {
   test('the workout screen has no tiny text and fits at ' + width + ' px', async ({ page }) => {

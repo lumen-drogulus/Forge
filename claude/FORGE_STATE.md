@@ -1,10 +1,10 @@
-# FORGE: current state (v0.68.1)
+# FORGE: current state (v0.69)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.68.1, cache v94). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 28, 2026 (v0.69, cache v95). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -84,13 +84,16 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 
 | File | What it is |
 |---|---|
-| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `tips.js`, `programs.js`, `coach-text.js`, `figures.js`, `moves.js`, `logo.js`, `app.js` |
+| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `tips.js`, `programs.js`, `coach-text.js`, `figlist.js`, `figplay.js`, `logo.js`, `app.js` |
 | `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, halveDumbbellHistory?, feedbackEmail? (main only, v0.61.4) }` |
 | `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,000 lines |
 | `js/tips.js` | `MOVE_TIPS`, one tip per move, and `BREATHING`, the How to breathe page (v0.68) |
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/app.js` | Everything the app does, about 4,850 lines |
-| `js/figures.js`, `js/moves.js` | Figure engine and figures. Built files |
+| `figs/` | The figures since v0.69: an mp4 and a webp of its first frame per move, body (m, f), theme (dark, light) and day color (power, hyper, cal, core, kb); holds are the webp alone |
+| `js/figplay.js` | The figure player (v0.69), `window.ForgeFigures`: `mount`, `stopAll`, `has`, `fetchDay` |
+| `js/figlist.js` | What to write around each figure. Built by `claude/figs-src/list.py` |
+| `js/figures.js`, `js/moves.js` | The drawn figures and their engine. Built files, not loaded since v0.69; they go once Jonny has passed the new ones on his phone |
 | `js/logo.js` | The logo's amber piece at every angle of the hammer swing (v0.62). Built by `claude/logo-src/build.py` |
 | `css/styles.css` | Styles, with the `@font-face` rules at the top, about 1,770 lines |
 | `css/ez.css` | EZ View (v0.65): its size list and shapes. Loaded last |
@@ -645,6 +648,19 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.69 (the new figures)
+
+- Every move and warm-up plays a small looping video of him or her (`settings.figure`), in the day's color and the theme. 113 loops and 8 holds. No drawn figure is left on screen.
+- `js/figplay.js` takes the place of the drawn runtime under the same name, `window.ForgeFigures`. A `<video muted loop playsinline>` with a picture of its first frame on top; the picture goes once the first video frame is on screen (`.ffig-box.live`). If the phone refuses to start it (Low Power Mode) the picture stays with TAP TO PLAY, and a tap starts it. If the video can't be shown at all, the picture stays for good.
+- The rep is timed inside the file: `currentTime` drives the tempo bar, rep count and cue words. Never set `playbackRate` or seek.
+- Reduce Motion doesn't stop them: Jonny's ruling of v0.61.2 stands.
+- Files come from `figs/` through `get()`, which keeps them in the cache `forge-figs`. The page does this itself; `sw.js` leaves `figs/` alone and never deletes that cache. Videos play from a blob URL, so Safari's range requests never come up. A redone figure needs a new file name (`file` in the list), or phones keep the old one.
+- `startWorkout()` calls `saveDayFigures()`: the day's figures, warm-up included, one at a time; skipped when the phone is set to save data. Any other figure loads when its tip opens. With no signal and nothing saved the tip stands alone.
+- `stop()` pauses at once and lets go of the video 0.6 s later, after the sheet has slid away.
+- The mp4 files are tagged 1-13-1 (sRGB transfer): Apple shows video tagged bt709 lighter than the same css color, which would draw an edge round the picture in EZ View.
+- Second camera angles are out (27 moves had one). Which ones come back is Jonny's call.
+- Tests: `tests/v069.spec.js`. Playwright's Chromium has no H.264, so there every app video ends in the still; where one has to run the test serves `tests/fixtures/loop.webm`.
+
 ### v0.68.1 (back up after an easy day)
 
 - Added: `backAfterEasy()` and `plan.back` (rule 6 under Progression), `offerKind(prog)` (the one offer a plan has before set 1: up, deload, steady or back; `showCoach()`, `saidNo()` and `renderExercise()` go by it), `workoutTimes()`, `awaySince(at)`, `COACH_TEXT.back`, `COACH_TEXT.note.backTaken`, `PROGRESSION.easy` and `easyDays`.
@@ -857,7 +873,7 @@ Notes:
 
 ### v0.61.2 (fix release, first outside test on an iPhone)
 
-- Reduce Motion: the figure runtime no longer reads the setting (`playing` starts true), and `playSplash()`, `showPRCelebration()`, `fxJolt()` and `fxBurst()` ignore it. `REDUCE_MOTION` stays for `recapFx()`, the What's new and welcome cards' close, and two css rules. The iPhone's setting was never confirmed; it is the one cause that fits all three symptoms (figures paused until tapped, no hammer, no sparks, seam still flashing).
+- (Drawn figures, replaced in v0.69.) Reduce Motion: the figure runtime no longer reads the setting (`playing` starts true), and `playSplash()`, `showPRCelebration()`, `fxJolt()` and `fxBurst()` ignore it. `REDUCE_MOTION` stays for `recapFx()`, the What's new and welcome cards' close, and two css rules. The iPhone's setting was never confirmed; it is the one cause that fits all three symptoms (figures paused until tapped, no hammer, no sparks, seam still flashing).
 - Figures count as on screen a full screen early (`rootMargin: "100% 0px"`), so one mounted in a sheet that is still sliding up can't start asleep.
 - Camera angles (`.ffig-views`) are a row of buttons under the figure, no longer in its corner: at button size they covered cue labels and bars on 9 figures.
 - `touch-action: manipulation` on html, body and every control: no double-tap zoom in Safari. Pinch zoom still worked there; on Android it was off until v0.61.3.
