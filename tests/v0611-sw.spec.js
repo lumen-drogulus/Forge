@@ -95,9 +95,9 @@ test('3: a page caught loading while a new release takes over gets the files it 
   // Until it takes over, the old one serves the old release, whole.
   expect(await old.get('index.html', 'navigate')).toContain(`page of ${NOW} `);
   await next.activate();
-  expect(await next.get(`js/moves.js?v=${NOW}`)).toBe(`js/moves.js of ${NOW}`);
+  expect(await next.get(`js/figplay.js?v=${NOW}`)).toBe(`js/figplay.js of ${NOW}`);
   expect(await next.get('index.html', 'navigate')).toContain(`page of ${NOW + 1} `);
-  expect(await next.get(`js/moves.js?v=${NOW + 1}`)).toBe(`js/moves.js of ${NOW + 1}`);
+  expect(await next.get(`js/figplay.js?v=${NOW + 1}`)).toBe(`js/figplay.js of ${NOW + 1}`);
   // One release back is kept, no more.
   const third = worker(swOf(NOW + 2), stores, Object.assign(files, release(NOW + 2)), net);
   await third.install();

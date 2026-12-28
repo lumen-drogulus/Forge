@@ -1032,7 +1032,7 @@
   // ===== PROGRAMS: QUIZ AND SWITCHING (v0.43) =====
   // The programs, the goals and applyProgram() live in programs.js. The choice
   // is settings.program = { id, goal, days, experience }; settings.figure is
-  // 'male' or 'female' (the form figures; only the male one is drawn so far).
+  // 'male' or 'female' (who does the moves in Tips and the warm-up).
 
   // Nothing on this phone at all: no choice, no history, no calendar marks,
   // no workout in progress.
@@ -1716,6 +1716,10 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.69', items: [
+      ['New figures', 'Every exercise and warm-up has a new figure: a real-looking man or woman doing the move, with the muscles that work lit in the color of the day. Pick him or her in Settings, under Look.'],
+      ['They stay on your phone', 'Starting a workout saves its figures, so they play with no signal later on. Each one shows a single angle for now.'],
+    ] },
     { id: 'v0.68.1', items: [
       ['Back up after an easy day', 'If you went a lot lighter last time, FORGE asks before set 1 whether you want the weight from before it. Say no and it stays where it is.'],
     ] },
@@ -2009,7 +2013,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.68.1';
+  const APP_VERSION = 'v0.69';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3216,6 +3220,14 @@
     };
     renderWorkoutView();
     persistWorkoutState();
+    saveDayFigures(day, workout, plan.map(({ ex }) => ex.id));
+  }
+
+  // v0.69: the figures of this workout, saved on the phone while there is
+  // still a signal. Any other figure loads when its tip is opened.
+  function saveDayFigures(day, workout, ids) {
+    const warm = ((workout.warmup || {}).movements || []).flatMap(m => (m && m.fig) || []);
+    if (window.ForgeFigures) window.ForgeFigures.fetchDay(warm.concat(ids), figOpts(day));
   }
 
   function renderWorkoutView() {
@@ -7743,6 +7755,9 @@
     showPanel('info-panel');
   }
 
+  // v0.69: which body and day color the figure plays in.
+  const figOpts = (day, name) => ({ name: name, body: Store.getSettings().figure, tone: toneClass(day) });
+
   function showInfo() {
     const day = activeDay();
     const ex = activeExercises()[state.currentExerciseIndex];
@@ -7761,15 +7776,15 @@
       </button>` : ''}
     `;
 
-    // Animated figure in the day's colour. If there is no figure for this
-    // exercise, or it fails to draw, the old image goes in its place.
+    // The figure in the day's colour (js/figplay.js). With none for this
+    // exercise, or no signal and none saved, the tip stands alone.
     panel.classList.remove('power', 'hypertrophy', 'calisthenics', 'core', 'kettlebell');
     panel.classList.add(toneClass(day));
     const slot = document.getElementById('info-figure');
     const Figs = window.ForgeFigures;
     if (Figs) Figs.stopAll();
-    const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, { name: ex.fullName || ex.name }) : null;
-    if (!fig && slot) slot.remove();   // no figure: the tip stands alone
+    const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, figOpts(day, ex.fullName || ex.name)) : null;
+    if (!fig && slot) slot.remove();
 
     showPanel('info-panel');
   }
@@ -7854,7 +7869,7 @@
     if (Figs) Figs.stopAll();
     figs.forEach((f, k) => {
       const slot = document.getElementById('info-figure-' + k);
-      const fig = Figs && Figs.has(f) ? Figs.mount(slot, f, { name: m.name }) : null;
+      const fig = Figs && Figs.has(f) ? Figs.mount(slot, f, figOpts(day, m.name)) : null;
       if (!fig && slot) slot.remove();
     });
 
@@ -7890,7 +7905,7 @@
         <div class="sheet-section-label">Privacy</div>
         <ul class="release-list legal-list">
           ${item('Your data stays on your device', 'Your workouts, records, calendar, exercise notes and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
-          ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them.')}
+          ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them. The exercise figures load from there too, when you start a workout or open a tip, and stay on this device.')}
           ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
           ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
           ${item('Deleting your data', 'Erase everything and start over, at the bottom of Settings, deletes it from this device. So does clearing your browser\u2019s data for the FORGE site, so back up first if you want to keep it. Removing FORGE from your home screen may leave the data in the browser.')}
@@ -8186,8 +8201,7 @@
           <span class="fig-pick theme-pick" id="theme-pick">${pickBtn(themeSetting() === 'dark', "FORGE.setTheme('dark')", 'Dark')}${pickBtn(themeSetting() === 'light', "FORGE.setTheme('light')", 'Light')}</span>
           <div class="settings-help">Dark is the default.</div>
           <span class="settings-k">Form figures</span>
-          <span class="fig-pick theme-pick" id="fig-pick">${pickBtn(fig === 'male', "FORGE.setFigure('male')", 'Male')}${pickBtn(fig === 'female', "FORGE.setFigure('female')", 'Female')}</span>
-          <div class="settings-help">The female figures aren\u2019t drawn yet. Until they are, both show the same figure.</div>`)}
+          <span class="fig-pick theme-pick" id="fig-pick">${pickBtn(fig === 'male', "FORGE.setFigure('male')", 'Male')}${pickBtn(fig === 'female', "FORGE.setFigure('female')", 'Female')}</span>`)}
         ${folder('rest', `
           ${renderRestPreset()}
           <div class="settings-row">

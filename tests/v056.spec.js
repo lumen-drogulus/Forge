@@ -93,12 +93,8 @@ test('the figures get a light plate in light mode and keep the dark one in dark'
   const box = page.locator('#info-panel .ffig-box');
   await expect(box).toBeVisible();
   await expect(box).toHaveCSS('background-color', 'rgb(225, 228, 232)');
-  // the body's shading stops take the light shades
-  const stop = await page.evaluate(() => {
-    const s = document.querySelector('#info-panel .ffig stop.tb0');
-    return s ? getComputedStyle(s).stopColor : null;
-  });
-  expect(stop).toBe('rgb(125, 131, 139)');
+  // v0.69: the figure itself is a picture made for the light panel
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open('forge-figs')).keys()).some(r => /bb-flat-bench-m-light-power\.webp$/.test(r.url)))).toBe(true);
   await page.evaluate(() => FORGE.setTheme('dark'));
   await expect(box).toHaveCSS('background-color', 'rgb(17, 19, 22)');
 });

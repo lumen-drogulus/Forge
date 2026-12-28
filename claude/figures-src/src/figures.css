@@ -52,6 +52,15 @@
 .ffig .corner { fill: none; stroke: var(--border-light); stroke-width: 1; }
 .ffig .grid-dot { fill: #1B1E22; }
 
+/* v0.69: the figure is a video with its first frame as a picture on top, and
+   the words over both. The panel, floor and shadow are in the picture: --plate
+   behind it is the same color, so no edge shows. */
+.ffig-stage { position: relative; width: 100%; height: 100%; }
+.ffig-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.ffig-stage img { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.ffig-stage img:not([src]), .ffig-box.live img { visibility: hidden; }
+.ffig-stage video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+
 /* Angle presets (v0.30): SIDE | FRONT. v0.61.2: a row of real buttons under the
    figure (an iPhone tester never noticed the faint 9px labels in its corner). */
 .ffig-views { display: flex; gap: 6px; margin-top: 8px; }

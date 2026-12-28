@@ -11,10 +11,10 @@
 //     until the open page has loaded (app.js then sends SKIP_WAITING) and takes
 //     over. The next open is the new release.
 //   - Old and new files never mix. A release's files come only from its own
-//     cache, and a page asks for its css and js by version (?v=94), so a page
+//     cache, and a page asks for its css and js by version (?v=95), so a page
 //     caught loading during a takeover still gets the version it started with.
 //     That is why the cache before this one is kept.
-const CACHE_VERSION = 'v94';
+const CACHE_VERSION = 'v95';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -40,8 +40,8 @@ const ASSETS = [
   './js/tips.js',
   './js/programs.js',
   './js/coach-text.js',
-  './js/figures.js',
-  './js/moves.js',
+  './js/figlist.js',
+  './js/figplay.js',
   './js/logo.js',
   './js/app.js',
   './manifest.json',
@@ -75,11 +75,15 @@ self.addEventListener('install', e => {
   })());
 });
 
+// The exercise figures (js/figplay.js) look after their own cache. They are not
+// in ASSETS, and a new release leaves the ones a phone has alone (v0.69).
+const FIGS = 'forge-figs', FIGS_PATH = HOME + 'figs/';
+
 // Keeps this release and the one before it.
 self.addEventListener('activate', e => {
   const num = k => Number((/^forge-v(\d+)$/.exec(k) || [])[1]) || 0;
   e.waitUntil((async () => {
-    const others = (await caches.keys()).filter(k => k !== CACHE_NAME);
+    const others = (await caches.keys()).filter(k => k !== CACHE_NAME && k !== FIGS);
     const last = others.filter(k => num(k) < num(CACHE_NAME)).sort((a, b) => num(b) - num(a))[0];
     await Promise.all(others.filter(k => k !== last).map(k => caches.delete(k)));
     await self.clients.claim();
@@ -110,6 +114,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (e.request.mode === 'navigate') return;   // not a page of the app
+  if (url.pathname.startsWith(FIGS_PATH)) return;
 
   // CACHE FIRST for static assets, refreshed quietly in the background.
   e.respondWith(

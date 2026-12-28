@@ -1,0 +1,6155 @@
+{
+ "explosive-pushup": {
+  "kind": "loop",
+  "dir": "explosive-pushup",
+  "fps": 60,
+  "frames": 193,
+  "seconds": 3.217,
+  "name_on_panel": "EXPLOSIVE-PUSH-UP",
+  "phases": [
+   [
+    "Lower",
+    1.3,
+    0,
+    1
+   ],
+   [
+    "Explode",
+    0.32,
+    1,
+    0
+   ],
+   [
+    "Drop",
+    0.2,
+    0,
+    0
+   ],
+   [
+    "Catch",
+    0.5,
+    0,
+    0
+   ],
+   [
+    "Reset",
+    0.9,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HANDS OFF",
+    150,
+    60
+   ],
+   [
+    "SOFT LANDING",
+    150,
+    60
+   ]
+  ],
+  "cue_raw": [],
+  "source": [
+   "Explosive push-up, him and her.mp4"
+  ]
+ },
+ "bb-flat-bench": {
+  "kind": "loop",
+  "dir": "bb-flat-bench",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "BB-FLAT-BENCH",
+  "phases": null,
+  "cues": [
+   [
+    "LOWER CHEST",
+    222,
+    114,
+    "start"
+   ]
+  ],
+  "cue_raw": null,
+  "source": [
+   "Bench press, him and her, dark.mp4",
+   "Bench press, him and her, light.mp4"
+  ]
+ },
+ "bb-overhead-press": {
+  "kind": "loop",
+  "dir": "bb-overhead-press",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "BB-OVERHEAD-PRESS",
+  "phases": [
+   [
+    "Press",
+    1.2,
+    0,
+    1
+   ],
+   [
+    "Lockout",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Rack",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "LOCKOUT",
+    250,
+    150
+   ]
+  ],
+  "cue_raw": [
+   "LOCKOUT",
+   250,
+   150,
+   1
+  ],
+  "source": [
+   "Overhead press v2, him and her.mp4"
+  ]
+ },
+ "incline-bb-press": {
+  "kind": "loop",
+  "dir": "incline-bb-press",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "INCLINE-BB-PRESS",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Touch",
+    0.2,
+    1,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Lockout",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "UPPER CHEST",
+    252,
+    144
+   ]
+  ],
+  "cue_raw": [
+   "UPPER CHEST",
+   252,
+   144,
+   1
+  ],
+  "source": [
+   "Incline press, him and her.mp4"
+  ]
+ },
+ "weighted-dips-a": {
+  "kind": "loop",
+  "dir": "weighted-dips-a",
+  "fps": 30,
+  "frames": 112,
+  "seconds": 3.733,
+  "name_on_panel": "WEIGHTED-DIPS",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.3,
+    1,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Lock",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS TO 90",
+    247,
+    119
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS TO 90",
+   247,
+   119,
+   1
+  ],
+  "source": [
+   "Weighted dip, him and her.mp4"
+  ]
+ },
+ "cg-bench-press": {
+  "kind": "loop",
+  "dir": "cg-bench-press",
+  "fps": 30,
+  "frames": 116,
+  "seconds": 3.867,
+  "name_on_panel": "CG-BENCH-PRESS",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Touch",
+    0.35,
+    1,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Lockout",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS TUCKED",
+    256,
+    147
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS TUCKED",
+   256,
+   147,
+   1
+  ],
+  "source": [
+   "Close-grip bench v2, him and her.mp4"
+  ]
+ },
+ "incline-db-curl": {
+  "kind": "loop",
+  "dir": "incline-db-curl",
+  "fps": 30,
+  "frames": 147,
+  "seconds": 4.9,
+  "name_on_panel": "INCLINE-DB-CURL",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    3,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS STAY BACK",
+    226,
+    72
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS STAY BACK",
+   226,
+   72,
+   1
+  ],
+  "source": [
+   "Incline dumbbell curl v2, him and her.mp4"
+  ]
+ },
+ "db-lateral-raise": {
+  "kind": "loop",
+  "dir": "db-lateral-raise",
+  "fps": 30,
+  "frames": 134,
+  "seconds": 4.467,
+  "name_on_panel": "DB-LATERAL-RAISE",
+  "phases": [
+   [
+    "Raise",
+    1.1,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.35,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2.6,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SHOULDER HEIGHT",
+    232,
+    80
+   ]
+  ],
+  "cue_raw": [
+   "SHOULDER HEIGHT",
+   232,
+   80,
+   1
+  ],
+  "source": [
+   "Dumbbell lateral raise, him and her.mp4"
+  ]
+ },
+ "back-extension": {
+  "kind": "loop",
+  "dir": "back-extension",
+  "fps": 30,
+  "frames": 138,
+  "seconds": 4.6,
+  "name_on_panel": "BACK-EXTENSION",
+  "phases": [
+   [
+    "Rise",
+    1.2,
+    0,
+    1
+   ],
+   [
+    "Stop",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower 3s",
+    2.6,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "STRAIGHT LINE, STOP",
+    76,
+    95
+   ]
+  ],
+  "cue_raw": [
+   "STRAIGHT LINE, STOP",
+   76,
+   95,
+   1
+  ],
+  "source": [
+   "Back extension, him and her.mp4"
+  ]
+ },
+ "reverse-crunch": {
+  "kind": "loop",
+  "dir": "reverse-crunch",
+  "fps": 30,
+  "frames": 153,
+  "seconds": 5.1,
+  "name_on_panel": "REVERSE-CRUNCH",
+  "phases": [
+   [
+    "Curl up",
+    1.2,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    3,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "PELVIS OFF THE FLOOR",
+    226,
+    88
+   ]
+  ],
+  "cue_raw": [
+   "PELVIS OFF THE FLOOR",
+   226,
+   88,
+   1
+  ],
+  "source": [
+   "Reverse crunch, him and her.mp4"
+  ]
+ },
+ "supine-neck-flexion": {
+  "kind": "loop",
+  "dir": "supine-neck-flexion",
+  "fps": 30,
+  "frames": 153,
+  "seconds": 5.1,
+  "name_on_panel": "SUPINE-NECK-FLEXION",
+  "phases": [
+   [
+    "Tuck",
+    1.4,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.6,
+    1,
+    1
+   ],
+   [
+    "Slow down",
+    2.6,
+    1,
+    0
+   ],
+   [
+    "Rest",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "CHIN TO CHEST",
+    150,
+    84
+   ]
+  ],
+  "cue_raw": [
+   "CHIN TO CHEST",
+   150,
+   84,
+   1
+  ],
+  "source": [
+   "Supine neck flexion, him and her.mp4"
+  ]
+ },
+ "bb-bent-row": {
+  "kind": "loop",
+  "dir": "bb-bent-row",
+  "fps": 30,
+  "frames": 102,
+  "seconds": 3.4,
+  "name_on_panel": "BB-BENT-ROW",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SQUEEZE",
+    52,
+    96
+   ]
+  ],
+  "cue_raw": [
+   "SQUEEZE",
+   52,
+   96,
+   1
+  ],
+  "source": [
+   "Bent-over row v2, him and her.mp4"
+  ]
+ },
+ "weighted-pullup": {
+  "kind": "loop",
+  "dir": "pullup-bw",
+  "fps": 30,
+  "frames": 112,
+  "seconds": 3.733,
+  "name_on_panel": "PULLUP-BW",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Top",
+    0.35,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Hang",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "CHIN OVER BAR",
+    62,
+    165
+   ]
+  ],
+  "cue_raw": [
+   "CHIN OVER BAR",
+   62,
+   165,
+   1
+  ],
+  "source": [
+   "Pull-up, him and her.mp4"
+  ]
+ },
+ "chest-supported-row": {
+  "kind": "loop",
+  "dir": "chest-supported-row",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "CHEST-SUPPORTED-ROW",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.6,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "CHEST ON PAD",
+    66,
+    112
+   ]
+  ],
+  "cue_raw": [
+   "CHEST ON PAD",
+   66,
+   112,
+   1
+  ],
+  "source": [
+   "Chest-supported row, him and her.mp4"
+  ]
+ },
+ "bb-shrugs": {
+  "kind": "loop",
+  "dir": "bb-shrugs",
+  "fps": 30,
+  "frames": 99,
+  "seconds": 3.3,
+  "name_on_panel": "BB-SHRUGS",
+  "phases": [
+   [
+    "Shrug",
+    0.8,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    1,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "STRAIGHT UP",
+    238,
+    72
+   ]
+  ],
+  "cue_raw": [
+   "STRAIGHT UP",
+   238,
+   72,
+   1
+  ],
+  "source": [
+   "Barbell shrug, him and her.mp4"
+  ]
+ },
+ "bb-curls": {
+  "kind": "loop",
+  "dir": "bb-curls",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "BB-CURLS",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS STAY",
+    232,
+    218
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS STAY",
+   232,
+   218,
+   1
+  ],
+  "source": [
+   "Barbell curl, him and her.mp4"
+  ]
+ },
+ "preacher-curl": {
+  "kind": "loop",
+  "dir": "preacher-curl",
+  "fps": 30,
+  "frames": 120,
+  "seconds": 4.0,
+  "name_on_panel": "PREACHER-CURL",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2.2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "FULL EXTENSION",
+    232,
+    62
+   ]
+  ],
+  "cue_raw": [
+   "FULL EXTENSION",
+   232,
+   62,
+   0
+  ],
+  "source": [
+   "EZ bar preacher curl, him and her.mp4"
+  ]
+ },
+ "ez-skull-crusher": {
+  "kind": "loop",
+  "dir": "ez-skull-crusher",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "EZ-SKULL-CRUSHER",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Stretch",
+    0.3,
+    1,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Lockout",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "PAST THE HEAD",
+    228,
+    96
+   ]
+  ],
+  "cue_raw": [
+   "PAST THE HEAD",
+   228,
+   96,
+   1
+  ],
+  "source": [
+   "EZ bar skull crusher, him and her.mp4"
+  ]
+ },
+ "rear-delt-flyes": {
+  "kind": "loop",
+  "dir": "rear-delt-flyes",
+  "fps": 30,
+  "frames": 132,
+  "seconds": 4.4,
+  "name_on_panel": "REAR-DELT-FLYES",
+  "phases": [
+   [
+    "Raise",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    1,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ARMS PARALLEL",
+    232,
+    214
+   ],
+   [
+    "ARMS PARALLEL",
+    232,
+    241
+   ]
+  ],
+  "cue_raw": [
+   "ARMS PARALLEL",
+   232,
+   214,
+   1
+  ],
+  "source": [
+   "Rear delt fly, him and her.mp4"
+  ]
+ },
+ "hanging-leg-raise": {
+  "kind": "loop",
+  "dir": "hanging-leg-raise",
+  "fps": 30,
+  "frames": 135,
+  "seconds": 4.5,
+  "name_on_panel": "HANGING-LEG-RAISE",
+  "phases": [
+   [
+    "Raise + curl",
+    1.5,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.35,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2.2,
+    1,
+    0
+   ],
+   [
+    "Still",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "PELVIS CURLS UP",
+    62,
+    165
+   ]
+  ],
+  "cue_raw": [
+   "PELVIS CURLS UP",
+   62,
+   165,
+   1
+  ],
+  "source": [
+   "Hanging leg raise, him and her.mp4"
+  ]
+ },
+ "prone-neck-extension": {
+  "kind": "loop",
+  "dir": "prone-neck-extension",
+  "fps": 30,
+  "frames": 162,
+  "seconds": 5.4,
+  "name_on_panel": "PRONE-NECK-EXTENSION",
+  "phases": [
+   [
+    "Up slow",
+    1.6,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Down slower",
+    2.8,
+    1,
+    0
+   ],
+   [
+    "Rest",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "NOT CRANKED",
+    150,
+    84
+   ]
+  ],
+  "cue_raw": [
+   "NOT CRANKED",
+   150,
+   84,
+   1
+  ],
+  "source": [
+   "Prone neck extension, him and her.mp4"
+  ]
+ },
+ "dead-hang": {
+  "kind": "still",
+  "dirs": [
+   "dead-hang"
+  ],
+  "cues": {
+   "dead-hang": {
+    "code": "DEAD-HANG",
+    "corner": "1:00",
+    "cues": [
+     [
+      "SHOULDERS DOWN",
+      62,
+      165
+     ],
+     [
+      "FULL GRIP",
+      62,
+      179
+     ]
+    ]
+   }
+  }
+ },
+ "kb-swings": {
+  "kind": "loop",
+  "dir": "kb-swings",
+  "fps": 30,
+  "frames": 117,
+  "seconds": 3.9,
+  "name_on_panel": "KB-SWINGS",
+  "phases": [
+   [
+    "Hike",
+    0.55,
+    1,
+    0
+   ],
+   [
+    "Snap",
+    0.46,
+    0,
+    1
+   ],
+   [
+    "Float",
+    0.28,
+    1,
+    1
+   ]
+  ],
+  "cues": [
+   [
+    "CHEST HEIGHT",
+    240,
+    50
+   ]
+  ],
+  "cue_raw": [
+   "CHEST HEIGHT",
+   242,
+   106,
+   1
+  ],
+  "source": [
+   "Kettlebell swing, him and her.mp4"
+  ]
+ },
+ "bb-back-squat": {
+  "kind": "loop",
+  "dir": "bb-back-squat",
+  "fps": 30,
+  "frames": 117,
+  "seconds": 3.9,
+  "name_on_panel": "BARBELL-BACK-SQUAT",
+  "phases": null,
+  "cues": [
+   [
+    "DEPTH",
+    226,
+    196,
+    "start"
+   ]
+  ],
+  "cue_raw": null,
+  "source": [
+   "Squat, him and her, dark v2.mp4",
+   "Squat, him and her, light v2.mp4"
+  ]
+ },
+ "romanian-deadlift": {
+  "kind": "loop",
+  "dir": "romanian-deadlift",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "ROMANIAN-DEADLIFT",
+  "phases": [
+   [
+    "Hips back",
+    2,
+    0,
+    1
+   ],
+   [
+    "Stretch",
+    0.3,
+    1,
+    1
+   ],
+   [
+    "Drive",
+    1,
+    1,
+    0
+   ],
+   [
+    "Lockout",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "STRETCH",
+    60,
+    110
+   ]
+  ],
+  "cue_raw": [
+   "STRETCH",
+   60,
+   110,
+   1
+  ],
+  "source": [
+   "Romanian deadlift angled, him and her.mp4"
+  ]
+ },
+ "leg-press": {
+  "kind": "loop",
+  "dir": "leg-press",
+  "fps": 30,
+  "frames": 104,
+  "seconds": 3.467,
+  "name_on_panel": "LEG-PRESS",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SOFT KNEES, NO LOCKOUT",
+    95,
+    62
+   ]
+  ],
+  "cue_raw": [
+   "SOFT KNEES, NO LOCKOUT",
+   95,
+   62,
+   0
+  ],
+  "source": [
+   "Leg press, him and her.mp4"
+  ]
+ },
+ "seated-leg-curl": {
+  "kind": "loop",
+  "dir": "seated-leg-curl",
+  "fps": 30,
+  "frames": 141,
+  "seconds": 4.7,
+  "name_on_panel": "SEATED-LEG-CURL",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Return",
+    3,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HEELS UNDER SEAT",
+    232,
+    251
+   ]
+  ],
+  "cue_raw": [
+   "HEELS UNDER SEAT",
+   232,
+   251,
+   1
+  ],
+  "source": [
+   "Seated leg curl, him and her.mp4"
+  ]
+ },
+ "hip-adduction": {
+  "kind": "loop",
+  "dir": "hip-adduction",
+  "fps": 30,
+  "frames": 135,
+  "seconds": 4.5,
+  "name_on_panel": "HIP-ADDUCTION",
+  "phases": [
+   [
+    "Squeeze in",
+    1,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.8,
+    1,
+    1
+   ],
+   [
+    "Open slow",
+    2.4,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "KNEES TOGETHER",
+    235,
+    112
+   ]
+  ],
+  "cue_raw": [
+   "KNEES TOGETHER",
+   235,
+   112,
+   1
+  ],
+  "source": [
+   "Hip adduction, him and her.mp4"
+  ]
+ },
+ "standing-calf-raise": {
+  "kind": "loop",
+  "dir": "standing-calf-raise",
+  "fps": 30,
+  "frames": 138,
+  "seconds": 4.6,
+  "name_on_panel": "STANDING-CALF-RAISE",
+  "phases": [
+   [
+    "Rise",
+    0.8,
+    0,
+    1
+   ],
+   [
+    "Hold 2",
+    2,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HEELS BELOW EDGE",
+    82,
+    228
+   ]
+  ],
+  "cue_raw": [
+   "HEELS BELOW EDGE",
+   82,
+   228,
+   0
+  ],
+  "source": [
+   "Standing calf raise, him and her.mp4"
+  ]
+ },
+ "farmer-carry": {
+  "kind": "loop",
+  "dir": "farmer-carry",
+  "fps": 24,
+  "frames": 56,
+  "seconds": 2.333,
+  "name_on_panel": "FARMER-CARRY",
+  "phases": null,
+  "cues": [
+   [
+    "WALK TALL",
+    196,
+    52,
+    "start"
+   ]
+  ],
+  "cue_raw": null,
+  "source": [
+   "Farmer carry, him and her, dark.mp4",
+   "Farmer carry, him and her, light.mp4"
+  ]
+ },
+ "pallof-press": {
+  "kind": "loop",
+  "dir": "pallof-press",
+  "fps": 30,
+  "frames": 135,
+  "seconds": 4.5,
+  "name_on_panel": "PALLOF-PRESS",
+  "phases": [
+   [
+    "Press",
+    1,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    2,
+    1,
+    1
+   ],
+   [
+    "Return",
+    1,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "NO ROTATION",
+    61,
+    124
+   ]
+  ],
+  "cue_raw": [
+   "NO ROTATION",
+   61,
+   124,
+   1
+  ],
+  "source": [
+   "Pallof press, him and her.mp4"
+  ]
+ },
+ "tibialis-raise": {
+  "kind": "loop",
+  "dir": "tibialis-raise",
+  "fps": 30,
+  "frames": 108,
+  "seconds": 3.6,
+  "name_on_panel": "TIBIALIS-RAISE",
+  "phases": [
+   [
+    "Toes up",
+    0.8,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Touch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HEELS STAY",
+    232,
+    170
+   ]
+  ],
+  "cue_raw": [
+   "HEELS STAY",
+   232,
+   170,
+   1
+  ],
+  "source": [
+   "Tibialis raise, him and her.mp4"
+  ]
+ },
+ "side-neck-raise": {
+  "kind": "loop",
+  "dir": "side-neck-raise",
+  "fps": 30,
+  "frames": 162,
+  "seconds": 5.4,
+  "name_on_panel": "SIDE-NECK-RAISE",
+  "phases": [
+   [
+    "Raise",
+    1.4,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "3 counts down",
+    3,
+    1,
+    0
+   ],
+   [
+    "Rest",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SHOULDERS STILL",
+    150,
+    72
+   ],
+   [
+    "EAR TO SHOULDER",
+    150,
+    72
+   ]
+  ],
+  "cue_raw": [
+   [
+    "SHOULDERS STILL",
+    150,
+    72,
+    0
+   ],
+   [
+    "EAR TO SHOULDER",
+    150,
+    72,
+    1
+   ]
+  ],
+  "source": [
+   "Side neck raise, him and her.mp4"
+  ]
+ },
+ "pike-pushup": {
+  "kind": "loop",
+  "dir": "pike-pushup",
+  "fps": 30,
+  "frames": 105,
+  "seconds": 3.5,
+  "name_on_panel": "PIKE-PUSHUP",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HIPS HIGH",
+    150,
+    60
+   ],
+   [
+    "HEAD BETWEEN ARMS",
+    150,
+    60
+   ]
+  ],
+  "cue_raw": [
+   [
+    "HIPS HIGH",
+    150,
+    60,
+    0
+   ],
+   [
+    "HEAD BETWEEN ARMS",
+    150,
+    60,
+    1
+   ]
+  ],
+  "source": [
+   "Pike push-up, him and her.mp4"
+  ]
+ },
+ "db-incline-press": {
+  "kind": "loop",
+  "dir": "db-incline-press",
+  "fps": 30,
+  "frames": 138,
+  "seconds": 4.6,
+  "name_on_panel": "DB-INCLINE-PRESS",
+  "phases": [
+   [
+    "Lower",
+    3,
+    0,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Squeeze",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS BELOW BENCH",
+    238,
+    96
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS BELOW BENCH",
+   238,
+   96,
+   1
+  ],
+  "source": [
+   "Dumbbell incline press, him and her.mp4"
+  ]
+ },
+ "cable-lateral-raise": {
+  "kind": "loop",
+  "dir": "cable-lateral-raise",
+  "fps": 30,
+  "frames": 146,
+  "seconds": 4.867,
+  "name_on_panel": "CABLE-LATERAL-RAISE",
+  "phases": [
+   [
+    "Raise",
+    1.1,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.35,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    3,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SHOULDER HEIGHT",
+    240,
+    64
+   ]
+  ],
+  "cue_raw": [
+   "SHOULDER HEIGHT",
+   240,
+   64,
+   1
+  ],
+  "source": [
+   "Cable lateral raise, him and her.mp4"
+  ]
+ },
+ "cable-flyes": {
+  "kind": "loop",
+  "dir": "cable-flyes",
+  "fps": 30,
+  "frames": 132,
+  "seconds": 4.4,
+  "name_on_panel": "CABLE-FLYES",
+  "phases": [
+   [
+    "Hug",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    1,
+    1,
+    1
+   ],
+   [
+    "Open",
+    2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS SOFT",
+    248,
+    150
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS SOFT",
+   248,
+   150,
+   0
+  ],
+  "source": [
+   "Cable fly, him and her.mp4"
+  ]
+ },
+ "tricep-pushdown": {
+  "kind": "loop",
+  "dir": "tricep-pushdown",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "TRICEP-PUSHDOWN",
+  "phases": [
+   [
+    "Press",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Return",
+    2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS PINNED",
+    60,
+    150
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS PINNED",
+   60,
+   150,
+   1
+  ],
+  "source": [
+   "Triceps pushdown, him and her.mp4"
+  ]
+ },
+ "cable-oh-tricep-ext": {
+  "kind": "loop",
+  "dir": "cable-oh-tricep-ext",
+  "fps": 30,
+  "frames": 117,
+  "seconds": 3.9,
+  "name_on_panel": "CABLE-OH-TRICEP-EXT",
+  "phases": [
+   [
+    "Extend",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS BY EARS",
+    243,
+    112
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS BY EARS",
+   243,
+   112,
+   1
+  ],
+  "source": [
+   "Overhead tricep extension, him and her.mp4"
+  ]
+ },
+ "cable-curl-behind": {
+  "kind": "loop",
+  "dir": "cable-curl-behind",
+  "fps": 30,
+  "frames": 129,
+  "seconds": 4.3,
+  "name_on_panel": "CABLE-CURL-BEHIND",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2.4,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOW BEHIND",
+    74,
+    104
+   ]
+  ],
+  "cue_raw": [
+   "ELBOW BEHIND",
+   74,
+   104,
+   1
+  ],
+  "source": [
+   "Behind-the-body cable curl, him and her.mp4"
+  ]
+ },
+ "ez-reverse-curl": {
+  "kind": "loop",
+  "dir": "ez-reverse-curl",
+  "fps": 30,
+  "frames": 141,
+  "seconds": 4.7,
+  "name_on_panel": "EZ-REVERSE-CURL",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    3,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS PINNED",
+    238,
+    216
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS PINNED",
+   238,
+   216,
+   1
+  ],
+  "source": [
+   "EZ bar reverse curl, him and her.mp4"
+  ]
+ },
+ "crunch-machine": {
+  "kind": "loop",
+  "dir": "crunch-machine",
+  "fps": 30,
+  "frames": 171,
+  "seconds": 5.7,
+  "name_on_panel": "CRUNCH-MACHINE",
+  "phases": [
+   [
+    "Crunch",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    2,
+    1,
+    1
+   ],
+   [
+    "Uncurl",
+    2.4,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "PIVOT AT NAVEL",
+    249,
+    197
+   ]
+  ],
+  "cue_raw": [
+   "PIVOT AT NAVEL",
+   249,
+   197,
+   1
+  ],
+  "source": [
+   "Crunch machine, him and her.mp4"
+  ]
+ },
+ "inverted-row": {
+  "kind": "loop",
+  "dir": "inverted-row",
+  "fps": 30,
+  "frames": 112,
+  "seconds": 3.733,
+  "name_on_panel": "INVERTED-ROW",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.6,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Hang",
+    0.35,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "STRAIGHT LINE",
+    150,
+    68
+   ],
+   [
+    "CHEST TO BAR",
+    150,
+    68
+   ]
+  ],
+  "cue_raw": [
+   [
+    "STRAIGHT LINE",
+    150,
+    68,
+    0
+   ],
+   [
+    "CHEST TO BAR",
+    150,
+    68,
+    1
+   ]
+  ],
+  "source": [
+   "Inverted row, him and her.mp4"
+  ]
+ },
+ "seated-cable-row": {
+  "kind": "loop",
+  "dir": "seated-cable-row",
+  "fps": 30,
+  "frames": 164,
+  "seconds": 5.467,
+  "name_on_panel": "SEATED-CABLE-ROW",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    1,
+    1,
+    1
+   ],
+   [
+    "Return",
+    3,
+    1,
+    0
+   ],
+   [
+    "Reach",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SQUEEZE",
+    44,
+    98
+   ]
+  ],
+  "cue_raw": [
+   "SQUEEZE",
+   44,
+   98,
+   1
+  ],
+  "source": [
+   "Seated cable row, him and her.mp4"
+  ]
+ },
+ "wide-lat-pulldown": {
+  "kind": "loop",
+  "dir": "wide-lat-pulldown",
+  "fps": 30,
+  "frames": 126,
+  "seconds": 4.2,
+  "name_on_panel": "WIDE-LAT-PULLDOWN",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Slow up",
+    2.5,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS TO HIPS",
+    241,
+    154
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS TO HIPS",
+   241,
+   154,
+   1
+  ],
+  "source": [
+   "Lat pulldown v2, him and her.mp4"
+  ]
+ },
+ "face-pulls": {
+  "kind": "loop",
+  "dir": "face-pulls",
+  "fps": 30,
+  "frames": 129,
+  "seconds": 4.3,
+  "name_on_panel": "FACE-PULLS",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    1,
+    1,
+    1
+   ],
+   [
+    "Return",
+    2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS HIGH",
+    236,
+    150
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS HIGH",
+   236,
+   150,
+   1
+  ],
+  "source": [
+   "Face pull, him and her.mp4"
+  ]
+ },
+ "db-shrugs": {
+  "kind": "loop",
+  "dir": "db-shrugs",
+  "fps": 30,
+  "frames": 108,
+  "seconds": 3.6,
+  "name_on_panel": "DB-SHRUGS",
+  "phases": [
+   [
+    "Shrug",
+    0.8,
+    0,
+    1
+   ],
+   [
+    "Pause",
+    0.6,
+    1,
+    1
+   ],
+   [
+    "Slow down",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "NO ROLLING",
+    238,
+    72
+   ]
+  ],
+  "cue_raw": [
+   "NO ROLLING",
+   238,
+   72,
+   1
+  ],
+  "source": [
+   "Dumbbell shrug, him and her.mp4"
+  ]
+ },
+ "db-hammer-curls": {
+  "kind": "loop",
+  "dir": "db-hammer-curls",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "DB-HAMMER-CURLS",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS STAY",
+    232,
+    218
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS STAY",
+   232,
+   218,
+   1
+  ],
+  "source": [
+   "Dumbbell hammer curl, him and her.mp4"
+  ]
+ },
+ "wrist-curl": {
+  "kind": "loop",
+  "dir": "wrist-curl",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "WRIST-CURL",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Open",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ONLY WRISTS MOVE",
+    228,
+    60
+   ]
+  ],
+  "cue_raw": [
+   "ONLY WRISTS MOVE",
+   228,
+   60,
+   1
+  ],
+  "source": [
+   "Wrist curl, him and her.mp4"
+  ]
+ },
+ "assisted-pistol-squat": {
+  "kind": "loop",
+  "dir": "assisted-pistol-squat",
+  "fps": 30,
+  "frames": 128,
+  "seconds": 4.267,
+  "name_on_panel": "ASSISTED-PISTOL-SQUAT",
+  "phases": [
+   [
+    "Sit back",
+    2.2,
+    0,
+    1
+   ],
+   [
+    "Touch",
+    0.35,
+    1,
+    1
+   ],
+   [
+    "Stand",
+    1.3,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HOLD THE POST",
+    251,
+    121
+   ]
+  ],
+  "cue_raw": [
+   "HOLD THE POST",
+   251,
+   121,
+   1
+  ],
+  "source": [
+   "Assisted pistol squat, him and her.mp4"
+  ]
+ },
+ "bulgarian-split-squat": {
+  "kind": "loop",
+  "dir": "bulgarian-split-squat",
+  "fps": 30,
+  "frames": 104,
+  "seconds": 3.467,
+  "name_on_panel": "BULGARIAN-SPLIT",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Drive",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "STRAIGHT DOWN",
+    69,
+    58
+   ],
+   [
+    "DRIVE THROUGH HEEL",
+    69,
+    58
+   ]
+  ],
+  "cue_raw": [
+   [
+    "STRAIGHT DOWN",
+    69,
+    58,
+    0
+   ],
+   [
+    "DRIVE THROUGH HEEL",
+    69,
+    58,
+    1
+   ]
+  ],
+  "source": [
+   "Bulgarian split squat, him and her.mp4"
+  ]
+ },
+ "lying-leg-curl": {
+  "kind": "loop",
+  "dir": "lying-leg-curl",
+  "fps": 30,
+  "frames": 162,
+  "seconds": 5.4,
+  "name_on_panel": "LYING-LEG-CURL",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    1,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    3,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HIPS DOWN",
+    118,
+    96
+   ]
+  ],
+  "cue_raw": [
+   "HIPS DOWN",
+   118,
+   96,
+   1
+  ],
+  "source": [
+   "Lying leg curl, him and her.mp4"
+  ]
+ },
+ "leg-extension": {
+  "kind": "loop",
+  "dir": "leg-extension",
+  "fps": 30,
+  "frames": 129,
+  "seconds": 4.3,
+  "name_on_panel": "LEG-EXTENSION",
+  "phases": [
+   [
+    "Extend",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    1,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "FULL EXTENSION",
+    226,
+    128
+   ]
+  ],
+  "cue_raw": [
+   "FULL EXTENSION",
+   226,
+   128,
+   1
+  ],
+  "source": [
+   "Leg extension, him and her.mp4"
+  ]
+ },
+ "hip-abduction": {
+  "kind": "loop",
+  "dir": "hip-abduction",
+  "fps": 30,
+  "frames": 135,
+  "seconds": 4.5,
+  "name_on_panel": "HIP-ABDUCTION",
+  "phases": [
+   [
+    "Out",
+    1,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    1.2,
+    1,
+    1
+   ],
+   [
+    "Resist in",
+    2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "BACK ON PAD",
+    235,
+    112
+   ]
+  ],
+  "cue_raw": [
+   "BACK ON PAD",
+   235,
+   112,
+   1
+  ],
+  "source": [
+   "Hip abduction v2, him and her.mp4"
+  ]
+ },
+ "walking-lunges": {
+  "kind": "loop",
+  "dir": "walking-lunges",
+  "fps": 24,
+  "frames": 124,
+  "seconds": 5.167,
+  "name_on_panel": "WALKING-LUNGES",
+  "phases": [
+   [
+    "Drive",
+    1.17,
+    0.0,
+    0.225
+   ],
+   [
+    "Step",
+    0.65,
+    0.225,
+    0.35
+   ],
+   [
+    "Lower",
+    0.78,
+    0.35,
+    0.5
+   ],
+   [
+    "Drive",
+    1.17,
+    0.5,
+    0.725
+   ],
+   [
+    "Step",
+    0.65,
+    0.725,
+    0.85
+   ],
+   [
+    "Lower",
+    0.78,
+    0.85,
+    1.0
+   ]
+  ],
+  "cues": [
+   [
+    "UPRIGHT",
+    236,
+    62
+   ],
+   [
+    "KNEE KISSES FLOOR",
+    224,
+    62
+   ]
+  ],
+  "cue_raw": [
+   [
+    "UPRIGHT",
+    236,
+    62,
+    0
+   ],
+   [
+    "KNEE KISSES FLOOR",
+    224,
+    62,
+    1
+   ]
+  ],
+  "source": [
+   "Walking lunge v2, him and her.mp4"
+  ]
+ },
+ "hip-thrust": {
+  "kind": "loop",
+  "dir": "hip-thrust",
+  "fps": 30,
+  "frames": 117,
+  "seconds": 3.9,
+  "name_on_panel": "HIP-THRUST",
+  "phases": [
+   [
+    "Drive",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.8,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HIPS LEVEL",
+    226,
+    84
+   ]
+  ],
+  "cue_raw": [
+   "HIPS LEVEL",
+   226,
+   84,
+   1
+  ],
+  "source": [
+   "Hip thrust machine, him and her.mp4"
+  ]
+ },
+ "seated-calf-raise": {
+  "kind": "loop",
+  "dir": "seated-calf-raise",
+  "fps": 30,
+  "frames": 120,
+  "seconds": 4.0,
+  "name_on_panel": "SEATED-CALF-RAISE",
+  "phases": [
+   [
+    "Rise",
+    0.8,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.7,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SQUEEZE",
+    240,
+    120
+   ]
+  ],
+  "cue_raw": [
+   "SQUEEZE",
+   240,
+   120,
+   1
+  ],
+  "source": [
+   "Seated calf raise, him and her.mp4"
+  ]
+ },
+ "suitcase-carry": {
+  "kind": "loop",
+  "dir": "suitcase-carry",
+  "fps": 24,
+  "frames": 44,
+  "seconds": 1.833,
+  "name_on_panel": "SUITCASE-CARRY",
+  "phases": [
+   [
+    "Walk for time",
+    14,
+    0,
+    1
+   ]
+  ],
+  "cues": [
+   [
+    "NO LEAN",
+    238,
+    60
+   ],
+   [
+    "LEVEL",
+    58,
+    104
+   ]
+  ],
+  "cue_raw": [
+   [
+    "NO LEAN",
+    238,
+    60,
+    0
+   ],
+   [
+    "LEVEL",
+    58,
+    104,
+    1
+   ]
+  ],
+  "source": [
+   "Suitcase carry, him and her.mp4"
+  ]
+ },
+ "pushup": {
+  "kind": "loop",
+  "dir": "pushup",
+  "fps": 30,
+  "frames": 92,
+  "seconds": 3.067,
+  "name_on_panel": "PUSH-UP",
+  "phases": [
+   [
+    "Lower",
+    1.6,
+    0,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ONE LINE",
+    150,
+    60
+   ],
+   [
+    "ELBOWS 45\u00b0",
+    150,
+    60
+   ]
+  ],
+  "cue_raw": [
+   [
+    "ONE LINE",
+    150,
+    60,
+    0
+   ],
+   [
+    "ELBOWS 45\u00b0",
+    150,
+    60,
+    1
+   ]
+  ],
+  "source": [
+   "Push-up, him and her.mp4"
+  ]
+ },
+ "bench-dip": {
+  "kind": "loop",
+  "dir": "bench-dip",
+  "fps": 30,
+  "frames": 104,
+  "seconds": 3.467,
+  "name_on_panel": "BAR-DIP",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Lock",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "UPPER ARMS LEVEL",
+    247,
+    119
+   ]
+  ],
+  "cue_raw": [
+   "UPPER ARMS LEVEL",
+   247,
+   119,
+   1
+  ],
+  "source": [
+   "Bodyweight dip, him and her.mp4"
+  ]
+ },
+ "diamond-pushup": {
+  "kind": "loop",
+  "dir": "diamond-pushup",
+  "fps": 30,
+  "frames": 104,
+  "seconds": 3.467,
+  "name_on_panel": "DIAMOND-PUSHUP",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS TUCKED",
+    150,
+    60
+   ],
+   [
+    "CHEST TO HANDS",
+    150,
+    60
+   ]
+  ],
+  "cue_raw": [
+   [
+    "ELBOWS TUCKED",
+    150,
+    60,
+    0
+   ],
+   [
+    "CHEST TO HANDS",
+    150,
+    60,
+    1
+   ]
+  ],
+  "source": [
+   "Diamond push-up, him and her.mp4"
+  ]
+ },
+ "archer-pushup": {
+  "kind": "loop",
+  "dir": "archer-pushup",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "ARCHER-PUSHUP",
+  "phases": [
+   [
+    "Lower",
+    2.2,
+    0,
+    1
+   ],
+   [
+    "Press",
+    1.1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "STRAIGHT ARM",
+    72,
+    128
+   ]
+  ],
+  "cue_raw": [
+   "STRAIGHT ARM",
+   72,
+   128,
+   1
+  ],
+  "source": [
+   "Archer push-up, him and her.mp4"
+  ]
+ },
+ "superman": {
+  "kind": "still",
+  "dirs": [
+   "superman"
+  ],
+  "cues": {
+   "superman": {
+    "code": "SUPERMAN",
+    "corner": "0:30",
+    "cues": [
+     [
+      "GAZE DOWN",
+      150,
+      88,
+      "middle"
+     ],
+     [
+      "SQUEEZE GLUTES",
+      150,
+      102,
+      "middle"
+     ]
+    ]
+   }
+  }
+ },
+ "hollow-hold": {
+  "kind": "still",
+  "dirs": [
+   "hollow-hold"
+  ],
+  "cues": {
+   "hollow-hold": {
+    "code": "HOLLOW-HOLD",
+    "corner": "0:30",
+    "cues": [
+     [
+      "LOW BACK FLAT",
+      150,
+      88,
+      "middle"
+     ],
+     [
+      "SHOULDERS AND LEGS UP",
+      150,
+      102,
+      "middle"
+     ]
+    ]
+   }
+  }
+ },
+ "neck-isometrics": {
+  "kind": "still",
+  "dirs": [
+   "neck-isometrics-back",
+   "neck-isometrics-front",
+   "neck-isometrics-side"
+  ],
+  "cues": {
+   "neck-isometrics-back": {
+    "code": "NECK-ISOMETRICS",
+    "corner": "BACK 0:10",
+    "cues": [
+     [
+      "HEAD STILL",
+      284,
+      52,
+      "end"
+     ],
+     [
+      "PUSH INTO HAND",
+      284,
+      66,
+      "end"
+     ]
+    ]
+   },
+   "neck-isometrics-front": {
+    "code": "NECK-ISOMETRICS",
+    "corner": "FRONT 0:10",
+    "cues": [
+     [
+      "HEAD STILL",
+      20,
+      52,
+      "start"
+     ],
+     [
+      "PUSH INTO HAND",
+      20,
+      66,
+      "start"
+     ]
+    ]
+   },
+   "neck-isometrics-side": {
+    "code": "NECK-ISOMETRICS",
+    "corner": "SIDE 0:10",
+    "cues": [
+     [
+      "HEAD STILL",
+      284,
+      52,
+      "end"
+     ],
+     [
+      "PUSH INTO HAND",
+      284,
+      66,
+      "end"
+     ]
+    ]
+   }
+  }
+ },
+ "pullup-bw": {
+  "kind": "loop",
+  "dir": "pullup-bw",
+  "fps": 30,
+  "frames": 112,
+  "seconds": 3.733,
+  "name_on_panel": "PULLUP-BW",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Top",
+    0.35,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Hang",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "CHIN OVER BAR",
+    62,
+    165
+   ]
+  ],
+  "cue_raw": [
+   "CHIN OVER BAR",
+   62,
+   165,
+   1
+  ],
+  "source": [
+   "Pull-up, him and her.mp4"
+  ]
+ },
+ "chinup-bw": {
+  "kind": "loop",
+  "dir": "chinup-bw",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "CHINUP-BW",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Top",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Hang",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "PALMS TOWARD YOU",
+    62,
+    165
+   ]
+  ],
+  "cue_raw": [
+   "PALMS TOWARD YOU",
+   62,
+   165,
+   0
+  ],
+  "source": [
+   "Chin-up, him and her.mp4"
+  ]
+ },
+ "broad-jump": {
+  "kind": "loop",
+  "dir": "broad-jump",
+  "fps": 60,
+  "frames": 207,
+  "seconds": 3.45,
+  "name_on_panel": "BROAD-JUMP",
+  "phases": [
+   [
+    "Load",
+    0.7,
+    0,
+    0
+   ],
+   [
+    "Drive",
+    0.3,
+    0,
+    0
+   ],
+   [
+    "Fly",
+    0.55,
+    0,
+    0
+   ],
+   [
+    "Land",
+    0.3,
+    0,
+    0
+   ],
+   [
+    "Stick",
+    0.7,
+    0,
+    0
+   ],
+   [
+    "Reset",
+    0.9,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "DISTANCE",
+    142,
+    291
+   ],
+   [
+    "LAND SOFT",
+    84,
+    150
+   ]
+  ],
+  "cue_raw": [],
+  "source": [
+   "Broad jump, him and her.mp4"
+  ]
+ },
+ "bw-squat": {
+  "kind": "loop",
+  "dir": "bw-squat",
+  "fps": 30,
+  "frames": 104,
+  "seconds": 3.467,
+  "name_on_panel": "BW-SQUAT",
+  "phases": [
+   [
+    "Sit back",
+    2,
+    0,
+    1
+   ],
+   [
+    "Stand",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.45,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "THIGHS PARALLEL",
+    236,
+    205
+   ]
+  ],
+  "cue_raw": [
+   "THIGHS PARALLEL",
+   236,
+   205,
+   1
+  ],
+  "source": [
+   "Bodyweight squat, him and her.mp4"
+  ]
+ },
+ "single-leg-rdl": {
+  "kind": "loop",
+  "dir": "single-leg-rdl",
+  "fps": 30,
+  "frames": 123,
+  "seconds": 4.1,
+  "name_on_panel": "SINGLE-LEG-RDL",
+  "phases": [
+   [
+    "Hinge",
+    2,
+    0,
+    1
+   ],
+   [
+    "Balance",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Stand",
+    1.2,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ONE LINE",
+    52,
+    120
+   ]
+  ],
+  "cue_raw": [
+   "ONE LINE",
+   52,
+   120,
+   1
+  ],
+  "source": [
+   "Single-leg Romanian deadlift, him and her.mp4"
+  ]
+ },
+ "bw-lunge": {
+  "kind": "loop",
+  "dir": "bw-lunge",
+  "fps": 24,
+  "frames": 110,
+  "seconds": 4.583,
+  "name_on_panel": "BW-LUNGE",
+  "phases": [
+   [
+    "Drive",
+    0.9,
+    0.0,
+    0.2
+   ],
+   [
+    "Step",
+    0.6,
+    0.2,
+    0.32
+   ],
+   [
+    "Lower",
+    0.8,
+    0.32,
+    0.5
+   ],
+   [
+    "Drive",
+    0.9,
+    0.5,
+    0.7
+   ],
+   [
+    "Step",
+    0.6,
+    0.7,
+    0.8200000000000001
+   ],
+   [
+    "Lower",
+    0.8,
+    0.8200000000000001,
+    1.0
+   ]
+  ],
+  "cues": [
+   [
+    "SHIN VERTICAL",
+    240,
+    62
+   ],
+   [
+    "KNEE TO FLOOR",
+    240,
+    62
+   ],
+   [
+    "LONG STEP",
+    240,
+    62
+   ]
+  ],
+  "cue_raw": [
+   [
+    "SHIN VERTICAL",
+    240,
+    62,
+    1
+   ],
+   [
+    "KNEE TO FLOOR",
+    240,
+    62,
+    1
+   ],
+   [
+    "LONG STEP",
+    240,
+    62,
+    0
+   ]
+  ],
+  "source": [
+   "Bodyweight walking lunge, him and her.mp4"
+  ]
+ },
+ "step-up": {
+  "kind": "loop",
+  "dir": "step-up",
+  "fps": 30,
+  "frames": 105,
+  "seconds": 3.5,
+  "name_on_panel": "STEP-UP",
+  "phases": [
+   [
+    "Drive",
+    1.1,
+    0,
+    0.75
+   ],
+   [
+    "Up",
+    0.5,
+    0.75,
+    1
+   ],
+   [
+    "Tall",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Down",
+    1.5,
+    1,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "DRIVE THROUGH HEEL",
+    239,
+    112
+   ]
+  ],
+  "cue_raw": [
+   "DRIVE THROUGH HEEL",
+   239,
+   112,
+   0
+  ],
+  "source": [
+   "Step-up, him and her.mp4"
+  ]
+ },
+ "glute-bridge": {
+  "kind": "loop",
+  "dir": "glute-bridge",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "GLUTE-BRIDGE",
+  "phases": [
+   [
+    "Drive",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.8,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "STRAIGHT LINE",
+    70,
+    110
+   ]
+  ],
+  "cue_raw": [
+   "STRAIGHT LINE",
+   70,
+   110,
+   1
+  ],
+  "source": [
+   "Single-leg glute bridge, him and her.mp4"
+  ]
+ },
+ "bw-calf-raise": {
+  "kind": "loop",
+  "dir": "bw-calf-raise",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "SINGLE-LEG-CALF-RAISE",
+  "phases": [
+   [
+    "Rise",
+    0.8,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    1,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.4,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "FULL STRETCH",
+    62,
+    130
+   ],
+   [
+    "HARD SQUEEZE",
+    62,
+    130
+   ]
+  ],
+  "cue_raw": [
+   [
+    "FULL STRETCH",
+    62,
+    130,
+    0
+   ],
+   [
+    "HARD SQUEEZE",
+    62,
+    130,
+    1
+   ]
+  ],
+  "source": [
+   "Single-leg calf raise, him and her.mp4"
+  ]
+ },
+ "wall-sit": {
+  "kind": "still",
+  "dirs": [
+   "wall-sit"
+  ],
+  "cues": {
+   "wall-sit": {
+    "code": "WALL-SIT",
+    "corner": "1:00",
+    "cues": [
+     [
+      "BACK FLAT TO WALL",
+      284,
+      92,
+      "end"
+     ],
+     [
+      "THIGHS PARALLEL",
+      284,
+      106,
+      "end"
+     ]
+    ]
+   }
+  }
+ },
+ "burpee": {
+  "kind": "loop",
+  "dir": "burpee",
+  "fps": 60,
+  "frames": 360,
+  "seconds": 6.0,
+  "name_on_panel": "BURPEE",
+  "phases": [
+   [
+    "Down",
+    1.2,
+    0,
+    1
+   ],
+   [
+    "Kick",
+    0.5,
+    0,
+    0
+   ],
+   [
+    "Chest",
+    1.2,
+    0,
+    0
+   ],
+   [
+    "Press",
+    1,
+    0,
+    0
+   ],
+   [
+    "In",
+    0.5,
+    0,
+    0
+   ],
+   [
+    "Stand",
+    1.1,
+    0,
+    0
+   ],
+   [
+    "Top",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "CHEST TO FLOOR",
+    150,
+    150
+   ],
+   [
+    "FULL STAND",
+    225,
+    60
+   ]
+  ],
+  "cue_raw": [],
+  "source": [
+   "Burpee v2, him and her.mp4"
+  ]
+ },
+ "dead-bug": {
+  "kind": "loop",
+  "dir": "dead-bug",
+  "fps": 30,
+  "frames": 102,
+  "seconds": 3.4,
+  "name_on_panel": "DEAD-BUG",
+  "phases": [
+   [
+    "Reach",
+    2,
+    0,
+    1
+   ],
+   [
+    "Return",
+    1.4,
+    1,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SLOW",
+    150,
+    92
+   ],
+   [
+    "BACK GLUED DOWN",
+    150,
+    92
+   ]
+  ],
+  "cue_raw": [
+   [
+    "SLOW",
+    150,
+    92,
+    0
+   ],
+   [
+    "BACK GLUED DOWN",
+    150,
+    92,
+    1
+   ]
+  ],
+  "source": [
+   "Dead bug, him and her.mp4"
+  ]
+ },
+ "bird-dog": {
+  "kind": "loop",
+  "dir": "bird-dog",
+  "fps": 30,
+  "frames": 120,
+  "seconds": 4.0,
+  "name_on_panel": "BIRD-DOG",
+  "phases": [
+   [
+    "Reach",
+    1,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    2,
+    1,
+    1
+   ],
+   [
+    "Back",
+    1,
+    1,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "FLAT BACK",
+    150,
+    88
+   ],
+   [
+    "HIPS SQUARE",
+    150,
+    88
+   ]
+  ],
+  "cue_raw": [
+   [
+    "FLAT BACK",
+    150,
+    88,
+    0
+   ],
+   [
+    "HIPS SQUARE",
+    150,
+    88,
+    1
+   ]
+  ],
+  "source": [
+   "Bird dog, him and her.mp4"
+  ]
+ },
+ "decline-plate-crunch": {
+  "kind": "loop",
+  "dir": "decline-plate-crunch",
+  "fps": 30,
+  "frames": 153,
+  "seconds": 5.1,
+  "name_on_panel": "DECLINE-PLATE-CRUNCH",
+  "phases": [
+   [
+    "Curl",
+    1.2,
+    0,
+    1
+   ],
+   [
+    "Pause",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "3 counts down",
+    3,
+    1,
+    0
+   ],
+   [
+    "Hover",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "STOP SHORT OF FLAT",
+    150,
+    68
+   ],
+   [
+    "RIBS TO PELVIS",
+    150,
+    68
+   ]
+  ],
+  "cue_raw": [
+   [
+    "STOP SHORT OF FLAT",
+    150,
+    68,
+    0
+   ],
+   [
+    "RIBS TO PELVIS",
+    150,
+    68,
+    1
+   ]
+  ],
+  "source": [
+   "Decline plate crunch, him and her.mp4"
+  ]
+ },
+ "kb-goblet-squat": {
+  "kind": "loop",
+  "dir": "kb-goblet-squat",
+  "fps": 30,
+  "frames": 117,
+  "seconds": 3.9,
+  "name_on_panel": "KB-GOBLET-SQUAT",
+  "phases": [
+   [
+    "Sit down",
+    2,
+    0,
+    1
+   ],
+   [
+    "Pause",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Stand",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "BELOW PARALLEL",
+    244,
+    232
+   ]
+  ],
+  "cue_raw": [
+   "BELOW PARALLEL",
+   244,
+   232,
+   1
+  ],
+  "source": [
+   "Goblet squat, him and her.mp4"
+  ]
+ },
+ "kb-press": {
+  "kind": "loop",
+  "dir": "kb-press",
+  "fps": 30,
+  "frames": 108,
+  "seconds": 3.6,
+  "name_on_panel": "KB-PRESS",
+  "phases": [
+   [
+    "Press",
+    1.1,
+    0,
+    1
+   ],
+   [
+    "Lockout",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.5,
+    1,
+    0
+   ],
+   [
+    "Rack",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "BICEP BY EAR",
+    238,
+    118
+   ]
+  ],
+  "cue_raw": [
+   "BICEP BY EAR",
+   238,
+   118,
+   1
+  ],
+  "source": [
+   "One-arm kettlebell press, him and her.mp4"
+  ]
+ },
+ "kb-row": {
+  "kind": "loop",
+  "dir": "kb-row",
+  "fps": 30,
+  "frames": 102,
+  "seconds": 3.4,
+  "name_on_panel": "KB-ROW",
+  "phases": [
+   [
+    "Row",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "BELL TO HIP",
+    62,
+    100
+   ]
+  ],
+  "cue_raw": [
+   "BELL TO HIP",
+   62,
+   100,
+   1
+  ],
+  "source": [
+   "One-arm kettlebell row, him and her.mp4"
+  ]
+ },
+ "kb-floor-press": {
+  "kind": "loop",
+  "dir": "kb-floor-press",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "KB-FLOOR-PRESS",
+  "phases": [
+   [
+    "Press",
+    1,
+    0,
+    1
+   ],
+   [
+    "Lockout",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Pause",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "OVER THE SHOULDER",
+    178,
+    112
+   ]
+  ],
+  "cue_raw": [
+   "OVER THE SHOULDER",
+   178,
+   112,
+   1
+  ],
+  "source": [
+   "Kettlebell floor press, him and her.mp4"
+  ]
+ },
+ "kb-clean": {
+  "kind": "loop",
+  "dir": "kb-clean",
+  "fps": 30,
+  "frames": 102,
+  "seconds": 3.4,
+  "name_on_panel": "KB-CLEAN",
+  "phases": [
+   [
+    "Drop",
+    1.4,
+    1,
+    0
+   ],
+   [
+    "Snap",
+    1.3,
+    0,
+    1
+   ],
+   [
+    "Rack",
+    0.7,
+    1,
+    1
+   ]
+  ],
+  "cues": [
+   [
+    "SOFT RACK",
+    242,
+    106
+   ]
+  ],
+  "cue_raw": [
+   "SOFT RACK",
+   242,
+   106,
+   1
+  ],
+  "source": [
+   "Kettlebell clean, him and her.mp4"
+  ]
+ },
+ "kb-reverse-lunge": {
+  "kind": "loop",
+  "dir": "kb-reverse-lunge",
+  "fps": 30,
+  "frames": 120,
+  "seconds": 4.0,
+  "name_on_panel": "KB-REVERSE-LUNGE",
+  "phases": [
+   [
+    "Step back + lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Drive + step in",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Tall",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SHIN VERTICAL",
+    252,
+    206
+   ]
+  ],
+  "cue_raw": [
+   "SHIN VERTICAL",
+   252,
+   206,
+   1
+  ],
+  "source": [
+   "Front-rack reverse lunge, him and her.mp4"
+  ]
+ },
+ "kb-getup": {
+  "kind": "loop",
+  "dir": "kb-getup",
+  "fps": 30,
+  "frames": 434,
+  "seconds": 14.467,
+  "name_on_panel": "KB-GETUP",
+  "phases": [
+   [
+    "Elbow",
+    0.7333333333333333,
+    0.0,
+    0.11224489795918367
+   ],
+   [
+    "Hand",
+    0.6333333333333333,
+    0.11224489795918367,
+    0.20918367346938777
+   ],
+   [
+    "Bridge",
+    1.0,
+    0.20918367346938777,
+    0.3622448979591837
+   ],
+   [
+    "Sweep",
+    1.1666666666666667,
+    0.3622448979591837,
+    0.5408163265306123
+   ],
+   [
+    "Kneel",
+    1.4,
+    0.5408163265306123,
+    0.7551020408163265
+   ],
+   [
+    "Stand",
+    1.6,
+    0.7551020408163265,
+    1.0
+   ],
+   [
+    "Top",
+    0.7,
+    1,
+    1
+   ],
+   [
+    "Down",
+    6.533333333333333,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.7,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ARM VERTICAL",
+    250,
+    72
+   ],
+   [
+    "HAND STAYS",
+    44,
+    196
+   ]
+  ],
+  "cue_raw": [
+   [
+    "ARM VERTICAL",
+    250,
+    72,
+    "<function <lambda> at 0x7f7ac258eca0>"
+   ],
+   [
+    "HAND STAYS",
+    44,
+    196,
+    "<function <lambda> at 0x7f7ac258ed40>"
+   ]
+  ],
+  "source": [
+   "Turkish get-up v2, him and her.mp4"
+  ]
+ },
+ "kb-windmill": {
+  "kind": "loop",
+  "dir": "kb-windmill",
+  "fps": 30,
+  "frames": 138,
+  "seconds": 4.6,
+  "name_on_panel": "KB-WINDMILL",
+  "phases": [
+   [
+    "Hinge",
+    2.2,
+    0,
+    1
+   ],
+   [
+    "Bottom",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Rise",
+    1.5,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ARM VERTICAL",
+    250,
+    72
+   ],
+   [
+    "HIPS OUT",
+    248,
+    166
+   ]
+  ],
+  "cue_raw": [
+   [
+    "ARM VERTICAL",
+    250,
+    72,
+    "<function <lambda> at 0x7f7ac258ea20>"
+   ],
+   [
+    "HIPS OUT",
+    248,
+    166,
+    "<function <lambda> at 0x7f7ac258eb60>"
+   ]
+  ],
+  "source": [
+   "Kettlebell windmill, him and her.mp4"
+  ]
+ },
+ "conventional-deadlift": {
+  "kind": "loop",
+  "dir": "conventional-deadlift",
+  "fps": 30,
+  "frames": 126,
+  "seconds": 4.2,
+  "name_on_panel": "CONVENTIONAL-DEADLIFT",
+  "phases": null,
+  "cues": [
+   [
+    "GLUTES LOCK",
+    108,
+    136,
+    "end"
+   ],
+   [
+    "BAR ON LEGS",
+    212,
+    176,
+    "start"
+   ],
+   [
+    "BAR OVER MIDFOOT",
+    112,
+    228,
+    "end"
+   ]
+  ],
+  "cue_raw": null,
+  "source": [
+   "Deadlift, him and her, dark.mp4",
+   "Deadlift, him and her, light.mp4"
+  ]
+ },
+ "db-row": {
+  "kind": "loop",
+  "dir": "db-row",
+  "fps": 30,
+  "frames": 102,
+  "seconds": 3.4,
+  "name_on_panel": "DB-ROW",
+  "phases": [
+   [
+    "Row",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOW TO HIP",
+    62,
+    100
+   ]
+  ],
+  "cue_raw": [
+   "ELBOW TO HIP",
+   62,
+   100,
+   1
+  ],
+  "source": [
+   "One-arm dumbbell row, him and her.mp4"
+  ]
+ },
+ "neutral-lat-pulldown": {
+  "kind": "loop",
+  "dir": "neutral-lat-pulldown",
+  "fps": 30,
+  "frames": 126,
+  "seconds": 4.2,
+  "name_on_panel": "NEUTRAL-PULLDOWN",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Slow up",
+    2.4,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS TO RIBS",
+    241,
+    154
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS TO RIBS",
+   241,
+   154,
+   1
+  ],
+  "source": [
+   "Neutral-grip pulldown, him and her.mp4"
+  ]
+ },
+ "tbar-row": {
+  "kind": "loop",
+  "dir": "tbar-row",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "TBAR-ROW",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.6,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "TO LOWER RIBS",
+    66,
+    112
+   ]
+  ],
+  "cue_raw": [
+   "TO LOWER RIBS",
+   66,
+   112,
+   1
+  ],
+  "source": [
+   "T-bar row, him and her.mp4"
+  ]
+ },
+ "straight-arm-pulldown": {
+  "kind": "loop",
+  "dir": "straight-arm-pulldown",
+  "fps": 30,
+  "frames": 117,
+  "seconds": 3.9,
+  "name_on_panel": "STRAIGHT-ARM-PULLDOWN",
+  "phases": [
+   [
+    "Sweep",
+    1.1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Return",
+    2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SOFT ELBOWS",
+    58,
+    118
+   ]
+  ],
+  "cue_raw": [
+   "SOFT ELBOWS",
+   58,
+   118,
+   1
+  ],
+  "source": [
+   "Straight-arm pulldown, him and her.mp4"
+  ]
+ },
+ "db-bench-press": {
+  "kind": "loop",
+  "dir": "db-bench-press",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "DB-BENCH-PRESS",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Stretch",
+    0.3,
+    1,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Squeeze",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "FOREARMS VERTICAL",
+    232,
+    104
+   ]
+  ],
+  "cue_raw": [
+   "FOREARMS VERTICAL",
+   232,
+   104,
+   1
+  ],
+  "source": [
+   "Dumbbell bench press, him and her.mp4"
+  ]
+ },
+ "machine-chest-press": {
+  "kind": "loop",
+  "dir": "machine-chest-press",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "MACHINE-CHEST-PRESS",
+  "phases": [
+   [
+    "Press",
+    1,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Return",
+    2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "NO LOCKOUT",
+    250,
+    78
+   ]
+  ],
+  "cue_raw": [
+   "NO LOCKOUT",
+   250,
+   78,
+   1
+  ],
+  "source": [
+   "Machine chest press, him and her.mp4"
+  ]
+ },
+ "pec-deck": {
+  "kind": "loop",
+  "dir": "pec-deck",
+  "fps": 30,
+  "frames": 129,
+  "seconds": 4.3,
+  "name_on_panel": "PEC-DECK",
+  "phases": [
+   [
+    "Hug",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.8,
+    1,
+    1
+   ],
+   [
+    "Open slow",
+    2.2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SQUEEZE",
+    264,
+    172
+   ]
+  ],
+  "cue_raw": [
+   "SQUEEZE",
+   264,
+   172,
+   1
+  ],
+  "source": [
+   "Pec deck, him and her.mp4"
+  ]
+ },
+ "db-shoulder-press": {
+  "kind": "loop",
+  "dir": "db-shoulder-press",
+  "fps": 30,
+  "frames": 108,
+  "seconds": 3.6,
+  "name_on_panel": "DB-SHOULDER-PRESS",
+  "phases": [
+   [
+    "Press",
+    1.1,
+    0,
+    1
+   ],
+   [
+    "Lockout",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Ears",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "BELLS AT EARS",
+    252,
+    92
+   ]
+  ],
+  "cue_raw": [
+   "BELLS AT EARS",
+   252,
+   92,
+   0
+  ],
+  "source": [
+   "Seated dumbbell press, him and her.mp4"
+  ]
+ },
+ "machine-shoulder-press": {
+  "kind": "loop",
+  "dir": "machine-shoulder-press",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "MACHINE-SHOULDER-PRESS",
+  "phases": [
+   [
+    "Press",
+    1,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "NO SHRUG",
+    257,
+    132
+   ]
+  ],
+  "cue_raw": [
+   "NO SHRUG",
+   257,
+   132,
+   1
+  ],
+  "source": [
+   "Machine shoulder press, him and her.mp4"
+  ]
+ },
+ "reverse-pec-deck": {
+  "kind": "loop",
+  "dir": "reverse-pec-deck",
+  "fps": 30,
+  "frames": 129,
+  "seconds": 4.3,
+  "name_on_panel": "REVERSE-PEC-DECK",
+  "phases": [
+   [
+    "Sweep open",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.8,
+    1,
+    1
+   ],
+   [
+    "Return",
+    2.2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SOFT ELBOWS",
+    240,
+    214
+   ]
+  ],
+  "cue_raw": [
+   "SOFT ELBOWS",
+   240,
+   214,
+   1
+  ],
+  "source": [
+   "Reverse pec deck, him and her.mp4"
+  ]
+ },
+ "db-curl": {
+  "kind": "loop",
+  "dir": "db-curl",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "DB-CURL",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS PINNED",
+    236,
+    206
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS PINNED",
+   236,
+   206,
+   1
+  ],
+  "source": [
+   "Dumbbell curl, him and her.mp4"
+  ]
+ },
+ "cable-curl": {
+  "kind": "loop",
+  "dir": "cable-curl",
+  "fps": 30,
+  "frames": 120,
+  "seconds": 4.0,
+  "name_on_panel": "CABLE-CURL",
+  "phases": [
+   [
+    "Curl",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2.2,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS STAY",
+    58,
+    170
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS STAY",
+   58,
+   170,
+   1
+  ],
+  "source": [
+   "Cable curl, him and her.mp4"
+  ]
+ },
+ "front-squat": {
+  "kind": "loop",
+  "dir": "front-squat",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "FRONT-SQUAT",
+  "phases": [
+   [
+    "Down",
+    2,
+    0,
+    1
+   ],
+   [
+    "Pause",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Stand",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ELBOWS HIGH",
+    246,
+    196
+   ]
+  ],
+  "cue_raw": [
+   "ELBOWS HIGH",
+   246,
+   196,
+   1
+  ],
+  "source": [
+   "Front squat, him and her.mp4"
+  ]
+ },
+ "hack-squat": {
+  "kind": "loop",
+  "dir": "hack-squat",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "HACK-SQUAT",
+  "phases": [
+   [
+    "Lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Pause",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Press",
+    1,
+    1,
+    0
+   ],
+   [
+    "Top",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "PAST PARALLEL",
+    242,
+    108
+   ]
+  ],
+  "cue_raw": [
+   "PAST PARALLEL",
+   242,
+   108,
+   1
+  ],
+  "source": [
+   "Hack squat, him and her.mp4"
+  ]
+ },
+ "db-reverse-lunge": {
+  "kind": "loop",
+  "dir": "db-reverse-lunge",
+  "fps": 30,
+  "frames": 120,
+  "seconds": 4.0,
+  "name_on_panel": "DB-REVERSE-LUNGE",
+  "phases": [
+   [
+    "Step back + lower",
+    2,
+    0,
+    1
+   ],
+   [
+    "Drive + step in",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Tall",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SHIN VERTICAL",
+    252,
+    206
+   ]
+  ],
+  "cue_raw": [
+   "SHIN VERTICAL",
+   252,
+   206,
+   1
+  ],
+  "source": [
+   "Dumbbell reverse lunge, him and her.mp4"
+  ]
+ },
+ "cable-glute-kickback": {
+  "kind": "loop",
+  "dir": "cable-glute-kickback",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "CABLE-GLUTE-KICKBACK",
+  "phases": [
+   [
+    "Kick back",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.7,
+    1,
+    1
+   ],
+   [
+    "Return",
+    1.8,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SQUEEZE",
+    50,
+    130
+   ]
+  ],
+  "cue_raw": [
+   "SQUEEZE",
+   50,
+   130,
+   1
+  ],
+  "source": [
+   "Cable glute kickback, him and her.mp4"
+  ]
+ },
+ "leg-press-calf-raise": {
+  "kind": "loop",
+  "dir": "leg-press-calf-raise",
+  "fps": 30,
+  "frames": 126,
+  "seconds": 4.2,
+  "name_on_panel": "LEG-PRESS-CALF-RAISE",
+  "phases": [
+   [
+    "Press",
+    0.9,
+    0,
+    1
+   ],
+   [
+    "Pause",
+    0.7,
+    1,
+    1
+   ],
+   [
+    "Lower",
+    2,
+    1,
+    0
+   ],
+   [
+    "Stretch",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "PAUSE ON TOES",
+    62,
+    72
+   ]
+  ],
+  "cue_raw": [
+   "PAUSE ON TOES",
+   62,
+   72,
+   1
+  ],
+  "source": [
+   "Leg press calf raise, him and her.mp4"
+  ]
+ },
+ "plank": {
+  "kind": "still",
+  "dirs": [
+   "plank"
+  ],
+  "cues": {
+   "plank": {
+    "code": "PLANK",
+    "corner": "1:00",
+    "cues": [
+     [
+      "ONE LINE",
+      150,
+      88,
+      "middle"
+     ],
+     [
+      "ELBOWS UNDER SHOULDERS",
+      150,
+      102,
+      "middle"
+     ]
+    ]
+   }
+  }
+ },
+ "side-plank": {
+  "kind": "still",
+  "dirs": [
+   "side-plank"
+  ],
+  "cues": {
+   "side-plank": {
+    "code": "SIDE-PLANK",
+    "corner": "0:30",
+    "cues": [
+     [
+      "HIPS UP, ONE LINE",
+      206,
+      88,
+      "middle"
+     ],
+     [
+      "ELBOW UNDER SHOULDER",
+      206,
+      102,
+      "middle"
+     ]
+    ]
+   }
+  }
+ },
+ "w-arm-circles": {
+  "kind": "loop",
+  "dir": "w-arm-circles",
+  "fps": 30,
+  "frames": 252,
+  "seconds": 8.4,
+  "name_on_panel": "ARM-CIRCLES",
+  "phases": [
+   [
+    "Forward",
+    4.2,
+    0,
+    1
+   ],
+   [
+    "Backward",
+    4.2,
+    1,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "ARMS STRAIGHT",
+    62,
+    162
+   ],
+   [
+    "FORWARD",
+    62,
+    150
+   ],
+   [
+    "BACKWARD",
+    62,
+    150
+   ]
+  ],
+  "cue_raw": [
+   "ARMS STRAIGHT",
+   62,
+   162,
+   1
+  ],
+  "source": [
+   "Arm circles, him and her.mp4"
+  ]
+ },
+ "w-band-dislocate": {
+  "kind": "loop",
+  "dir": "w-band-dislocate",
+  "fps": 30,
+  "frames": 165,
+  "seconds": 5.5,
+  "name_on_panel": "BAND-DISLOCATE",
+  "phases": [
+   [
+    "Over",
+    2.4,
+    0,
+    1
+   ],
+   [
+    "Behind",
+    0.4,
+    1,
+    1
+   ],
+   [
+    "Return",
+    2.4,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "OVER AND BEHIND",
+    62,
+    208
+   ],
+   [
+    "ARMS STRAIGHT",
+    62,
+    196
+   ]
+  ],
+  "cue_raw": [
+   "OVER AND BEHIND",
+   62,
+   208,
+   1
+  ],
+  "source": [
+   "Band dislocate, him and her.mp4"
+  ]
+ },
+ "w-band-pull-apart": {
+  "kind": "loop",
+  "dir": "w-band-pull-apart",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "BAND-PULL-APART",
+  "phases": [
+   [
+    "Pull",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.8,
+    1,
+    1
+   ],
+   [
+    "Return",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SQUEEZE BLADES",
+    62,
+    150
+   ],
+   [
+    "ARMS STRAIGHT",
+    62,
+    138
+   ]
+  ],
+  "cue_raw": [
+   "SQUEEZE BLADES",
+   62,
+   150,
+   1
+  ],
+  "source": [
+   "Band pull-apart, him and her.mp4"
+  ]
+ },
+ "w-scapular-pushup": {
+  "kind": "loop",
+  "dir": "w-scapular-pushup",
+  "fps": 30,
+  "frames": 90,
+  "seconds": 3.0,
+  "name_on_panel": "SCAPULAR-PUSHUP",
+  "phases": [
+   [
+    "Sink",
+    1,
+    0,
+    1
+   ],
+   [
+    "Squeeze",
+    0.5,
+    1,
+    1
+   ],
+   [
+    "Push away",
+    1,
+    1,
+    0
+   ],
+   [
+    "Spread",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SPREAD BLADES",
+    84,
+    84
+   ],
+   [
+    "SQUEEZE BLADES",
+    84,
+    84
+   ]
+  ],
+  "cue_raw": [
+   [
+    "SPREAD BLADES",
+    84,
+    84,
+    0
+   ],
+   [
+    "SQUEEZE BLADES",
+    84,
+    84,
+    1
+   ]
+  ],
+  "source": [
+   "Scapular push-up, him and her.mp4"
+  ]
+ },
+ "w-wrist-rocks": {
+  "kind": "loop",
+  "dir": "w-wrist-rocks",
+  "fps": 30,
+  "frames": 111,
+  "seconds": 3.7,
+  "name_on_panel": "WRIST-ROCKS",
+  "phases": [
+   [
+    "Forward",
+    1.4,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.6,
+    1,
+    1
+   ],
+   [
+    "Back",
+    1.4,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.3,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "PALMS FLAT",
+    150,
+    112
+   ],
+   [
+    "SHOULDERS PAST WRISTS",
+    150,
+    112
+   ]
+  ],
+  "cue_raw": [
+   [
+    "PALMS FLAT",
+    150,
+    112,
+    0
+   ],
+   [
+    "SHOULDERS PAST WRISTS",
+    150,
+    112,
+    1
+   ]
+  ],
+  "source": [
+   "Wrist rocks, him and her.mp4"
+  ]
+ },
+ "w-pushup-walkout": {
+  "kind": "loop",
+  "dir": "w-pushup-walkout",
+  "fps": 30,
+  "frames": 342,
+  "seconds": 11.4,
+  "name_on_panel": "PUSHUP-WALKOUT",
+  "phases": [
+   [
+    "Fold",
+    2.1333333333333333,
+    0,
+    0.4266666666666667
+   ],
+   [
+    "Out",
+    2.8666666666666667,
+    0.4266666666666667,
+    1
+   ],
+   [
+    "Plank",
+    0.8,
+    1,
+    1
+   ],
+   [
+    "In",
+    2.8666666666666667,
+    1,
+    0.4266666666666667
+   ],
+   [
+    "Up",
+    2.1333333333333333,
+    0.4266666666666667,
+    0
+   ],
+   [
+    "",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "TOES STAY PUT",
+    95,
+    96
+   ],
+   [
+    "FULL PLANK",
+    95,
+    96
+   ]
+  ],
+  "cue_raw": [
+   [
+    "TOES STAY PUT",
+    95,
+    96,
+    0
+   ],
+   [
+    "FULL PLANK",
+    95,
+    96,
+    1
+   ]
+  ],
+  "source": [
+   "Push-up walkout, him and her.mp4"
+  ]
+ },
+ "w-scapular-pull": {
+  "kind": "loop",
+  "dir": "w-scapular-pull",
+  "fps": 30,
+  "frames": 102,
+  "seconds": 3.4,
+  "name_on_panel": "SCAPULAR-PULL",
+  "phases": [
+   [
+    "Pull down",
+    0.9,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.8,
+    1,
+    1
+   ],
+   [
+    "Release",
+    1.2,
+    1,
+    0
+   ],
+   [
+    "Hang",
+    0.5,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "SHOULDERS DOWN",
+    62,
+    165
+   ]
+  ],
+  "cue_raw": [
+   "SHOULDERS DOWN",
+   62,
+   165,
+   1
+  ],
+  "source": [
+   "Scapular pull, him and her.mp4"
+  ]
+ },
+ "w-thoracic-rotation": {
+  "kind": "loop",
+  "dir": "w-thoracic-rotation",
+  "fps": 30,
+  "frames": 114,
+  "seconds": 3.8,
+  "name_on_panel": "THORACIC-ROTATION",
+  "phases": [
+   [
+    "Turn",
+    1.4,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.6,
+    1,
+    1
+   ],
+   [
+    "Return",
+    1.4,
+    1,
+    0
+   ],
+   [
+    "Reset",
+    0.4,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "HIPS SQUARE",
+    58,
+    196
+   ],
+   [
+    "TURN UPPER BACK",
+    150,
+    58
+   ]
+  ],
+  "cue_raw": [
+   [
+    "HIPS SQUARE",
+    58,
+    196,
+    "<function <lambda> at 0x7f7ac258eac0>"
+   ],
+   [
+    "TURN UPPER BACK",
+    150,
+    58,
+    "<function <lambda> at 0x7f7ac258ec00>"
+   ]
+  ],
+  "source": [
+   "Thoracic rotation, him and her.mp4"
+  ]
+ },
+ "w-cat-cow": {
+  "kind": "loop",
+  "dir": "w-cat-cow",
+  "fps": 30,
+  "frames": 132,
+  "seconds": 4.4,
+  "name_on_panel": "CAT-COW",
+  "phases": [
+   [
+    "Cat",
+    1.6,
+    0,
+    1
+   ],
+   [
+    "Hold",
+    0.6,
+    1,
+    1
+   ],
+   [
+    "Cow",
+    1.6,
+    1,
+    0
+   ],
+   [
+    "Hold",
+    0.6,
+    0,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "COW \u00b7 BELLY DOWN",
+    150,
+    72
+   ],
+   [
+    "CAT \u00b7 ROUND UP",
+    150,
+    72
+   ]
+  ],
+  "cue_raw": [
+   [
+    "COW \u00b7 BELLY DOWN",
+    150,
+    72,
+    0
+   ],
+   [
+    "CAT \u00b7 ROUND UP",
+    150,
+    72,
+    1
+   ]
+  ],
+  "source": [
+   "Cat-cow, him and her.mp4"
+  ]
+ },
+ "w-leg-swing": {
+  "kind": "loop",
+  "dir": "w-leg-swing",
+  "fps": 30,
+  "frames": 48,
+  "seconds": 1.6,
+  "name_on_panel": "LEG-SWING",
+  "phases": [
+   [
+    "Swing up",
+    0.8,
+    0,
+    1
+   ],
+   [
+    "Swing back",
+    0.8,
+    1,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "TALL TORSO",
+    222,
+    96
+   ],
+   [
+    "LOOSE SWING",
+    222,
+    96
+   ]
+  ],
+  "cue_raw": [
+   [
+    "TALL TORSO",
+    222,
+    96,
+    0
+   ],
+   [
+    "LOOSE SWING",
+    222,
+    96,
+    1
+   ]
+  ],
+  "source": [
+   "Leg swing, him and her.mp4"
+  ]
+ },
+ "w-lateral-leg-swing": {
+  "kind": "loop",
+  "dir": "w-lateral-leg-swing",
+  "fps": 30,
+  "frames": 48,
+  "seconds": 1.6,
+  "name_on_panel": "LATERAL-LEG-SWING",
+  "phases": [
+   [
+    "Out",
+    0.8,
+    1,
+    0
+   ],
+   [
+    "Across",
+    0.8,
+    0,
+    1
+   ]
+  ],
+  "cues": [
+   [
+    "OUT",
+    247,
+    96
+   ],
+   [
+    "ACROSS",
+    247,
+    96
+   ],
+   [
+    "HIPS LEVEL",
+    247,
+    150
+   ]
+  ],
+  "cue_raw": [
+   [
+    "OUT",
+    247,
+    96,
+    0
+   ],
+   [
+    "ACROSS",
+    247,
+    96,
+    1
+   ],
+   [
+    "HIPS LEVEL",
+    247,
+    150,
+    null
+   ]
+  ],
+  "source": [
+   "Lateral leg swing, him and her.mp4"
+  ]
+ },
+ "w-hip-circles": {
+  "kind": "loop",
+  "dir": "w-hip-circles",
+  "fps": 30,
+  "frames": 360,
+  "seconds": 12.0,
+  "name_on_panel": "HIP-CIRCLES",
+  "phases": [
+   [
+    "Circles out",
+    6,
+    0,
+    1
+   ],
+   [
+    "Circles in",
+    6,
+    1,
+    0
+   ]
+  ],
+  "cues": [
+   [
+    "KNEE DRAWS",
+    252,
+    84
+   ],
+   [
+    "A CIRCLE",
+    252,
+    96
+   ],
+   [
+    "HIPS LEVEL",
+    250,
+    150
+   ]
+  ],
+  "cue_raw": [
+   [
+    "",
+    0,
+    0,
+    0
+   ],
+   [
+    "",
+    0,
+    0,
+    1
+   ],
+   [
+    "KNEE DRAWS",
+    252,
+    84,
+    null
+   ],
+   [
+    "A CIRCLE",
+    252,
+    96,
+    null
+   ],
+   [
+    "HIPS LEVEL",
+    250,
+    150,
+    null
+   ]
+  ],
+  "source": [
+   "Hip circles, him and her.mp4"
+  ]
+ },
+ "w-knee-hug": {
+  "kind": "loop",
+  "dir": "w-knee-hug",
+  "fps": 24,
+  "frames": 150,
+  "seconds": 6.25,
+  "name_on_panel": "KNEE-HUG",
+  "phases": [
+   [
+    "Lift",
+    1.3,
+    0.0,
+    0.20967741935483872
+   ],
+   [
+    "Hug",
+    0.6,
+    0.20967741935483872,
+    0.30645161290322576
+   ],
+   [
+    "Step",
+    1.2,
+    0.30645161290322576,
+    0.5
+   ],
+   [
+    "Lift",
+    1.3,
+    0.5,
+    0.7096774193548387
+   ],
+   [
+    "Hug",
+    0.6,
+    0.7096774193548387,
+    0.8064516129032258
+   ],
+   [
+    "Step",
+    1.2,
+    0.8064516129032258,
+    1.0
+   ]
+  ],
+  "cues": [
+   [
+    "STAND TALL",
+    62,
+    62
+   ],
+   [
+    "KNEE TO CHEST",
+    240,
+    62
+   ]
+  ],
+  "cue_raw": [
+   [
+    "STAND TALL",
+    62,
+    62,
+    1
+   ],
+   [
+    "KNEE TO CHEST",
+    240,
+    62,
+    1
+   ]
+  ],
+  "source": [
+   "Knee hug, him and her.mp4"
+  ]
+ },
+ "w-lateral-band-walk": {
+  "kind": "loop",
+  "dir": "w-lateral-band-walk",
+  "fps": 34,
+  "frames": 48,
+  "seconds": 1.412,
+  "name_on_panel": "LATERAL-BAND-WALK",
+  "phases": [
+   [
+    "Step out",
+    0.7,
+    0,
+    0.5
+   ],
+   [
+    "Follow",
+    0.7,
+    0.5,
+    1
+   ]
+  ],
+  "cues": [
+   [
+    "KNEES OUT",
+    56,
+    62
+   ],
+   [
+    "BAND TIGHT",
+    244,
+    62
+   ]
+  ],
+  "cue_raw": [
+   [
+    "KNEES OUT",
+    56,
+    62,
+    0
+   ],
+   [
+    "BAND TIGHT",
+    244,
+    62,
+    1
+   ]
+  ],
+  "source": [
+   "Lateral band walk, him and her.mp4"
+  ]
+ }
+}
