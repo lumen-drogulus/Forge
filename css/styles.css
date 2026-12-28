@@ -2257,7 +2257,7 @@ body.sandbox .header-date { display: none; }
 .set-body > .settings-help + .settings-k, .set-body > .settings-help + .settings-row, .set-body > .settings-help + .action-btn { margin-top: 12px; }
 .set-body > .settings-row + .settings-row { margin-top: 4px; }
 .set-body #rest-pick-help { margin-bottom: 0; }
-#quiz-unit .action-btn, .set-body .settings-row .fig-pick .action-btn { min-width: 60px; }   /* lb and kg were 28 px wide in EZ View */
+#quiz-unit .action-btn, #phone-backup-pick .action-btn, .set-body .settings-row .fig-pick .action-btn { min-width: 60px; }   /* lb and kg were 28 px wide in EZ View */
 #settings-save-row { margin-top: 8px; }
 #settings-save-row[hidden] { display: none; }
 .set-more { margin-top: -8px; }

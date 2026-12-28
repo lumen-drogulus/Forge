@@ -66,4 +66,4 @@ Do them in this order. 1 to 6 need one Android phone, 7 a second one that can be
 
 ## Tests
 
-`tests/storage-files.spec.js` (the files alone, the app dying at every point of every save), `tests/storage-app.spec.js` (FORGE on a made-up phone, `tests/store-app.js`), `tests/storage-web.spec.js` (the browser version).
+`tests/storage-files.spec.js` (the files alone, the app dying at every point of every save), `tests/storage-app.spec.js` (FORGE on a made-up phone, `tests/store-app.js`), `tests/storage-looks.spec.js` (the store app's screens in all four looks; on a draft pull request it also puts pictures in the log), `tests/storage-web.spec.js` (the browser version).

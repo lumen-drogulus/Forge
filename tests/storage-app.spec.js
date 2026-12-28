@@ -338,7 +338,8 @@ test('the sandbox plays with a copy and never touches the files', async ({ page 
   await page.evaluate(() => FORGE.setUnits('weight', 'kg'));
   await page.waitForTimeout(200);
   expect(await boxOf(page)).toEqual(was);
-  await page.evaluate(() => FORGE.exitSandbox());
+  await page.locator('#sandbox-pill').click();
+  await expect(page.locator('#sandbox-pill')).toHaveCount(0, { timeout: 10000 });
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
   expect((await onPhone(page)).settings.program.id).toBe('ph-ppl');
 });
