@@ -1,8 +1,8 @@
-# FORGE: current state (v0.68)
+# FORGE: current state (v0.68.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.68, cache v93). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 28, 2026 (v0.68.1, cache v94). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -317,13 +317,14 @@ Jonny, December 17: export "should be hidden behind advance settings or somethin
   - `upReady()` also takes a session on its top sets alone when back-off sets follow them: all at the top of the range, or any one when there are at least as many back-off sets. `plan.up.topSet` picks the wording.
   - `stallDeload()` counts total reps at the top weight for these lifters, so a second set there is a gain.
   - `coachAfterSecondSet()` offers the `backOff` weight in place of one step lighter (v0.66.2; until then it was checked after every set).
-  - An accepted new weight is saved on the logged move as `coached: { kind: 'up' | 'deload', w }` (lb, signed). A hit step up opens there next time; a rebuild restarts the 3-session window.
+  - An accepted new weight is saved on the logged move as `coached: { kind: 'up' | 'deload' | 'back', w }` (lb, signed; `back` since v0.68.1). A hit step up opens there next time; a rebuild restarts the 3-session window.
 1. Last time ran another rep range (`target` on the log, or the best set's reps far outside it on old logs): Epley from last time's working weight, rounded down to a loadable weight (`loadFloor()`), reps at the bottom. Nothing offered that session.
 2. Otherwise: the working weight exactly as typed, reps from last time's first set at it (inside today's range). "Beat it".
 3. Suggest up (`upReady()`, ACSM 2009 2-for-2): the move's last 2 sessions anywhere, in range, at this working weight, each with at least today's set count, every set at the top. `plan.up` = one loadable step (`loadUp()`), reps at the bottom.
 4. Suggest a rebuild (`stallDeload()`, v0.66.2): the last 3 sessions at the same working weight, range and rest preset (`lastThree()`), with fewer reps from one to the next, twice. Reps are counted over the sets all three have, so a cut-short workout is not a drop. `plan.deload` = nearest loadable to 90% (`loadNearest()`), else `loadDown()`, with `totals` and `sets` for the pop-up. Not for bodyweight moves.
    Else a nudge up (`steadyNudge()`, v0.66.2): the same three sessions with every set in range, no gain over the three and the last no worse than the one before. `plan.steady` = `aim` (one more than set 1 got, or the top on every set) and `to` (`loadUp()`). A rep taken is kept as `coach.kind: 'reps'`; it and a Stay both hold the nudge back for `PROGRESSION.noSessions` workouts. The weight taken counts as an `up`.
 5. Suggest down (`coachAfterSecondSet()`, v0.66.2): once, right after working set 2, when both working sets were `EASE_SHORT` (2) or more reps under the bottom of the range at the planned weight. Lighter warm-ups (`warmUpLighter()`) don't count; heavier and missed gets nothing. Offers the usual back-off weight, else one loadable step lighter; the bottom of the range when the plan is above it; one less set, only while a set is still left after that; or keep.
+6. After an easy day (`backAfterEasy()`, v0.68.1, Jonny Dec 27): "Last time was lighter. Back to 185 lb?" before set 1. `plan.back` = `{ to, reps, hi }`, the weight and reps set 1 would have opened on had the easy session not been logged (so a top-set lifter gets the top set). Easy: even its heaviest set was 10% (`PROGRESSION.easy`) and a loadable step under the session before it at the same rep range, on any day; on dips and pull-ups the 10% is of body weight plus added weight. Set 1 itself still opens on last time's weight. Quiet after an accepted rebuild, when the heavier session missed the bottom of the range (that is a step back, not an easy day), when the last two sessions were each lighter (an accepted rebuild doesn't count as one), when the reps changed on the same workout day since (a new goal), after `WELCOME_DAYS` without any workout since the heavier session (`awaySince()`), when the two sessions are more than `easyDays` (28) apart, and whenever rules 3 or 4 have something to offer. Known limit: a small move done twice in a light week stays quiet, because two lighter sessions in a row read as a choice.
 - Gone in v0.55: the time-off cut (-10% at 14 days, -20% at 28), the automatic +5 after one top session, the automatic stall deload.
 - Loadable (`loadGrid()`): a barbell (`MOVES[id].equip` has `barbell`, free mode, not paired) is the bar (45 lb / 20 kg, `PLATE_SETS`) plus pairs of `smallestPlate()` (Settings `smallestPlate: { lb, kg }`, choices `SMALL_PLATES`, default 5 lb / 2.5 kg). Everything else (dumbbells, machines, cables, EZ bar) moves 5 lb / 2.5 kg. The plate calculator offers plates from the smallest plate up (2.5 lb only when picked).
 - Dips and pull-ups (`isAddedMove()`: bodyweight moves starting on BW+): the same rules on the signed added weight (`signedLoadOf()`, assist negative, `signedUp()` / `signedDown()`), no rebuild, no lighter below body weight. At body weight, the step up is one more rep, except on a power day with a range topping out at `bwAddMaxReps` (8) or under, where it is the first 5 lb (2.5 kg) of added weight (Jonny, Dec 19). Other bodyweight moves get reps only.
@@ -643,6 +644,14 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.68.1 (back up after an easy day)
+
+- Added: `backAfterEasy()` and `plan.back` (rule 6 under Progression), `offerKind(prog)` (the one offer a plan has before set 1: up, deload, steady or back; `showCoach()`, `saidNo()` and `renderExercise()` go by it), `workoutTimes()`, `awaySince(at)`, `COACH_TEXT.back`, `COACH_TEXT.note.backTaken`, `PROGRESSION.easy` and `easyDays`.
+- `topSetPlan()` takes the sessions to read as an optional last argument. `moveSessions()` also gives each session's workout day.
+- A No is kept in `forge_coachNo` like the others (`kind: 'back'`) and holds 3 workouts of the move. A Yes doesn't clear a No to another offer.
+- Suitcase carry's last step says both sides are one set. It said to switch hands for the next set.
+- Tests: `tests/v0681.spec.js`.
 
 ### v0.68 (tips in steps, How to breathe)
 

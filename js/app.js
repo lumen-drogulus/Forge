@@ -1716,6 +1716,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.68.1', items: [
+      ['Back up after an easy day', 'If you went a lot lighter last time, FORGE asks before set 1 whether you want the weight from before it. Say no and it stays where it is.'],
+    ] },
     { id: 'v0.68', items: [
       ['New tips for every move', 'Tips are now short numbered steps: Setup, The move and Common mistakes. Most moves also say how to make them easier or harder, and when to stop.'],
       ['How to breathe', 'The top of every warm-up has a line on breathing. Tap it for the whole page. It is also in Settings, under Help and privacy.'],
@@ -2006,7 +2009,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.68';
+  const APP_VERSION = 'v0.68.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3797,7 +3800,7 @@
         <button class="skip-btn add-set-btn" onclick="FORGE.addSet()"><i class="ti ti-plus"></i> Add a set</button>
       ` : `
         <div class="load-block ${typeClass}">
-          ${prog && prog.note && firstSet ? `<div class="prog-note" id="prog-note">${taken ? (taken.bwReps ? COACH_TEXT.note.repTaken(taken.reps) : taken.kind === 'up' ? COACH_TEXT.note.upTaken(coachW(ex, taken.w), taken.reps, taken.hi) : COACH_TEXT.note.deloadTaken(coachW(ex, taken.w))) : prog.note}</div>` : ''}
+          ${prog && prog.note && firstSet ? `<div class="prog-note" id="prog-note">${taken ? (taken.bwReps ? COACH_TEXT.note.repTaken(taken.reps) : taken.kind === 'back' ? COACH_TEXT.note.backTaken(coachW(ex, taken.w), taken.reps) : taken.kind === 'up' ? COACH_TEXT.note.upTaken(coachW(ex, taken.w), taken.reps, taken.hi) : COACH_TEXT.note.deloadTaken(coachW(ex, taken.w))) : prog.note}</div>` : ''}
           ${isTimeMode ? timeRows : `
             <div class="load-row">
               ${bwMove ? `
@@ -3875,7 +3878,7 @@
       `}
     `;
     // v0.55: a step up or a deload to offer, once per move per workout, before the first set.
-    if (firstSet && prog && !log.coach && (prog.up || prog.deload || prog.steady) && !allSetsDone && !saidNo(ex, prog)) showCoach(ex, prog);
+    if (firstSet && prog && !log.coach && offerKind(prog) && !allSetsDone && !saidNo(ex, prog)) showCoach(ex, prog);
   }
 
   // ===== COACHING POP-UPS (v0.55) =====
@@ -3976,16 +3979,18 @@
     }
   }
 
-  // The boxed "why" line every pop-up carries.
+  // The boxed "why" line most pop-ups carry.
   function coachWhy(text) {
     return `<div class="coach-why"><span class="coach-why-k">Why</span>${text}</div>`;
   }
 
-  // Before the first set: a 2-for-2 step up, a stall deload, or a nudge on
-  // steady sessions (v0.66.2).
+  // What a plan offers before the first set, or undefined. One at most.
+  function offerKind(prog) { return ['up', 'deload', 'steady', 'back'].find(k => prog[k]); }
+
+  // Before the first set: a 2-for-2 step up, a stall deload, a nudge on steady
+  // sessions (v0.66.2), or the way back up after an easy day (v0.68.1).
   function showCoach(ex, prog) {
-    const kind = prog.up ? 'up' : prog.deload ? 'deload' : 'steady';
-    const s = prog.up || prog.deload || prog.steady;
+    const kind = offerKind(prog), s = prog[kind];
     const from = coachW(ex, prog.work), to = coachW(ex, s.to);
     state.coachOffer = { kind: kind, key: currentKey(), id: ex.id, w: s.to, reps: s.reps, hi: s.hi, bwReps: !!s.bwReps, aim: s.aim, work: prog.work };
     let body;
@@ -4031,6 +4036,14 @@
       <button class="action-btn quiz-own" id="coach-weight" onclick="FORGE.coachAnswer(true)">${COACH_TEXT.up.yes(to)}</button>`
         : `<button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${COACH_TEXT.up.yes(to)} <i class="ti ti-check"></i></button>`}
       <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
+    } else if (kind === 'back') {
+      const T = COACH_TEXT.back;
+      body = `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="coach-overlay-title">${T.title(to.replace(/ /g, '\u00a0'), isAddedMove(ex) && prog.work < -0.01)}</h2>
+      <p class="quiz-sub coach-body">${T.body(from)}</p>
+      <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yes(to)} <i class="ti ti-check"></i></button>
+      <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
     } else {
       const T = COACH_TEXT.deload;
       const less = `${fmtLoad(Math.round((shownW(prog.work) - shownW(s.to)) * 10) / 10)} ${wUnit()}`;
@@ -4050,7 +4063,7 @@
   // (forge_coachNo), and the same offer stays away for the next
   // PROGRESSION.noSessions workouts of that move. Another weight is a new offer.
   function saidNo(ex, prog) {
-    const kind = prog.up ? 'up' : prog.deload ? 'deload' : 'steady', s = prog.up || prog.deload || prog.steady;
+    const kind = offerKind(prog), s = prog[kind];
     const no = (Store.get('coachNo') || {})[ex.id];
     if (!no || no.kind !== kind || Math.abs(no.w - s.to) >= 0.25 || (s.bwReps && no.reps !== s.reps)) return false;
     // The workout the No was given in is the first one logged after it.
@@ -4058,6 +4071,8 @@
   }
   function keepNo(o, take) {
     const all = Store.get('coachNo') || {};
+    // A Yes to going back up leaves a No to something else standing (v0.68.1).
+    if (take && o.kind === 'back' && (all[o.id] || {}).kind !== 'back') return;
     if (take) delete all[o.id];
     else all[o.id] = { kind: o.kind, w: o.w, reps: o.reps, at: Date.now() };
     Store.set('coachNo', all);
@@ -4167,15 +4182,21 @@
   // any kind (calendar rest marks don't count). Once per gap: the card is
   // keyed to that workout's time. It waits for What's new and the quiz.
   const WELCOME_DAYS = 10;
-  function lastWorkoutAt() {
-    let best = -Infinity;
+  function workoutTimes() {
+    const out = [];
     const logs = Store.getLogs();
     Object.keys(logs).forEach(d => [].concat(logs[d] || []).forEach(entry => {
       if (!entry || entry.type === 'rest') return;
       const t = Date.parse(entry.completedAt || entry.date || '');
-      if (isFinite(t) && t > best) best = t;
+      if (isFinite(t)) out.push(t);
     }));
-    return best;
+    return out;
+  }
+  function lastWorkoutAt() { return Math.max(-Infinity, ...workoutTimes()); }
+  // Any stretch that long without a workout from `at` until now (v0.68.1).
+  function awaySince(at) {
+    const t = workoutTimes().filter(x => x >= at).concat(Date.now()).sort((a, b) => a - b);
+    return t.some((x, i) => i > 0 && x - t[i - 1] >= WELCOME_DAYS * 864e5);
   }
   function maybeShowWelcome() {
     if (state.workoutActive && !document.getElementById('release-overlay')) { askStale(); return; }
@@ -5693,6 +5714,9 @@
   //      Steady sessions in range get a nudge up instead (steadyNudge).
   //   5. Suggest down, after working set 2 (coachAfterSecondSet): both sets came
   //      in 2 or more reps under the range. Offers lighter, fewer reps or one less set.
+  //   6. After an easy day (v0.68.1, Jonny Dec 27): last time was clearly lighter
+  //      than the time before, so before set 1 FORGE asks whether to go back to
+  //      the weight from before it. See backAfterEasy().
   // Gone in v0.55: the time-off cut (-10% after 2 weeks, -20% after 4), the
   // automatic +5 after one good session, and the automatic stall deload. A
   // lifter coming back opens on their own numbers and is welcomed instead.
@@ -5715,6 +5739,7 @@
     upSessions: 2,                   // v0.55: ACSM 2009, two sessions in a row
     bwAddMaxReps: 8,                 // v0.55: dips and pull-ups at body weight on a power day add weight when the range tops out here or lower, else one more rep
     stallSessions: 3, deload: 0.9,   // v0.53
+    easy: 0.9, easyDays: 28,         // v0.68.1: 10% or more lighter than a session up to 4 weeks before it is an easy day
     noSessions: 3                    // v0.61.1: a No to a step up or a deload holds this many workouts of the move
   };
 
@@ -5833,7 +5858,7 @@
       const e = ((entry && entry.exercises) || []).find(x => x && x.id === exerciseId);
       if (!e || !Array.isArray(e.sets) || !e.sets.length) return;
       const t = Date.parse((entry && (entry.completedAt || entry.date)) || '');
-      if (isFinite(t)) out.push({ at: t, exLog: e, rest: entry.rest || 'short' });   // v0.59: no mark = the timers before presets
+      if (isFinite(t)) out.push({ at: t, day: d, exLog: e, rest: entry.rest || 'short' });   // v0.59: no mark = the timers before presets
     }));
     return out.sort((a, b) => a.at - b.at);
   }
@@ -5919,8 +5944,9 @@
   //   reps     the first set at w, the last time it was used
   //   backOff  the weight they drop to after it, when at least 2 of those
   //            sessions put as many sets there as at the top; else null
-  function topSetPlan(ex, range, load, added) {
-    let win = moveSessions(ex.id).map(x => readTopSet(ex, x.exLog, range, load, added)).filter(Boolean).slice(-PROGRESSION.topWindow);
+  // sessions: which ones to read, all of them unless given (v0.68.1).
+  function topSetPlan(ex, range, load, added, sessions) {
+    let win = (sessions || moveSessions(ex.id)).map(x => readTopSet(ex, x.exLog, range, load, added)).filter(Boolean).slice(-PROGRESSION.topWindow);
     // An accepted rebuild starts the count again, so it isn't undone next time.
     const reb = win.map(x => !!x.coached && x.coached.kind === 'deload').lastIndexOf(true);
     if (reb > 0) win = win.slice(reb);
@@ -5947,6 +5973,7 @@
   //   up       { to, reps } a 2-for-2 step up to offer, or null
   //   deload   { to, reps, totals, sets } a stall deload to offer, or null
   //   steady   { to, reps, aim, everySet, last } a nudge up to offer, or null
+  //   back     { to, reps, hi } the weight from before an easy day, or null (v0.68.1)
   //   work     the weight set 1 opens on (lb, signed on dips and pull-ups):
   //            last time's working weight, or the top set's (v0.60)
   //   backOff  the usual back-off weight after a top set, or null (v0.60)
@@ -5971,7 +5998,7 @@
     const clamp = r => Math.min(range.hi, Math.max(range.lo, r));
     const unit = wUnit();
     const shown = lb => Math.round(shownW(lb) * 10) / 10;
-    const plan = { weight: null, signed: added ? top : null, reps: range.lo, note: '', up: null, deload: null, steady: null, work: top, backOff: varied ? varied.backOff : null };
+    const plan = { weight: null, signed: added ? top : null, reps: range.lo, note: '', up: null, deload: null, steady: null, back: null, work: top, backOff: varied ? varied.backOff : null };
     if (angle) plan.angle = angle;
 
     // A logged target decides. On older logs a top set in range does too.
@@ -5994,7 +6021,8 @@
     const strength = !!day && day.type === 'power' && range.hi <= PROGRESSION.bwAddMaxReps;
     const repClimb = atBw && !strength;
     // Climbing reps past the range (accepted "one more rep") isn't clamped back down.
-    plan.reps = repClimb ? Math.max(range.lo, firstReps) : clamp(firstReps);
+    const openReps = (r, climb) => climb ? Math.max(range.lo, r) : clamp(r);
+    plan.reps = openReps(firstReps, repClimb);
     // The same weight keeps last time's exact stored number, so kg rounding can't drift it.
     if (!bwLoad && !added && top > 0) plan.weight = top;
     // Opening on another weight than the Last time card shows says why (v0.60).
@@ -6023,7 +6051,54 @@
       if (d) plan.deload = { to: storedW(d.to), reps: range.lo, hi: range.hi, lo: range.lo, totals: d.totals, sets: d.sets };
       else if (n) plan.steady = Object.assign({ to: storedW(loadUp(ex, shown(top))), reps: range.lo, hi: range.hi, lo: range.lo }, n);
     }
+    if (!plan.up && !plan.deload && !plan.steady) {
+      const b = backAfterEasy(ex, range, load, top, added);
+      if (b) plan.back = { to: b.w, reps: openReps(b.reps, added && Math.abs(b.w) < 0.01 && !strength), hi: range.hi };
+    }
     return plan;
+  }
+
+  // Rule 6 (v0.68.1, Jonny Dec 27): last time was an easy day. What set 1 would
+  // have opened on without it: { w, reps }, w in lb (signed on dips and
+  // pull-ups), or null. `opens` is the weight set 1 opens on now.
+  // An easy day: even its heaviest set was 10% and a loadable step or more under
+  // the session before it, at the same rep range. On dips and pull-ups the 10%
+  // is of body weight and added weight together.
+  // Not an easy day, so nothing is asked:
+  //   - a rebuild accepted from FORGE, or a session that opened heavy and came
+  //     down (its heaviest set isn't lighter)
+  //   - the heavier session came up short of the range: that is a step back
+  //   - the session before was lighter than the one before it too (a rebuild
+  //     accepted from FORGE doesn't count as that)
+  //   - the reps changed on the same workout day since (a new goal)
+  //   - 10 days without a workout since: Welcome back speaks then
+  //   - the heavier session was more than 4 weeks before the easy one
+  function backAfterEasy(ex, range, load, opens, added) {
+    const all = moveSessions(ex.id);
+    const list = all.filter(x => { const s = readSession(x.exLog, range, load); return !!s && !s.changed; });
+    if (list.length < 2) return null;
+    const last = list[list.length - 1], before = list[list.length - 2], prior = list.slice(0, -1);
+    if ((last.exLog.coached || {}).kind === 'deload') return null;
+    const body = added ? state.bodyWeight : 0;
+    const easier = (w, than) => warmUpLighter(ex, w, than, added) && body + w <= (body + than) * PROGRESSION.easy + 0.05;
+
+    const was = readSession(before.exLog, range, load);
+    const varied = topSetPlan(ex, range, load, added, prior);
+    const w = varied ? varied.w : was.w, reps = varied ? varied.reps : was.work[0];
+    if (reps < range.lo || !easier(opens, w)) return null;
+    const lifted = last.exLog.sets.filter(x => x && !x.cardio && !angleOf(x) && (parseInt(x.reps) || 0) > 0 && isFinite(load(x))).map(load);
+    if (!easier(Math.max(...lifted), w)) return null;
+    if (prior.length > 1 && (before.exLog.coached || {}).kind !== 'deload' && easier(was.w, readSession(prior[prior.length - 2].exLog, range, load).w)) return null;
+
+    if (last.at - before.at > PROGRESSION.easyDays * 864e5 || awaySince(before.at)) return null;
+    const goals = {};
+    return all.some(x => {
+      const r = x.at >= before.at && repRange(x.exLog.target);
+      if (!r) return false;
+      const g = r.lo + '-' + r.hi, had = goals[x.day];
+      goals[x.day] = g;
+      return !!had && had !== g;
+    }) ? null : { w: w, reps: reps };
   }
 
   // v0.55, rule 2: the last two sessions of the move, anywhere, each at this

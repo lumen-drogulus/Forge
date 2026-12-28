@@ -101,11 +101,23 @@ const COACH_TEXT = {
     no: (from) => `Stay at ${from}`
   },
 
+  // ----- 6. Last time was an easy day: back to the weight before it (v0.68.1) -----
+  // Jonny said yes to this question on Dec 27. Never call the easy day a step back.
+  // assist: last time used assistance, so "lighter" would read the wrong way round.
+  back: {
+    tag: 'Before set 1',
+    title: (to, assist) => `Last time ${assist ? 'had more assist' : 'was lighter'}. Back to ${to}?`,
+    body: (from) => `Set 1 is at ${from} now. If last time was an easy day, you can pick up where you were.`,
+    yes: (to) => `Back to ${to}`,
+    no: (from) => `Stay at ${from}`
+  },
+
   // ----- The short line over the weight box once a pop-up is answered -----
   note: {
     topSet: (w, reps) => `Your top set: ${w} \u00d7 ${reps}. Beat it`,   // v0.60
     upTaken: (to, lo, hi) => hi > lo ? `Up to ${to}. Aim for ${lo} reps and build from there` : `Up to ${to}. Same ${lo} reps`,
     repTaken: (reps) => `Aim for ${reps} reps today`,
+    backTaken: (to, reps) => `Back to ${to}. Aim for ${reps} reps`,   // v0.68.1
     deloadTaken: (to) => `Rebuilding from ${to}. Climb back one step at a time`
   },
 
