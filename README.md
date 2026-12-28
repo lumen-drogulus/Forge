@@ -14,7 +14,8 @@ On the phone, inside Chrome. Nothing is sent anywhere. Use **Settings → Back u
 |---|---|
 | `index.html` | The app's page: splash, PR screen, panels |
 | `js/config.js` | The owner's name and the switch for the web testers' feedback button |
-| `js/data.js` | `MOVES`: each exercise once (name, tip, video, muscle groups, equipment), plus the library and cardio machines |
+| `js/data.js` | `MOVES`: each exercise once (name, video, muscle groups, equipment), plus the library and cardio machines |
+| `js/tips.js` | The tip for each exercise and the How to breathe page |
 | `js/programs.js` | The program, in the format every program shares: days, the moves on each, a goal per day that sets the reps, and a size tier per move |
 | `js/coach-text.js` | Every word the coaching pop-ups and the welcome back show (v0.55), so wording changes in one place |
 | `js/app.js` | Everything the app does |

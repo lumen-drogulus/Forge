@@ -209,7 +209,7 @@ test('the question puts its words in as plain text', async ({ page }) => {
 });
 
 test('nothing in the app leans on the browser\'s confirm(), prompt() or alert()', () => {
-  for (const f of ['app.js', 'data.js', 'programs.js', 'coach-text.js', 'config.js']) {
+  for (const f of ['app.js', 'data.js', 'tips.js', 'programs.js', 'coach-text.js', 'config.js']) {
     const code = fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     expect(code, f).not.toMatch(/\b(confirm|prompt|alert)\(/);
   }

@@ -15,7 +15,6 @@ const FIGS = [];
   const kneeBottom = solveSide(bot, "ankleN", hands).kneeN[1];
   FIGS.push({
     id: "bb-back-squat", name: "Barbell Back Squat", tone: "power", day: "Legs A", view: "SIDE",
-    tip: "Primary lower body strength marker. Full depth (hip crease at or below knee level). Brace hard before each rep. Controlled descent, powerful drive out of the hole. Feet roughly shoulder width, toes pointed slightly out.",
     video: "https://www.youtube.com/watch?v=ultWZbUMPL8",
     frame: { k: 1.2, cx: 150, cy: 186 },
     keys: { top, bot },
@@ -66,7 +65,6 @@ const FIGS = [];
   const hands = () => ({ N: { at: BAR, pref: [1, 0.8] }, F: { at: BAR, pref: [1, 0.8] } });
   FIGS.push({
     id: "weighted-pullup", name: "Weighted Pull-Ups", tone: "power", day: "Pull A", code: "B1", view: "SIDE",
-    tip: "Full dead hang at the bottom, chin over bar at the top. Use a belt for added weight. If bodyweight pull-ups aren't solid at 6+ reps yet, do heavy lat pulldowns at the same rep scheme instead.",
     video: "https://www.youtube.com/watch?v=eGo4IYlbE5g",
     frame: { k: 1.02, cx: 150, cy: 152 },
     keys: { bot, top },
@@ -119,7 +117,6 @@ const FIGS = [];
   const up = { abd: 90, bend: 14, anchor: HIP };
   FIGS.push({
     id: "db-lateral-raise", name: "Dumbbell Lateral Raises", tone: "hypertrophy", day: "Push B", code: "P2", view: "FRONT",
-    tip: "Slight forward lean, thumbs tilted slightly down (like pouring water). Controlled up, slow down. Don't ego-lift these. Feel the burn at rep 10, fight for 15.",
     video: "https://www.youtube.com/watch?v=3VcKaXpzqRo",
     frame: { k: 1.12, cx: 150, cy: 176 },
     keys: { down, up },
@@ -157,7 +154,6 @@ const FIGS = [];
   const FLOOR = 262;
   FIGS.push({
     id: "seated-cable-row", name: "Seated Cable Row", tone: "hypertrophy", day: "Pull B", code: "B2", view: "SIDE",
-    tip: "Sit upright, pull handle to lower chest, squeeze shoulder blades for a one-count. Three-count return on every rep. Pull with the elbows, not the hands.",
     video: "https://www.youtube.com/watch?v=GZbfZ033f74",
     frame: { k: 1.02, cx: 150, cy: 168 },
     keys: { reach, pull },
@@ -289,7 +285,6 @@ const FIGS = [];
   let TALL = 1e9; for (let i = 0; i < 60; i++) { const J = solveSide(place(i / 60), "hip"); TALL = Math.min(TALL, J.H([0, -11])[1]); }
   FIGS.push({
     id: "farmer-carry", name: "Farmer Carry", tone: "power", day: "Legs A", view: "SIDE",
-    tip: "Log the weight in ONE hand. Heavy dumbbells or handles, ribs down, shoulders back, walk tall and controlled. Grip usually quits first, which is the training effect. Nothing after this needs your grip, so empty the tank.",
     video: "https://www.youtube.com/results?search_query=farmer+carry+proper+form",
     frame: { k: 1.16, cx: 150, cy: 184 },
     procedural: true,
@@ -351,7 +346,6 @@ const SET2 = [];
   const hands = () => ({ N: { at: WR, pref: [-0.8, -0.6], wrist: true, handDir: [1, 0.04] }, F: { at: WR, pref: [-0.8, -0.6], wrist: true, handDir: [1, 0.04] } });
   SET2.push({
     id: "pike-pushup", name: "Pike Push-Ups", tone: "hypertrophy", day: "Push B", code: "P2", view: "SIDE",
-    tip: "Hips high, head between the arms, pressing vertically. Entry point toward handstand push-ups. If too hard, elevate feet on a bench to reduce load. Track rep counts. When hitting 15+ on both sets, elevate feet higher.",
     video: "https://www.youtube.com/watch?v=paCOGgmLCA0",
     frame: { k: 1.2, cx: 128, cy: 196 },
     keys: { top, bot },
@@ -389,7 +383,6 @@ const SET2 = [];
   const hands = () => ({ N: { at: G, pref: [-1, 0.1] }, F: { at: G, pref: [-1, 0.1] } });
   SET2.push({
     id: "weighted-dips-a", name: "Weighted Dips", tone: "power", day: "Push A", code: "P1", view: "SIDE",
-    tip: "Use a belt or hold a dumbbell between the feet. Slight forward lean to keep emphasis on chest and triceps. Full depth, elbows to roughly 90 degrees. If bodyweight dips aren't at 8+ clean reps yet, stay unweighted.",
     video: "https://www.youtube.com/watch?v=2z8JmcrW-As",
     frame: { k: 1.08, cx: 150, cy: 168 },
     keys: { top, bot },
@@ -444,7 +437,6 @@ const SET2 = [];
   const KNEE = add(HIP, mul(dir(270), B.thigh));
   SET2.push({
     id: "lying-leg-curl", name: "Lying Leg Curl", tone: "hypertrophy", day: "Legs B", code: "L2", view: "SIDE",
-    tip: "Squeeze hard at peak contraction, three-count negative on every rep. Don't let hips lift off the pad. RDL on power day loads hamstrings stretched; leg curl loads them shortened. You need both.",
     video: "https://www.youtube.com/watch?v=1Tq3QdYUuHs",
     frame: { k: 1.12, cx: 150, cy: 184 },
     // top at shins about vertical (ACE); bottom stops just short of straight so the stack never rests (NASM, Gravitus)
@@ -512,7 +504,6 @@ const SET2 = [];
   const hands = J => { const h = J.T([-0.02, -10]); return { N: { at: h, pref: [0.3, 1] }, F: { at: h, pref: [0.3, 1] } }; };
   SET2.push({
     id: "leg-press", name: "Leg Press", tone: "power", day: "Legs A", view: "SIDE",
-    tip: "Feet high and wide for more glute and hamstring emphasis, or centered for quad emphasis. Full range of motion, knees tracking over toes. Don't lock out at the top.",
     video: "https://www.youtube.com/watch?v=IZxyjW7MPJQ",
     frame: { k: 1.02, cx: 156, cy: 164 },
     keys: { top: { s: 1 }, bot: { s: 0 } },
@@ -591,7 +582,6 @@ const SET2 = [];
   const H0 = hipOn(keys.takeoff, T0), H1 = hipOn(keys.land, T1);
   SET2.push({
     id: "broad-jump", name: "Broad Jumps", tone: "calisthenics", day: "Calisthenics Legs", code: "CL", view: "SIDE",
-    tip: "Swing the arms, jump forward for distance, land soft with bent knees. Replaces box jumps: same hip power, nothing to trip over. Reset fully between reps, this is a power exercise not conditioning.",
     video: "https://www.youtube.com/results?search_query=broad+jump+technique",
     frame: { k: 1.0, cx: 150, cy: 178 },
     keys,

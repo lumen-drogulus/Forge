@@ -170,7 +170,6 @@ a { color: inherit; }
         <div class="sheet-chip"><b>${day ? day.code : ""}</b><span>${day ? day.name : ""} · ${core ? "Back & Core" : LABEL[day ? day.type : "power"]}</span></div>
         <h2 class="sheet-title">${ex.name}</h2>
         <div class="slot"></div>
-        <p class="tip">${ex.tip}</p>
         ${ex.video ? `<a class="video-btn" href="${ex.video}" target="_blank" rel="noopener">${PLAY} Watch demo video</a>` : ""}`;
       root.appendChild(sheet);
       F.mount(sheet.querySelector(".slot"), id, { code: day ? day.code : "", name: ex.name });
