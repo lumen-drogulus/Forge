@@ -932,6 +932,7 @@
   // ===== INIT =====
   function init() {
     playSplash();   // start the logo strike right away
+    fitInstalled();
     // v0.43: a phone with history and no program choice ran PH-PPL: say so,
     // so nothing about it ever changes. A phone with nothing gets the quiz.
     state.needsQuiz = isFreshPhone();
@@ -1024,6 +1025,25 @@
     });
   }
 
+  // v0.69.1: on an iPhone's home screen, whether the page got the whole screen
+  // (css/styles.css, data-app). iOS opens it short and makes it taller within a
+  // second, so the first look waits, behind the splash. What's missing is counted
+  // against the screen only when the page runs under the status bar.
+  function fitInstalled() {
+    if (navigator.standalone !== true) return;
+    const root = document.documentElement, probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+    document.body.appendChild(probe);
+    const look = () => {
+      if (parseFloat(root.style.getPropertyValue('--kb')) > 0) return;   // that's the keyboard
+      const w = window.innerWidth, h = window.innerHeight, under = parseFloat(getComputedStyle(probe).paddingTop) > 0;
+      const whole = h >= w ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      root.toggleAttribute('data-short', Math.max(probe.offsetHeight, under ? whole : 0) - h > 8);
+    };
+    let t = setTimeout(look, 1500);
+    window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(look, 1000); });
+  }
+
   // v0.22: ask the browser to keep FORGE's storage when the phone runs low on
   // space. Without this the data sits in the "best effort" bin, which Chrome
   // may clear on its own. Installed apps are usually granted it silently.
@@ -1086,8 +1106,16 @@
     });
   }
 
+  // The strike's own clock ends the splash (v0.69.1): it used to be 2 s after the
+  // app was ready, and a slow phone that drew its first frame late lost that much
+  // of the strike. The timer is for a page that draws nothing, like a hidden tab.
+  let splashOver = false, leaveSplash = null;
+  function endSplash() { splashOver = true; if (leaveSplash) leaveSplash(); }
   function hideSplash() {
-    setTimeout(() => {
+    let left = false;
+    leaveSplash = () => {
+      if (left) return;
+      left = true;
       const splash = document.getElementById('splash');
       if (splash) { splash.classList.add('hidden'); setTimeout(() => { splash.remove(); applyTheme(); }, 600); }
       // v0.52: never let unreadable history look like no history.
@@ -1098,7 +1126,9 @@
       };
       if (Store.moved.length) tell('FORGE couldn\u2019t read some of your saved data', 'It kept a copy and set it aside. Back up data at the top of Settings now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.', open);
       else open();
-    }, 2000);
+    };
+    if (splashOver) leaveSplash();
+    else setTimeout(leaveSplash, 6000);
   }
 
   // ===== PROGRAMS: QUIZ AND SWITCHING (v0.43) =====
@@ -1799,6 +1829,10 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.69.1', items: [
+      ['Better on iPhone', 'On the home screen, the tabs sit at the bottom instead of floating above it. The opening logo no longer rushes.'],
+      ['Low Power Mode', 'The figure in Tips starts when you open it. If your phone still holds it back, TAP TO PLAY is easier to see.'],
+    ] },
     { id: 'v0.69', items: [
       ['New figures', 'Every exercise and warm-up has a new figure: a real-looking man or woman doing the move, with the muscles that work lit in the color of the day. Pick him or her in Settings, under Look.'],
       ['They stay on your phone', 'Starting a workout saves its figures, so they play with no signal later on. Each one shows a single angle for now.'],
@@ -2096,7 +2130,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.69';
+  const APP_VERSION = 'v0.69.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -7420,12 +7454,51 @@
     const step = () => {
       if (mark.fxRun !== run) return;
       if (!live()) { mark.classList.remove('fx-live'); fxDraw(mark, 0, 0); return; }
-      const m = /matrix\(([^,]+),([^,]+)/.exec(getComputedStyle(swing).transform);
-      fxDraw(mark, m ? Math.atan2(+m[2], +m[1]) * 180 / Math.PI : 0, +getComputedStyle(heat).opacity || 0);
+      fxFollow(mark, swing, heat);
       requestAnimationFrame(step);
     };
     if (live()) mark.classList.add('fx-live');
     step();
+  }
+  // The frame the two hidden pieces are at.
+  function fxFollow(mark, swing, heat) {
+    const m = /matrix\(([^,]+),([^,]+)/.exec(getComputedStyle(swing).transform);
+    fxDraw(mark, m ? Math.atan2(+m[2], +m[1]) * 180 / Math.PI : 0, +getComputedStyle(heat).opacity || 0);
+  }
+  // v0.69.1: a clock that only counts what was on the screen. Left to
+  // themselves, animations run on the phone's clock from the moment they are
+  // made, so a phone that is slow to draw (an iPhone in Low Power Mode, opening
+  // the app) skips whatever fell between two frames, and the strike looks
+  // rushed. Here they stand still and are moved on by hand, one frame at a time
+  // and never more than FX_STEP: normal speed down to 15 frames a second, and
+  // slower instead of shorter below that.
+  // cues: [ms, what to do], in order. Each runs once.
+  // calm: hold the first picture until frames have come steadily for this long
+  // (1.5 s at most). An iPhone starts drawing while its own opening animation
+  // still covers the page, so the start of the strike was over before it showed.
+  const FX_STEP = 66, IOS = !!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none'));
+  function fxClock(anims, cues, draw, calm) {
+    anims = anims.filter(a => a && a.pause);
+    let t = 0, last = null, quiet = 0, waited = 0;
+    const put = () => anims.forEach(a => { if (a.playState !== 'idle') a.currentTime = t; });   // idle: a cue has cancelled it
+    anims.forEach(a => a.pause());
+    put();
+    const step = now => {
+      const gap = last === null ? 0 : Math.max(0, now - last);
+      last = now;
+      if (quiet < calm && waited < 1500) {
+        waited += gap;
+        quiet = gap > FX_STEP ? 0 : quiet + gap;
+        requestAnimationFrame(step);
+        return;
+      }
+      t += Math.min(FX_STEP, gap);
+      put();
+      while (cues.length && cues[0][0] <= t) cues.shift()[1]();
+      draw(t);
+      if (cues.length) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   // The line at the strike: white-hot where the hammer lands, then cooling from
   // the ends inward. taps: lighter blows before it, as [ms, heat].
@@ -7438,7 +7511,7 @@
   }
   function fxGlow(el, at, dur) {
     const end = at + dur;
-    fxAnim(el, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: at / end }, { opacity: 0.5, offset: at / end },
+    return fxAnim(el, [{ opacity: 0, offset: 0 }, { opacity: 0, offset: at / end }, { opacity: 0.5, offset: at / end },
       { opacity: 1, offset: (at + 60) / end }, { opacity: 0, offset: 1 }], 0, end);
   }
   // Blacksmith rhythm, on the PR screen and the recap banner: tap, tap, wind
@@ -7459,7 +7532,7 @@
   }
   // amp is a percentage of the mark's height.
   function fxJolt(el, delay, amp) {
-    fxAnim(el, [
+    return fxAnim(el, [
       { transform: 'translate(0,0)' }, { transform: 'translate(0,' + amp + '%)', offset: 0.18 },
       { transform: 'translate(0,' + (-amp * 0.45) + '%)', offset: 0.45 },
       { transform: 'translate(0,' + (amp * 0.2) + '%)', offset: 0.7 }, { transform: 'translate(0,0)' }],
@@ -7526,15 +7599,13 @@
     const mark = document.getElementById('splash-mark');
     if (!mark) return;
     const p = fxParts(mark);
-    const T = 740;   // the strike, in ms from launch
+    const T = 740;   // the strike, in ms from the first frame
     // Open Android's launch circle into the full square, growing to full size.
     const open = 420, ease = 'cubic-bezier(.3,0,.15,1)';
-    fxAnim(mark, [{ transform: 'scale(.9375)' }, { transform: 'scale(1)' }], 0, open, ease);
+    const grow = fxAnim(mark, [{ transform: 'scale(.9375)' }, { transform: 'scale(1)' }], 0, open, ease);
     const morph = fxAnim(p.crop, [{ clipPath: 'inset(13.22% round 50%)' }, { clipPath: 'inset(0% round 22%)' }], 0, open, ease);
-    // Then drop the clip, so the strike's jolt never shaves an edge.
-    fxLater(open + 20, () => { p.crop.style.clipPath = 'none'; if (morph) morph.cancel(); });
     // Wind up while it grows: hammer lifts out of frame, the metal cools to half heat.
-    fxAnim(p.cold, [{ opacity: 0 }, { opacity: 0.45, offset: 360 / 1020 }, { opacity: 0.45, offset: T / 1020 }, { opacity: 0 }], 0, 1020);
+    const cold = fxAnim(p.cold, [{ opacity: 0 }, { opacity: 0.45, offset: 360 / 1020 }, { opacity: 0.45, offset: T / 1020 }, { opacity: 0 }], 0, 1020);
     const swing = fxAnim(p.swing, [
       { transform: 'rotate(0deg)', easing: 'cubic-bezier(.45,0,.35,1)' },
       { transform: 'rotate(58deg)', offset: 360 / 1120 },
@@ -7542,15 +7613,20 @@
       { transform: 'rotate(0deg)', offset: T / 1120, easing: 'cubic-bezier(.2,.7,.3,1)' },
       { transform: 'rotate(7deg)', offset: 870 / 1120, easing: 'cubic-bezier(.5,0,.8,.4)' },
       { transform: 'rotate(0deg)' }], 0, 1120);
-    fxDrive(mark, [swing, fxHeat(p.heat, T, 1000)]);
-    fxJolt(p.shake, T, 1.03);
-    fxGlow(p.glow, T, 1000);
-    fxAnim(document.getElementById('splash-word'), [
+    const word = fxAnim(document.getElementById('splash-word'), [
       { opacity: 0, letterSpacing: '40px', paddingLeft: '40px', filter: 'blur(6px)' },
       { opacity: 1, letterSpacing: '16px', paddingLeft: '16px', filter: 'blur(0px)' }],
       900, 520, 'cubic-bezier(.2,.8,.2,1)');
-    fxAnim(document.getElementById('splash-tag'), [{ opacity: 0 }, { opacity: 1 }], 1370, 400, 'ease-out');
-    fxLater(T, () => fxBurst(document.getElementById('splash-sparks'), mark, 26, 1.25));
+    const tag = fxAnim(document.getElementById('splash-tag'), [{ opacity: 0 }, { opacity: 1 }], 1370, 400, 'ease-out');
+    const cool = T + 1000;   // the line is cold and the hammer at rest
+    mark.classList.add('fx-live');
+    fxClock([grow, morph, cold, swing, fxHeat(p.heat, T, 1000), fxJolt(p.shake, T, 1.03), fxGlow(p.glow, T, 1000), word, tag], [
+      // Drop the clip once it is open, so the strike's jolt never shaves an edge.
+      [open + 20, () => { p.crop.style.clipPath = 'none'; if (morph) morph.cancel(); }],
+      [T, () => fxBurst(document.getElementById('splash-sparks'), mark, 26, 1.25)],
+      [cool, () => { mark.classList.remove('fx-live'); fxDraw(mark, 0, 0); }],
+      [2000, endSplash]
+    ], t => { if (t < cool) fxFollow(mark, p.swing, p.heat); }, IOS ? 350 : 0);
   }
 
   // ===== PR CELEBRATION =====
