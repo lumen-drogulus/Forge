@@ -1714,7 +1714,7 @@
       ['Rest beeps on time', 'Open another app during a rest and the beeps could come late. Now they line up with the timer again when you come back, or stay quiet if the rest is over.'],
       ['Easing in, asked less', 'FORGE only asks if you want to ease in after your second working set, and only when both came up 2 or more reps under the range.'],
       ['Steady isn\u2019t stuck', 'Three steady sessions now get a nudge to add a rep or some weight. A lighter rebuild is offered only when your reps drop two sessions in a row.'],
-      ['Each leg, each side', 'Moves you do one side at a time say so in full, with \u201cOne set = both legs\u201d or sides. Do both, then tap Save set.'],
+      ['Each leg, each side', 'Moves you do one side at a time say so in full. Do both, then tap Save set. That\u2019s one set.'],
     ] },
     { id: 'v0.66.1', items: [
       ['Change order in a workout', 'The workout list scrolls without moving anything. Tap Change order beside Add exercise and the dots appear. Tap Done and they go away.'],
@@ -2542,6 +2542,11 @@
   function shortRest(label) {
     return String(label || '').replace(/\s*sec(onds)?/i, 's').replace(/\s*min/i, 'm');
   }
+  // v0.66.2 (Jonny): a line that runs over breaks between its parts, never inside
+  // one, so "Rest" and "60 sec" stay together. The dot stays with the part before it.
+  // \u2060 is an invisible mark that stops a break after the hyphen in "8-9".
+  function keepWords(s) { return s.replace(/ /g, '\u00a0').replace(/-(?=\d)/g, '-\u2060'); }
+
   // "10-12" reads "10-12 reps", on a one-sided move "10-12 reps each leg",
   // anything else as written ("to failure", "30-60s each side", "30s").
   function repsText(ex) {
@@ -3249,7 +3254,7 @@
           <div class="${numCls}">${done ? '<i class="ti ti-check" style="font-size:var(--t14)"></i>' : String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
             <div class="wo-item-name">${ex.name}${log.added ? `<span class="primer-tag added-tag">Added</span>` : roleTag(ex)}</div>
-            <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex)} · rest ${shortRest(restLabelOf(ex))}`}</div>
+            <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex)}\u00a0· ${keepWords('rest ' + shortRest(restLabelOf(ex)))}`}</div>
             ${log.key === low ? mainNote() : ''}
           </div>
           ${removable && !state.sorting ? `<button class="wo-remove" onclick="event.stopPropagation();FORGE.removeAdded(${i})" aria-label="Remove ${ex.name}"><i class="ti ti-x"></i></button>` : ''}
@@ -3727,7 +3732,7 @@
 
       <div class="${typeClass}">
         <h1 class="exercise-name">${ex.name}</h1>
-        <div class="exercise-params">${ex.sets} sets · ${repsText(ex)}${ex.rpe !== '-' ? ` · RPE ${ex.rpe}` : ''} · Rest ${restLabelOf(ex)}${eachOf(ex) ? ` \u00b7 <span class="each" id="ex-both">One set = both ${eachOf(ex)}s</span>` : ''}</div>
+        <div class="exercise-params">${[`${ex.sets} sets`, repsText(ex), ex.rpe !== '-' ? `RPE ${ex.rpe}` : '', `Rest ${restLabelOf(ex)}`].filter(Boolean).map(keepWords).join('\u00a0\u00b7 ')}</div>
         <div id="ex-note-slot">${noteLine(ex)}</div>
       </div>
 

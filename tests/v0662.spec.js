@@ -271,26 +271,22 @@ test('4: no screen says "ea" or a bare "each", on any workout; every one-sided m
     .filter(e => /\b(ea|each)\b/.test(e.reps) && !e.each).map(e => e.id))).toEqual([]);
 });
 
-test('4: the exercise screen says One set = both, and the rest starts on Save set, not between sides', async ({ page }) => {
+test('4: the exercise screen says each leg once, and the rest starts on Save set, not between sides', async ({ page }) => {
   await seeded(page);
   await open(page, 'legs-b', 'bulgarian-split-squat');
-  await expect(page.locator('.exercise-params').first()).toContainText('10-12 reps each leg');
-  await expect(page.locator('#ex-both')).toHaveText('One set = both legs');
+  await expect(page.locator('.exercise-params').first()).toContainText(/10-\u2060?12\sreps\seach\sleg/);
+  await expect(page.locator('#main-content')).not.toContainText(/one set = both/i);   // Jonny: redundant
   await expect(page.locator('#rest-timer')).not.toHaveClass(/active/);
   await saveSet(page, 10, 30);
   await expect(page.locator('#rest-timer')).toHaveClass(/active/);
   await page.evaluate(() => { document.getElementById('pr-overlay').classList.remove('active'); FORGE.backToOverview(); });
   await page.locator('.wo-item[data-key="suitcase-carry"]').click();
-  await expect(page.locator('.exercise-params').first()).toContainText('30-60s each side');
-  await expect(page.locator('#ex-both')).toHaveText('One set = both sides');
+  await expect(page.locator('.exercise-params').first()).toContainText(/30-\u2060?60s\seach\sside/);
   // A timed side: stopping the stopwatch starts no rest.
   await page.locator('#stopwatch-widget').click();
   await page.waitForTimeout(1200);
   await page.locator('#stopwatch-widget').click();
   await expect(page.locator('#rest-timer')).not.toHaveClass(/active/);
-  await page.evaluate(() => FORGE.backToOverview());
-  await page.locator('.wo-item[data-key="seated-calf-raise"], .wo-item[data-key="leg-extension"]').first().click();
-  await expect(page.locator('#ex-both')).toHaveCount(0);
 });
 
 test('4: a carry logged before the update still opens on last time', async ({ page }) => {
@@ -299,3 +295,36 @@ test('4: a carry logged before the update still opens on last time', async ({ pa
   await open(page, 'legs-b', 'suitcase-carry');
   await expect(page.locator('#weight-input')).toHaveValue('50');
 });
+
+for (const view of ['classic', 'ez']) for (const width of [390, 360, 320]) {
+  test(`4: ${view} at ${width}: Rest and its time stay on one line, on every move of the day and in the list`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await seeded(page, {}, { view });
+    await page.evaluate(() => Promise.all([...document.fonts].map(f => f.load().catch(() => 0))));
+    for (const day of ['legs-b', 'push-a']) {
+      const split = await page.evaluate(day => {
+        FORGE.pickDay(day); FORGE.startWorkout();
+        const bad = [], look = where => document.querySelectorAll('.exercise-params, .wo-item-detail').forEach(k => {
+          const t = k.lastChild, from = t.nodeType === 3 ? t.data.search(/rest\s+\d/i) : -1;
+          if (from < 0) return;   // the warm-up row and cardio have no rest
+          const r = document.createRange(); r.setStart(t, from); r.setEnd(t, t.data.trimEnd().length);
+          const tops = new Set([...r.getClientRects()].map(b => Math.round(b.top)));
+          // "8-9" on one line too
+          const whole = document.createRange(), txt = t.data;
+          for (const m of txt.matchAll(/\d+-\u2060?\d+/g)) { whole.setStart(t, m.index); whole.setEnd(t, m.index + m[0].length); if (new Set([...whole.getClientRects()].map(b => Math.round(b.top))).size !== 1) bad.push(where + ': ' + m[0]); }
+          if (tops.size !== 1 || r.getBoundingClientRect().right > innerWidth) bad.push(where + ': ' + k.textContent);
+          seen++;
+        });
+        let seen = 0; look('list');
+        const n = document.querySelectorAll('.wo-item[data-key]').length;
+        for (let i = 0; i < n; i++) { FORGE.goToExercise(i); look(document.querySelector('.exercise-name').textContent); }
+        FORGE.backToOverview();
+        return { bad, seen, n };
+      }, day);
+      expect(split.bad, day).toEqual([]);
+      expect(split.seen).toBeGreaterThan(split.n);
+      await page.goto('/seed.html'); await page.evaluate(() => localStorage.removeItem('forge_activeWorkout')); await page.goto('/index.html');
+      await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
+    }
+  });
+}

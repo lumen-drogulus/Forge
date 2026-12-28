@@ -115,7 +115,7 @@ function V06110(g) {
   return g;
 }
 
-// v0.66.2: the tip matches "One set = both sides".
+// v0.66.2: a set of carries is both sides, and the tip says so.
 function V0662(g) {
   Object.values(g.workouts).forEach(d => d.exercises.forEach(e => {
     if (e.id === 'suitcase-carry') e.tip = e.tip.replace('Switch hands each set.', 'Walk one side, then switch hands: that\u2019s one set.');
