@@ -178,3 +178,12 @@ Source: someone who works out often and had never used FORGE set it up as a new 
 | 109 | Didn't notice a figure has more than one angle | 9px faint text | Small | done (v0.61.2) | Dec 22: bigger, with a button look |
 | 110 | Small print too small, like the two-hands total | 12px and under in a dozen places on the workout screen | Small | done (v0.61.2) | Dec 22: raise it |
 | 111 | Wanted push, pull, legs plus upper and lower | Already approved for after the stranger test | Later | accepted | Dec 22: good data, no change to the plan |
+
+## Neon review of v0.67.1 (Dec 28, 2026)
+
+Source: the diff of the quiz fixes, low thinking, $0.12. Points 112 to 121 are the exercise list review, kept with that list for now.
+
+| # | Point (short) | Claude's take | Weight | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 122 | A body weight emptied in Settings but not saved comes back after a unit change | Agree. It stays emptied now, and nothing is saved until Save | Small | done (v0.67.1) | |
+| 123 | Letters in an empty number box in Settings don't show Save | Agree. They count as typed now, and Save asks for a real number | Small | done (v0.67.1) | |

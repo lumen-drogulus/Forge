@@ -221,12 +221,12 @@ test('4: a quiz retake has Cancel, and Cancel changes nothing', async ({ page })
   expect(await read(page, 'settings')).toEqual(before);
 });
 
-test('4: a first-time user still gets Skip, and Full Body 3 with it', async ({ page }) => {
+test('4: a first-time user still gets Skip, and a program with it', async ({ page }) => {
   await page.goto('/index.html');
   await expect(page.locator('#quiz-overlay')).toBeVisible({ timeout: 10000 });
   await expect(page.locator('.quiz-skip')).toHaveText('Skip');
   await page.locator('.quiz-skip').click();
-  expect((await read(page, 'settings')).program).toMatchObject({ id: 'fb3', goal: 'general' });
+  expect((await read(page, 'settings')).program).toMatchObject({ id: 'fb-restart', goal: 'general' });
 });
 
 // ---- 5. Saying No to a weight suggestion ----

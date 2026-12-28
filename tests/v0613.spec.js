@@ -536,7 +536,7 @@ test('52 (ledger 44): Erase everything puts units, size and theme back on screen
   await page.locator('.nav-item[data-tab="settings"]').click();
   await expect(page.locator('label[for="settings-bw"]')).toHaveText('Body weight (lb)');
   await folder(page, 'you');
-  await expect(page.locator('#settings-bw')).toHaveValue('180');
+  await expect(page.locator('#settings-bw')).toHaveValue('');   // v0.67.1: nobody typed one
   await page.locator('.nav-item[data-tab="home"]').click();
   await page.locator('.start-btn').click();
   await expect(page.locator('.start-confirm')).toContainText('Start Normal');

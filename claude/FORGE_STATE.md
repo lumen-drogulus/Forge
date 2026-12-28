@@ -1,8 +1,8 @@
-# FORGE: current state (v0.67)
+# FORGE: current state (v0.67.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.67, cache v91). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 28, 2026 (v0.67.1, cache v92). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -155,8 +155,8 @@ Eight programs, all gym only. Day ids are unique across every program (logs and 
 
 | Program | id | Days (code) | For |
 |---|---|---|---|
-| Full Body Restart | `fb-restart` | Restart A (R1), Restart B (R2) | 2 days; or 3 days coming back. Machines and cables, trimmed sets |
-| Full Body 3 | `fb3` | Full Body A, B, C (F1 F2 F3) | 3 days, new. The Skip default (goal general) |
+| Full Body Restart | `fb-restart` | Restart A (R1), Restart B (R2) | 2 days; or 3 days and new, which is also what Skip gives on its own (v0.67.1). Machines and cables, trimmed sets |
+| Full Body 3 | `fb3` | Full Body A, B, C (F1 F2 F3) | 3 days, coming back |
 | Upper/Lower/Full | `ulf` | Upper (UP), Lower (LO), Full Body (FB) | 3 days, experienced. Barbell lifts |
 | Upper/Lower | `ul4` | Upper A, Lower A, Upper B, Lower B (UA LA UB LB) | 4 days; or 5 to 6 days and new |
 | Rolling PPL | `rppl` | Push (P), Pull (B), Legs (L) | 5 to 6 days, coming back or experienced. Rolls on, no fixed week |
@@ -168,7 +168,7 @@ Eight programs, all gym only. Day ids are unique across every program (logs and 
 - The choice is `settings.program = { id, goal, days, experience }` and `settings.figure = 'male' | 'female'`, so backups carry them. `programs.js` reads settings itself before `app.js` loads (sandbox first) and builds that program; no choice = PH-PPL.
 - `FORGE_DATA.workouts` holds the active program's days first, then every other program's; `FORGE_DATA.allDays` holds every day's calendar entry; `dayById()` falls back to it. So a program you left still shows on the calendar, in recaps and history. `cycleDays` and `alternates` are the active program's only. Moves only on another program's days join the library, so Add exercise keeps every move.
 - Boot: `isFreshPhone()` = no program, no logs, no calendar marks, no workout in progress. A phone with history and no program is stamped `{ id: 'ph-ppl' }` (`stampLegacyProgram()`), so phones already in use never see the quiz and nothing changes for them except the new Settings cards. A fresh phone gets the quiz after the splash, and its release is stamped silently.
-- Quiz (five taps): figure, days a week (2 to 6), experience (new / coming back / experienced), goal (stronger / muscle / general), Start. Skip on every screen: Full Body 3, general. Mapping (`quizProgram()`): 2 days Restart; 3 days new FB3, coming back Restart, experienced ULF; 4 days UL; 5 to 6 days new UL, otherwise Rolling PPL.
+- Quiz (five taps): figure, days a week (2 to 6), experience (new / coming back / experienced), goal (stronger / muscle / general), Start. Skip on every screen keeps the answers given and fills the rest from `SKIP_ANSWERS` (3 days, new, general; v0.67.1). Mapping (`quizProgram()`): 2 days Restart; 3 days new Restart, coming back FB3 (since v0.52), experienced ULF; 4 days UL; 5 to 6 days new UL, otherwise Rolling PPL.
 - Result screen (v0.44): two ways out. Start <suggested program>, or Pick my own: the six programs in a list, the suggestion tagged, the quiz goal still setting the reps (`quizPickOwn()`, `quizPick(id)`; Back returns to the suggestion). When the quiz gives fewer days than picked, one amber line says why (`quizReason()`): 3 days and coming back, "Starting at 2 days to rebuild."; 5 or 6 days and new, "Starting at 4 days while you learn the lifts."
 - Done in v0.48: A/B day names replaced (see Calendar and day names), calendar codes replaced by two markers.
 - Settings: Program card (name, days, goal) with Change program (goal buttons, the six programs, Retake the quiz; refused while a workout runs; asks first; keeps history). Form figures card: Male / Female. Only the male figure exists; both draw it, and the card says so. Charter wording for the quiz wasn't available to Claude; the questions are Claude's, approved by Jonny on December 16.
@@ -303,7 +303,7 @@ Jonny, December 17: export "should be hidden behind advance settings or somethin
 
 - Settings, top to bottom: the sandbox box (sandbox only), Your data, the folders, Start over. The version line (from `APP_VERSION`) is in Help and privacy. See v0.67 under Function list changes.
 - What a backup holds: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest), `completedDays`, and since v0.62 `notes`. There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
-- Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did.
+- Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did. A backup holding only the old 180 lb default counts as having none (v0.67.1).
 - The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
 
 ## Progression and small lifts (v0.52, v0.53; suggest-only since v0.55)
@@ -381,7 +381,7 @@ Backups: Settings → Back up data opens the share menu with a .txt (Android won
 
 Erase everything and start over (Clear all data until v0.67): removes only `forge_*` keys, then marks the current release as seen, so a cleared phone set up from scratch gets no What's new card.
 
-What's new card: a phone shows one card listing every release newer than its `seenRelease`, newest first, up to `RELEASE_SHOW_MAX = 5` (v0.37; was 3). One Got it stamps the newest. A sixth missed release drops silently. A phone with no data stamps silently and shows nothing. The card scrolls inside itself; Got it sits at the bottom.
+What's new card: a phone shows one card listing every release newer than its `seenRelease`, newest first, up to `RELEASE_SHOW_MAX = 5` (v0.37; was 3), plus the v0.65 one that asks for a view, however far back it is (v0.67.1). One Got it stamps the newest. A sixth missed release drops silently. A phone with no data stamps silently and shows nothing. The card scrolls inside itself; Got it sits at the bottom.
 
 ## State shape (localStorage, forge_ prefix)
 
@@ -391,7 +391,7 @@ prs            { [id]: { name, mode: 'weight', weight, entered, weightMode, reps
                      | { name, mode: 'reps', bestReps, date, prVersion: 3 }
                      | { name, mode: 'time', bestTime, isTime, date, prVersion: 2 } }
                push-ups and other plain body weight moves may also carry other: the record of the other kind, weight or reps (v0.61.3)
-settings       { bodyWeight (lb), weightUnit ('lbs' | 'kg', v0.45 switchable), distUnit? ('mi' | 'km', v0.45), workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure?, view? ('classic' | 'ez', v0.65; none = classic) }   (program, figure v0.43)
+settings       { bodyWeight? (lb; absent = not set, v0.67.1), bwSet? (typed by the lifter, v0.57), age?, weightUnit ('lbs' | 'kg', v0.45 switchable), distUnit? ('mi' | 'km', v0.45), workoutSize, sizeShift, bwModes, restVolume, restVibrate, program: { id, goal?, days?, experience? }, figure?, view? ('classic' | 'ez', v0.65; none = classic) }   (program, figure v0.43)
 completedDays  [ { date, type, dayId, size, completedAt, slotId, manual? } ]   rebuilt every boot
 activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, activeWorkoutLog (away: [[from, to]] = hours left open, v0.61.3), workoutStartTime } | null   cleared on the recap screen (v0.34). Until v0.65 also skippedExercises (positions)
 dayOrder       { [dayId]: [slot key] }   the lifter's own order for a workout (v0.66). Only days that differ from the program
@@ -642,13 +642,23 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.67.1 (three quiz fixes, body weight can be not set)
+
+- Skip: `quizSkip()` keeps `state.quiz.answers`, fills the gaps from `SKIP_ANSWERS` (programs.js, was `SKIP_PROGRAM`) and ends in `quizFinish()`, so the program, days, experience and goal are saved as in a normal finish. An age or weight typed but not yet sent with Next counts; one out of range is left out.
+- About you: `quizReadAbout()` reads both boxes for Next and Skip. Blank is fine; a number out of range, 0 included, still asks. `quizSaveAbout()` saves each on its own, and the unit always.
+- Body weight: "not set" means `settings.bodyWeight` is absent. `bwGiven(s)` is what the lifter gave (0 = none) and is the only thing a screen may show. `bwForMath(s)` falls back to `BW_ASSUMED` (180) for the stored total on dips and pull-ups. `keepBodyWeight(s, lb)` is the one place that saves or clears it, with `bwSet`. A phone where Skip once saved a bare 180 reads as not set, and an age saved later no longer vouches for it. Nothing is rewritten at boot.
+- With none set: dips and pull-ups log, suggest and rank the same (all on the added weight); the recap has no calorie line and the workout saves no `bw`; Settings says "No body weight set"; Volume in a move's history says it counts 180. Load moved on the recap counts 180 too and doesn't say so.
+- `boxText(el)`: a number box holding something that isn't a number reads as blank to a page; this returns "?" so it is asked about, not taken as blank.
+- Removed: `givenBodyWeight()` (now `bwGiven()`), the 180 in `Store.getSettings()`.
+- Tests: `tests/v0671.spec.js`, with every mix of days, experience and goal against v0.67's plans.
+
 ### v0.67 (Settings in folders)
 
 - `renderSettings()` draws Your data (`#set-data`: `#backup-btn`, Restore, Undo last restore, What's in a backup) and `FOLDERS`, each a `<details class="set-folder" id="set-KEY">`: `you`, `units`, `plan`, `look`, `rest`, `about`, `over`. Add a setting to the folder it fits.
 - `toggleFolder(e, key)` keeps one open and the tapped row in place. `state.setFolder` and `state.setMore` remember what is open; `renderTab()` clears both when you arrive from another tab.
 - `folderLine(key)` writes the line under each name; `paintLines()` refreshes them all and shows Save only while `youTyped()`. Call `paintLines()` after any setting changed without a redraw.
 - Save and Cancel stay on Settings (they went Home before). `redrawSettingsInPlace(keepWeight)` keeps a typed, unsaved age and body weight; false after a unit change, where `setUnits()` has saved the typed weight. `markBackedUp()` uses it too.
-- Body weight is marked as the lifter's own (`bwSet`) by a save, and Save needs a change first. A phone still on the 180 lb default counts it once an age is saved.
+- Body weight is marked as the lifter's own (`bwSet`) by a save, and Save needs a change first.
 - `askFirst()` takes `first: { label, run }`: a filled button above, with `ok` as a red outline. Used by `clearData()`; `run` is `exportData()`.
 - Added: `pickBtn()`, `unitsBody()`. Removed: `renderProgramCard()`, `renderAppearanceCard()`, `renderUnitsCard()`, `renderBackupStatus()`, `seeAsNewUser()`, the Next up card.
 - Undo last restore used an icon that `icons.css` never had; a test now checks every icon named in `app.js`. lb, kg, mi and km are at least 60 px wide (28 in EZ View before).
