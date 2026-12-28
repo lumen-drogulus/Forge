@@ -4,6 +4,8 @@
 (function() {
   'use strict';
 
+  const BW_ASSUMED = 180;   // lb, for load math when no body weight is set
+
   // ===== STATE =====
   const state = {
     currentTab: 'home',
@@ -21,7 +23,7 @@
     timerEndAt: 0,
     timerRunning: false,
     timerTotal: 0,           // full length of the current rest, for the progress bar
-    bodyWeight: 180,         // default, configurable in settings
+    bodyWeight: BW_ASSUMED,  // what load math uses; see bwForMath()
     workoutSize: 'normal',   // light | normal | extended -> which tiers load
     pickedDayId: null,       // an alternate chosen from the picker; null = scheduled
     countsAsSlot: null,      // true/false override for "counts toward the cycle"
@@ -148,8 +150,7 @@
     savePRs(prs) { return this.set('prs', prs); },
     getSettings() {
       return this.get('settings') || {
-        bodyWeight: 180,
-        workoutSize: 'normal',
+        workoutSize: 'normal',   // no body weight here: none given is none saved (v0.67.1)
         weightUnit: 'lbs',
         sizeShift: 33,  // a phone with no saved settings never had the old sizes
         restPreset: 'recommended'   // v0.59: a new lifter's default; stampRestPreset() keeps older phones on Short
@@ -889,6 +890,31 @@
     return ids;
   }
 
+  // ===== BODY WEIGHT (v0.67.1) =====
+  // Not set is a real answer: settings then has no bodyWeight at all. Screens
+  // read bwGiven(); only load math on bodyweight moves needs a number, and
+  // gets BW_ASSUMED, which is never saved as theirs or shown as theirs.
+  // Until v0.67.1 a skipped quiz saved 180 with no mark (bwSet, v0.57), and a
+  // quiz before v0.57 saved age and weight together: a bare 180 with no age is
+  // that default, anything else was typed.
+  function bwGiven(s) {
+    const bw = s && s.bodyWeight;
+    if (!(bw > 0)) return 0;
+    return s.bwSet || s.age > 0 || bw !== BW_ASSUMED ? bw : 0;
+  }
+  function bwForMath(s) { return bwGiven(s) || BW_ASSUMED; }
+  // Every save of a body weight goes through here: typed is marked, blank
+  // leaves nothing behind for a later age to vouch for.
+  function keepBodyWeight(s, lb) {
+    if (lb > 0) { s.bodyWeight = lb; s.bwSet = true; }
+    else { delete s.bodyWeight; delete s.bwSet; }
+    state.bodyWeight = bwForMath(s);
+  }
+  function bwShown(s) { return bwGiven(s) ? shownW(bwGiven(s)) : ''; }
+  // A number box holding something that isn't a number reads as '' to a page.
+  // '?' keeps it from passing for a blank one.
+  function boxText(el) { return el.validity && el.validity.badInput ? '?' : el.value; }
+
   // ===== INIT =====
   function init() {
     playSplash();   // start the logo strike right away
@@ -900,7 +926,7 @@
     migrateSizeShift();
     var healed = dropEmptySets();   // v0.61.1: before anything reads the sets
     var settings = Store.getSettings();
-    state.bodyWeight = settings.bodyWeight || 180;
+    state.bodyWeight = bwForMath(settings);
     state.workoutSize = settings.workoutSize || 'normal';
     state.weightUnit = settings.weightUnit || 'lbs';
     state.distUnit = settings.distUnit === 'km' ? 'km' : 'mi';
@@ -1036,8 +1062,7 @@
   function stampRestPreset() {
     const s = Store.get('settings');
     if (s && s.restPreset) return;
-    // Nothing saved yet: getSettings() already hands back Recommended, and
-    // saving here would make the 180 lb default look typed in the quiz.
+    // Nothing saved yet: getSettings() already hands back Recommended.
     if (!s && isFreshPhone()) return;
     const settings = Store.getSettings();
     settings.restPreset = isFreshPhone() ? 'recommended' : 'short';
@@ -1094,11 +1119,11 @@
     // v0.55 (Jonny, Dec 19: "imperative to learning what kind of goals and
     // coaching someone needs"): age and body weight, typed, not tapped.
     // Stored for later coaching; no rule reads age yet.
-    { key: 'about', about: true, title: 'About you', sub: 'Your age and body weight help FORGE learn what kind of coaching fits you. Body weight also counts on dips and pull-ups. Both stay on this phone, and you can change them in Settings.' },
+    { key: 'about', about: true, title: 'About you', sub: 'Your age and body weight help FORGE learn what kind of coaching fits you. Body weight also counts on dips and pull-ups. Both are optional, stay on this phone, and can be changed in Settings.' },
     { key: 'days', title: 'Days a week?', sub: 'How many days you can usually get to the gym.',
       opts: [[2, '2', ''], [3, '3', ''], [4, '4', ''], [5, '5', ''], [6, '6', '']] },
     { key: 'experience', title: 'Lifting experience?', sub: '',
-      opts: [['new', 'New to it', 'Never followed a program'], ['returning', 'Coming back', 'Lifted before, time off since'], ['experienced', 'Experienced', 'A year or more, at home with the barbell lifts']] },
+      opts: [['new', 'New to it', 'Just starting, or under a year in'], ['returning', 'Coming back', 'Lifted before, time off since'], ['experienced', 'Experienced', 'A year or more, at home with the barbell lifts']] },
     { key: 'goal', title: 'Main goal?', sub: '',
       opts: QUIZ_GOALS.map(g => [g.id, g.label, g.sub]) }
   ];
@@ -1106,8 +1131,8 @@
   function showQuiz() {
     if (document.getElementById('quiz-overlay')) return;
     // v0.55: a retake starts from the age and body weight already saved.
-    const saved = Store.get('settings') || {};   // not getSettings(): its 180 lb default would prefill a fresh phone
-    state.quiz = { step: 0, retake: !!saved.program, answers: { unit: saved.weightUnit === 'kg' ? 'kg' : 'lb', age: saved.age > 0 ? saved.age : undefined, bodyWeight: saved.bodyWeight > 0 ? saved.bodyWeight : undefined } };
+    const saved = Store.get('settings') || {};
+    state.quiz = { step: 0, retake: !!saved.program, answers: { unit: saved.weightUnit === 'kg' ? 'kg' : 'lb', age: saved.age > 0 ? saved.age : undefined, bodyWeight: bwGiven(saved) || undefined } };
     const el = document.createElement('div');
     el.className = 'release-overlay quiz-overlay';
     el.id = 'quiz-overlay';
@@ -1124,7 +1149,7 @@
     const q = state.quiz;
     const total = quizSteps().length + 1;
     // v0.61.1: with a program already running, the way out changes nothing.
-    // Skip (Full Body 3) is only for a phone that has none.
+    // Skip is only for a phone that has none.
     const leave = q.retake ? '<button class="quiz-skip" onclick="FORGE.quizCancel()">Cancel</button>'
       : '<button class="quiz-skip" onclick="FORGE.quizSkip()">Skip</button>';
     const dots = Array.from({ length: total }, (_, i) => `<span class="quiz-dot${i <= q.step ? ' on' : ''}"></span>`).join('');
@@ -1162,7 +1187,7 @@
       const a = q.answers;
       const u = a.unit === 'kg' ? 'kg' : 'lb';
       const ub = (k, label) => `<button class="action-btn vol-test vib-toggle${u === k ? ' on' : ''}" onclick="FORGE.quizUnit('${k}')" aria-pressed="${u === k}">${label}</button>`;
-      const bwShown = a.bwTyped !== undefined ? a.bwTyped : a.bodyWeight ? quizBwShown(a.bodyWeight, u) : '';
+      const bwBox = a.bwTyped !== undefined ? a.bwTyped : a.bodyWeight ? quizBwShown(a.bodyWeight, u) : '';
       body = `
         <h2 class="release-title" id="quiz-title">${st.title}</h2>
         <p class="quiz-sub">${st.sub}</p>
@@ -1173,7 +1198,7 @@
             <label class="quiz-field-k" for="quiz-bw">Body weight</label>
             <span class="fig-pick" id="quiz-unit">${ub('lb', 'lb')}${ub('kg', 'kg')}</span>
           </div>
-          <input type="number" class="weight-input quiz-field" id="quiz-bw" inputmode="decimal" enterkeyhint="done" value="${bwShown}">
+          <input type="number" class="weight-input quiz-field" id="quiz-bw" inputmode="decimal" enterkeyhint="done" value="${bwBox}">
           <div class="quiz-reason" id="quiz-about-err" aria-live="polite">${q.aboutErr || ''}</div>
         </div>
         <button class="release-btn" id="quiz-about-go" onclick="FORGE.quizAbout()">Next <i class="ti ti-arrow-right"></i></button>
@@ -1244,8 +1269,8 @@
     const q = state.quiz;
     const age = document.getElementById('quiz-age'), bw = document.getElementById('quiz-bw');
     if (!q || !age || !bw) return;
-    q.answers.ageTyped = age.value;
-    q.answers.bwTyped = bw.value;
+    q.answers.ageTyped = boxText(age);
+    q.answers.bwTyped = boxText(bw);
   }
   function quizUnit(u) {
     const q = state.quiz;
@@ -1260,40 +1285,50 @@
     q.answers.unit = to;
     renderQuiz();
   }
+  // What the two boxes hold: a number, or undefined for one left blank (v0.67.1:
+  // blank is an answer, "not set"). err is for something typed that can't be right.
+  function quizReadAbout(a) {
+    const kg = a.unit === 'kg';
+    let age = a.age, lb = a.bodyWeight, err = '';
+    if (a.ageTyped !== undefined) {
+      const n = parseInt(a.ageTyped, 10);
+      age = n >= AGE_MIN && n <= AGE_MAX ? n : undefined;
+      if (!age && a.ageTyped.trim()) err = `Enter your age, ${AGE_MIN} to ${AGE_MAX}, or leave it blank.`;
+    }
+    // The saved weight, untouched, still reads as it was shown: keep it exact (no kg drift).
+    if (a.bwTyped !== undefined && !(lb > 0 && a.bwTyped === quizBwShown(lb, a.unit))) {
+      const n = parseFloat(a.bwTyped) * (kg ? LB_PER_KG : 1);
+      lb = n >= BW_MIN_LB - 0.5 && n <= BW_MAX_LB + 0.5 ? n : undefined;
+      if (!lb && a.bwTyped.trim() && !err) err = kg
+        ? `Enter your body weight in kg, between ${fmtLoad(BW_MIN_LB / LB_PER_KG)} and ${fmtLoad(BW_MAX_LB / LB_PER_KG)}, or leave it blank.`
+        : `Enter your body weight in lb, between ${BW_MIN_LB} and ${BW_MAX_LB}, or leave it blank.`;
+    }
+    return { age: age, lb: lb, err: err };
+  }
   function quizAbout() {
     const q = state.quiz;
     if (!q) return;
     quizKeepTyped();
-    const a = q.answers;
-    const age = parseInt(a.ageTyped, 10);
-    const bw = parseFloat(a.bwTyped);
-    const kg = a.unit === 'kg';
-    // The saved weight, untouched, still reads as it was shown: keep it exact (no kg drift).
-    const lb = a.bodyWeight > 0 && a.bwTyped === quizBwShown(a.bodyWeight, a.unit) ? a.bodyWeight : kg ? bw * LB_PER_KG : bw;
-    let err = '';
-    if (!(age >= AGE_MIN && age <= AGE_MAX)) err = `Enter your age, ${AGE_MIN} to ${AGE_MAX}.`;
-    else if (!isFinite(lb) || lb < BW_MIN_LB - 0.5 || lb > BW_MAX_LB + 0.5) err = kg
-      ? `Enter your body weight in kg, between ${fmtLoad(BW_MIN_LB / LB_PER_KG)} and ${fmtLoad(BW_MAX_LB / LB_PER_KG)}.`
-      : `Enter your body weight in lb, between ${BW_MIN_LB} and ${BW_MAX_LB}.`;
-    q.aboutErr = err;
-    if (err) { renderQuiz(); return; }
-    a.age = age;
-    a.bodyWeight = lb;
-    q.step++;
+    const got = quizReadAbout(q.answers);
+    q.aboutErr = got.err;
+    if (!got.err) {
+      q.answers.age = got.age;
+      q.answers.bodyWeight = got.lb;
+      q.step++;
+    }
     renderQuiz();
   }
-  // Saves the About you answers, if given, before the program is set.
+  // Saves the view and the About you answers before the program is set. One left
+  // blank is saved as not set, never as 0 or a number nobody typed (v0.67.1).
   function quizSaveAbout(a) {
-    if (a && a.view) { const s = Store.getSettings(); s.view = a.view; Store.saveSettings(s); applyTheme(); }
-    if (!a || !(a.age > 0) || !(a.bodyWeight > 0)) return;
     const settings = Store.getSettings();
-    settings.age = a.age;
-    settings.bodyWeight = a.bodyWeight;
-    settings.bwSet = true;   // v0.57: given, not the default
+    if (a.view) settings.view = a.view;
+    if (a.age > 0) settings.age = a.age; else delete settings.age;
+    keepBodyWeight(settings, a.bodyWeight);
     settings.weightUnit = a.unit === 'kg' ? 'kg' : 'lbs';
     Store.saveSettings(settings);
-    state.bodyWeight = a.bodyWeight;
     state.weightUnit = settings.weightUnit;
+    applyTheme();
   }
 
   function quizBack() {
@@ -1343,12 +1378,15 @@
   // Cancel on a retake (v0.61.1): the program, the age and the body weight stay.
   function quizCancel() { closeQuiz(); }
 
-  // Skip: Full Body 3, general fitness. A figure already picked is kept.
+  // Skip (v0.67.1): every answer already given stays, SKIP_ANSWERS fills in the
+  // rest, and it ends like a normal finish. An age or weight typed but not yet
+  // sent with Next counts; one that can't be right is left out, never asked about.
   function quizSkip() {
-    const a = (state.quiz && state.quiz.answers) || {};
-    closeQuiz();
-    quizSaveAbout(a);
-    setProgram(Object.assign({}, SKIP_PROGRAM), a.figure || Store.getSettings().figure || 'male');
+    if (!state.quiz) return;
+    quizKeepTyped();
+    const a = state.quiz.answers, got = quizReadAbout(a);
+    state.quiz.answers = Object.assign({ figure: Store.getSettings().figure || 'male' }, SKIP_ANSWERS, a, { age: got.age, bodyWeight: got.lb });
+    quizFinish();
   }
 
   // Saves a choice and rebuilds the program in place. History is untouched:
@@ -1525,11 +1563,8 @@
       // v0.52: only a number that differs from what the box showed counts as
       // typed, so 180 lb shown as 81.6 kg stays 180, not 179.897.
       const box = document.getElementById('settings-bw');
-      const typed = box ? bodyWeightTyped(box.value, settings.bodyWeight || 180) : null;
-      if (typed !== null && typed !== 'bad') {
-        settings.bodyWeight = typed;
-        state.bodyWeight = typed;
-      }
+      const typed = box ? bodyWeightTyped(boxText(box), bwGiven(settings)) : null;
+      if (typed > 0) keepBodyWeight(settings, typed);
       state.weightUnit = val === 'kg' ? 'kg' : 'lbs';
       settings.weightUnit = state.weightUnit;
     } else {
@@ -1556,7 +1591,7 @@
     const kept = youTyped() ? { bw: box('settings-bw').value, age: box('settings-age').value } : null;
     renderTab('settings');
     if (kept) {
-      if (keepWeight) box('settings-bw').value = kept.bw;
+      if (keepWeight || !kept.bw) box('settings-bw').value = kept.bw;   // emptied is empty in any unit
       box('settings-age').value = kept.age;
       paintLines();
     }
@@ -1677,6 +1712,11 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.67.1', items: [
+      ['Skip keeps your answers', 'Skip in the setup quiz keeps what you already answered. Skip right away and you start with two full-body days on machines and cables.'],
+      ['Age and body weight are optional', 'Leave either one blank, in setup or in Settings. With no body weight, the recap leaves out the calorie estimate.'],
+      ['Under a year of lifting', 'New to it in the quiz now covers just starting, or under a year in.'],
+    ] },
     { id: 'v0.67', items: [
       ['Settings in folders', 'Settings is shorter. Tap a folder to open it: You, Units and plates, Plan, Look, Rest and sound, Help and privacy. The line under each name shows what is set now.'],
       ['Back up on top', 'Back up, Restore and the date of your last backup are at the top of Settings, always open.'],
@@ -1958,7 +1998,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.67';
+  const APP_VERSION = 'v0.67.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -1977,7 +2017,8 @@
   function unseenReleases(seen) {
     const n = releaseNum(seen);
     if (n < 0) return [RELEASE];
-    return RELEASES.filter(r => releaseNum(r.id) > n).slice(0, RELEASE_SHOW_MAX);
+    // The one that asks which view to use never falls off the end (v0.67.1).
+    return RELEASES.filter(r => releaseNum(r.id) > n).filter((r, i) => i < RELEASE_SHOW_MAX || r.pickView);
   }
 
   function maybeShowRelease() {
@@ -4751,17 +4792,8 @@
   // so a phone left open on the bench doesn't add any. The body weight saved
   // with the workout is used, so the number doesn't move when weight changes.
   const RECAP_MET = { power: 5.0, hypertrophy: 3.5, calisthenics: 3.8, kettlebell: 5.0, core: 2.8 };
-  // A body weight the person gave (quiz or Settings), never the 180 default a
-  // skipped quiz leaves behind. Before v0.57 there was no mark, so a saved age
-  // (the quiz saves both together) or a weight other than 180 counts too.
-  function givenBodyWeight() {
-    const st = Store.get('settings') || {};
-    const bw = st.bodyWeight;
-    if (!(bw > 0)) return 0;
-    return st.bwSet || st.age > 0 || bw !== 180 ? bw : 0;
-  }
   function recapCalories(entry, day) {
-    const lb = entry.bw > 0 ? entry.bw : givenBodyWeight();
+    const lb = entry.bw > 0 ? entry.bw : bwGiven(Store.getSettings());
     let min = entry.durationMin;
     if (!(lb > 0) || !(min > 0)) return 0;
     // On the rest it was done with, so switching presets never rewrites an old recap.
@@ -5097,7 +5129,7 @@
       durationMin: durationMin
     };
     // v0.57: the body weight on the day, for the calories estimate.
-    const bwNow = givenBodyWeight();
+    const bwNow = bwGiven(Store.getSettings());
     if (bwNow > 0) logEntry.bw = bwNow;
 
     // The session's start time is its identity (v0.52): a workout already in
@@ -6558,7 +6590,8 @@
 
     let note = '';
     if (metric === 'volume' && h.kind === 'added') {
-      note = 'Volume here is your bodyweight minus the assist, times reps, so it drops when you lose weight even as the assist comes off.';
+      note = bwGiven(Store.getSettings()) ? 'Volume here is your bodyweight minus the assist, times reps, so it drops when you lose weight even as the assist comes off.'
+        : `Volume here counts your body weight as ${fmtLoad(shownW(BW_ASSUMED))} ${wUnit()}, because none is set. You can add yours in Settings, under You.`;
     } else if (metric === 'volume' && h.kind === 'load' && vis.some(s => s.sets.some(x => !x.load))) {
       note = 'Bodyweight sets count as zero load, so volume only sees the added weight.';
     }
@@ -7918,7 +7951,11 @@
   const FOLDERS = [['you', 'You'], ['units', 'Units and plates'], ['plan', 'Plan'], ['look', 'Look'], ['rest', 'Rest and sound'], ['about', 'Help and privacy'], ['over', 'Start over']];
   function folderLine(key) {
     const s = Store.getSettings();
-    if (key === 'you') return youTyped() ? 'Not saved yet' : `${fmtLoad(shownW(s.bodyWeight))} ${wUnit()}, ${s.age > 0 ? 'age ' + s.age : 'no age set'}`;
+    if (key === 'you') {
+      const w = bwGiven(s);
+      return youTyped() ? 'Not saved yet' : !w && !(s.age > 0) ? 'No body weight or age set'
+        : `${w ? fmtLoad(shownW(w)) + ' ' + wUnit() : 'No body weight set'}, ${s.age > 0 ? 'age ' + s.age : 'no age set'}`;
+    }
     if (key === 'units') return `${wUnit()} and ${state.distUnit === 'km' ? 'km' : 'miles'}, smallest plate ${smallestPlate()} ${wUnit()}`;
     if (key === 'plan') { const c = programChoice(), p = PROGRAMS[c.id] || PROGRAMS['ph-ppl']; return `${p.title || p.name}, ${p.askDays && c.days ? c.days + ' days a week' : p.perWeek}`; }
     if (key === 'look') return `${viewSetting() === 'ez' ? 'EZ View' : 'Classic View'}, ${themeSetting()}, ${s.figure === 'female' ? 'female' : 'male'} figures`;
@@ -7936,7 +7973,7 @@
     const bw = document.getElementById('settings-bw'), age = document.getElementById('settings-age');
     if (!bw || !age) return false;
     const s = Store.getSettings();
-    return bw.value !== String(shownW(s.bodyWeight)) || age.value !== String(s.age > 0 ? s.age : '');
+    return boxText(bw) !== String(bwShown(s)) || boxText(age) !== String(s.age > 0 ? s.age : '');
   }
   function toggleFolder(e, key) {
     e.preventDefault();
@@ -8005,7 +8042,7 @@
         </div>
         ${folder('you', `
           <label for="settings-bw">Body weight (${wUnit()})</label>
-          <input type="number" class="weight-input" id="settings-bw" value="${shownW(settings.bodyWeight)}" inputmode="decimal" oninput="FORGE.paintLines()">
+          <input type="number" class="weight-input" id="settings-bw" value="${bwShown(settings)}" inputmode="decimal" placeholder="Not set" oninput="FORGE.paintLines()">
           <label for="settings-age">Age</label>
           <input type="number" class="weight-input" id="settings-age" value="${settings.age > 0 ? settings.age : ''}" inputmode="numeric" placeholder="Not set" oninput="FORGE.paintLines()">
           <div id="settings-save-row" hidden>
@@ -8126,13 +8163,14 @@
   }
 
   // The body weight box read back (v0.52). null: unchanged from what it
-  // showed, so the stored number stands (no kg rounding drift). 'bad': not a
-  // body weight. Otherwise the new weight in lb.
+  // showed, so the stored number stands (no kg rounding drift). 0: emptied, so
+  // not set (v0.67.1). 'bad': not a body weight. Otherwise the new weight in lb.
   const BW_MIN_LB = 50, BW_MAX_LB = 800;
   function bodyWeightTyped(text, current) {
+    if (!text.trim()) return current > 0 ? 0 : null;
     const v = parseFloat(text);
     if (!isFinite(v)) return 'bad';
-    if (Math.abs(v - shownW(current)) < 1e-9) return null;
+    if (current > 0 && Math.abs(v - shownW(current)) < 1e-9) return null;
     const lb = storedW(v);
     return lb >= BW_MIN_LB - 0.5 && lb <= BW_MAX_LB + 0.5 ? lb : 'bad';   // the kg ends of the range round
   }
@@ -8141,22 +8179,22 @@
   // you tap it. Cancel (v0.67) puts both boxes back to what's saved and stays here.
   function cancelSettings() {
     const saved = Store.getSettings();
-    document.getElementById('settings-bw').value = shownW(saved.bodyWeight);
+    document.getElementById('settings-bw').value = bwShown(saved);
     document.getElementById('settings-age').value = saved.age > 0 ? saved.age : '';
     paintLines();
   }
 
   function saveSettings() {
-    const cur = Store.getSettings().bodyWeight || 180;
-    const typed = bodyWeightTyped(document.getElementById('settings-bw').value, cur);
+    const cur = bwGiven(Store.getSettings());
+    const typed = bodyWeightTyped(boxText(document.getElementById('settings-bw')), cur);
     if (typed === 'bad') {
-      tell('Check your body weight', `Enter it in ${wUnit()}, between ${fmtLoad(shownW(BW_MIN_LB))} and ${fmtLoad(shownW(BW_MAX_LB))}.`);
+      tell('Check your body weight', `Enter it in ${wUnit()}, between ${fmtLoad(shownW(BW_MIN_LB))} and ${fmtLoad(shownW(BW_MAX_LB))}, or leave it blank.`);
       return;
     }
     const bw = typed === null ? cur : typed;
     // v0.55: age, blank to leave it unset.
     const ageBox = document.getElementById('settings-age');
-    const ageText = ageBox ? ageBox.value.trim() : '';
+    const ageText = ageBox ? boxText(ageBox).trim() : '';
     const age = ageText === '' ? null : parseInt(ageText, 10);
     if (ageText !== '' && !(age >= AGE_MIN && age <= AGE_MAX && String(age) === ageText)) {
       tell('Check your age', `Enter ${AGE_MIN} to ${AGE_MAX}, or leave it blank.`);
@@ -8168,13 +8206,10 @@
       title: 'Save your settings?', ok: 'Save',
       no: cancelSettings,   // v0.57.1 (Jonny's phone check): nothing typed lingers looking as if it was kept
       yes: () => {
-        state.bodyWeight = bw;
-
         // Merge into the saved settings. The old version wrote only these two
         // fields, which silently wiped the saved workout size.
         const settings = Store.getSettings();
-        settings.bodyWeight = bw;
-        settings.bwSet = true;   // v0.57: saved from the box, so it's theirs
+        keepBodyWeight(settings, bw);
         settings.weightUnit = state.weightUnit;
         if (age === null) delete settings.age; else settings.age = age;
         Store.saveSettings(settings);
@@ -8354,13 +8389,13 @@
         delete data.settings.program.startedAt;
       }
       if (!data.settings.figure && mine.figure) data.settings.figure = mine.figure;
-      // v0.51: one without body weight or units keeps this phone's, rather
-      // than falling back to 180 lb.
-      ['bodyWeight', 'weightUnit', 'distUnit', 'age', 'smallestPlate', 'restPreset'].forEach(k => {   // v0.55: age and smallest plate too; v0.59: rest preset
+      // v0.51: one without body weight or units keeps this phone's. A 180 lb
+      // default nobody typed is no body weight (v0.67.1).
+      keepBodyWeight(data.settings, bwGiven(data.settings) || bwGiven(mine));
+      ['weightUnit', 'distUnit', 'age', 'smallestPlate', 'restPreset'].forEach(k => {   // v0.55: age and smallest plate too; v0.59: rest preset
         if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
       });
       ok.push(Store.saveSettings(data.settings));
-      state.bodyWeight = data.settings.bodyWeight || 180;
       state.weightUnit = data.settings.weightUnit || 'lbs';
       state.distUnit = data.settings.distUnit === 'km' ? 'km' : 'mi';
       applyTheme();   // v0.66: the backup's look shows at once
@@ -8437,7 +8472,7 @@
       else if (!Store.set(k, snap[k])) all = false;
     });
     const s = Store.getSettings();
-    state.bodyWeight = s.bodyWeight || 180;
+    state.bodyWeight = bwForMath(s);
     state.weightUnit = s.weightUnit || 'lbs';
     state.distUnit = s.distUnit === 'km' ? 'km' : 'mi';
     state.workoutSize = s.workoutSize || 'normal';
@@ -8534,7 +8569,7 @@
         Store.set('seenRelease', RELEASE.id);   // a fresh start has nothing "new" to read
         // v0.61.3 (ledger 44): what's on screen goes back too, not after a restart.
         const fresh = Store.getSettings();
-        state.bodyWeight = fresh.bodyWeight;
+        state.bodyWeight = bwForMath(fresh);
         state.weightUnit = fresh.weightUnit;
         state.distUnit = 'mi';
         state.workoutSize = fresh.workoutSize;

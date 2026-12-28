@@ -544,7 +544,7 @@ const PROGRAMS = {
     id: "fb3",
     name: "Full Body 3",
     perWeek: "3 days a week",
-    about: "Three full-body days, each built on a squat or hinge, a press and a pull. The default when you skip the quiz.",
+    about: "Three full-body days, each built on a squat or hinge, a press and a pull.",
     cycle: ["fb3-a", "fb3-b", "fb3-c"],
     alternates: [],
     days: {
@@ -1065,7 +1065,9 @@ function buildProgram(p, goal) {
 // choice means PH-PPL: every phone that had data before v0.43 runs it, and
 // app.js stamps that choice on first boot. A fresh phone sees the quiz.
 const DEFAULT_PROGRAM = "ph-ppl";      // no choice saved (existing phones)
-const SKIP_PROGRAM = { id: "fb3", goal: "general" };   // the quiz's Skip
+// The quiz's Skip fills in what wasn't answered (v0.67.1): on their own these
+// pick Full Body Restart, so nobody who skips opens on a barbell squat.
+const SKIP_ANSWERS = { days: 3, experience: "new", goal: "general" };
 
 // Reads settings the way Store does, before app.js loads (sandbox first).
 function savedProgramChoice() {

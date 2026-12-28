@@ -85,7 +85,9 @@ test('What\'s new from v0.53 shows the five newest releases, and the page opens 
   // A phone that last saw v0.53 gets the five newest releases (RELEASE_SHOW_MAX).
   // Since v0.57 that window no longer reaches v0.54's note, the same way
   // v0.56.1 moved v0.53's out; v0.54's phone check is long done.
-  await expect(card.locator('.release-ver')).toHaveCount(5);
+  // v0.65, which asks for a view, stays on the card after that (v0.67.1): six.
+  await expect(card.locator('.release-ver')).toHaveCount(6);
+  await expect(card.locator('.release-ver').last()).toHaveText('v0.65');
   await expect(card.locator('.release-ver', { hasText: /^v0\.54$/ })).toHaveCount(0);
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');

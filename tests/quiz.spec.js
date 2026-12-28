@@ -77,14 +77,14 @@ test('the mapping: days and experience pick the split', async ({ page }) => {
   }
 });
 
-test('Skip gives Full Body 3, general fitness', async ({ page }) => {
+test('Skip on the first screen gives Full Body Restart, general fitness', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
   await page.locator('.quiz-skip').click();
-  await expect(page.locator('.ro-name')).toHaveText('Squat Day');
+  await expect(page.locator('.ro-name')).toHaveText('Leg Press Restart');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_settings')));
   // v0.52: a picked program also carries when it was picked.
-  expect(s.program).toEqual({ id: 'fb3', goal: 'general', startedAt: expect.any(String) });
+  expect(s.program).toEqual({ id: 'fb-restart', goal: 'general', days: 3, experience: 'new', startedAt: expect.any(String) });
   expect(s.figure).toBe('male');
 });
 
@@ -113,7 +113,8 @@ test('a phone with v0.42 history keeps PH-PPL and sees no quiz', async ({ page }
 test('switching program in Settings keeps history readable', async ({ page }) => {
   await page.goto('/index.html');
   await waitSplash(page);
-  await page.locator('.quiz-skip').click();
+  await answer(page, ['Male', '3', 'Coming back', 'General fitness']);
+  await page.locator('#quiz-go').click();
   // Log a Squat Day (Full Body 3) session through the app.
   await page.locator('.start-btn').click();
   await page.locator('.start-confirm').click();

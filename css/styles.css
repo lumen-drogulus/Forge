@@ -1947,6 +1947,7 @@ body.sandbox .header-date { display: none; }
 .quiz-opt-label { font-family: var(--font-display); font-weight: 600; font-size: var(--d20); letter-spacing: calc(0.3px * var(--track)); text-transform: var(--caps); }
 .quiz-opt-sub { font-size: var(--t14_5); color: var(--text-secondary); }
 .quiz-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.quiz-card .release-btn { flex: none; }   /* a long message on a small phone squashed Next; the card scrolls instead */
 .quiz-card .release-btn + .quiz-foot { margin-top: 12px; }
 .quiz-back, .quiz-skip {
   height: 40px; padding: 0 4px; background: none; border: none; cursor: pointer;

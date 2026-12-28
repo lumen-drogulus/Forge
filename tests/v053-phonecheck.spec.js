@@ -46,7 +46,9 @@ test('phone check, step 1: Settings reads FORGE v0.53 or later and What\'s new l
   // A phone that last saw v0.52.1 gets the five newest releases (RELEASE_SHOW_MAX).
   // Since v0.56.1 that window no longer reaches v0.53, which is fine: v0.53's
   // phone check is long done.
-  await expect(card.locator('.release-ver')).toHaveCount(5);
+  // v0.65, which asks for a view, stays on the card after that (v0.67.1): six.
+  await expect(card.locator('.release-ver')).toHaveCount(6);
+  await expect(card.locator('.release-ver').last()).toHaveText('v0.65');
   await page.locator('#release-ack').click();
   await page.click('.nav-item[data-tab="settings"]');
   await folder(page, 'about');
