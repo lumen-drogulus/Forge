@@ -199,6 +199,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
     await page.evaluate(() => { FORGE.goToExercise(0); FORGE.openPlateCalc(); }); await page.waitForTimeout(400); await same(page, 'Plates');
     await page.evaluate(() => FORGE.closePlateCalc()); await page.waitForTimeout(400);
     for (const [name, open] of [['Tips', 'showInfo'], ['Add exercise', 'openAddSheet']]) { await page.evaluate(f => FORGE[f](), open); await page.waitForTimeout(400); await same(page, name); await close(); }
+    await page.evaluate(() => { FORGE.goToWarmup(); FORGE.openBreathing(); }); await page.waitForTimeout(400); await same(page, 'How to breathe'); await close();
   });
 }
 

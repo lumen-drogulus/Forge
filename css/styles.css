@@ -777,6 +777,20 @@ button { font: inherit; color: inherit; }
   margin-bottom: 12px;
 }
 .info-panel-tip { font-size: var(--t15); line-height: 1.55; color: var(--text-soft); margin-bottom: 14px; }
+/* Tips in steps, and How to breathe (v0.68) */
+.info-panel .tip-head { margin: 18px 0 0; }
+.tip-steps { list-style: none; margin: 0 0 4px; padding: 0; counter-reset: step; }
+.tip-steps li { counter-increment: step; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 9px 0; font-size: var(--t15); line-height: 1.5; color: var(--text-soft); }
+.tip-steps li + li { border-top: var(--line-w) solid var(--rule); }
+.tip-steps li::before { content: counter(step); font-family: var(--font-mono); font-weight: 700; font-size: var(--t14); line-height: 1.6; color: var(--acc-ink); }
+.tip-steps b, .tip-note b, .tip-bullets b { color: var(--text-primary); font-weight: 600; }
+.tip-note { margin: 12px 0 0; padding: 11px 13px; background: var(--bg-elevated); border-left: 3px solid var(--acc-line); border-radius: var(--radius); font-size: var(--t15); line-height: 1.5; color: var(--text-soft); }
+.tip-bullets { margin: 6px 0 0; padding: 0 0 0 20px; font-size: var(--t15); line-height: 1.5; color: var(--text-soft); }
+.tip-bullets li { padding: 3px 0; }
+.info-panel .tip-role, .info-panel-video-btn { margin-top: 18px; }
+.breathe { --acc-ink: var(--text-secondary); --acc-line: var(--border-light); }   /* no workout on this page, so no day color */
+.breathe p { margin: 8px 0 0; font-size: var(--t15); line-height: 1.5; color: var(--text-soft); }
+.breathe .breathe-lead { margin: 0; font-size: var(--t16); color: var(--text-primary); }
 /* Cable attachment row (v0.30): steel line art, no day colour (nothing is happening there) */
 .info-attach { display: flex; align-items: center; gap: 14px; padding: 10px 0; margin: -4px 0 14px; border-top: var(--line-w) solid var(--rule); border-bottom: var(--line-w) solid var(--rule); }
 .info-attach-icon { flex: 0 0 64px; width: 64px; height: 32px; fill: none; stroke: var(--text-muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -1016,6 +1030,7 @@ button { font: inherit; color: inherit; }
 .warmup-movement.tappable .wm-text { flex: 1; min-width: 0; }
 .warmup-movement.tappable i { flex: none; font-size: var(--i18); color: var(--text-muted); }
 .warmup-movement.tappable:active i, .warmup-movement.tappable:focus-visible i { color: var(--acc-ink); }
+.warmup-breathe u { white-space: nowrap; color: var(--text-primary); font-weight: 600; text-underline-offset: 3px; }
 .warmup-done-btn, .save-set-btn, .complete-btn {
   width: 100%;
   height: 58px;
@@ -1385,6 +1400,7 @@ button { font: inherit; color: inherit; }
 .rc-fv { font-family: var(--font-mono); font-size: var(--t14_5); text-align: right; }
 .rc-fv b { font-weight: 700; }
 .rc-dim { font-style: normal; color: var(--text-secondary); }
+.rc-note { margin: -4px 0 0; font-size: var(--t14); line-height: 1.45; color: var(--text-secondary); }
 
 /* ===== RECAP FINISH BANNER (v0.57) =====
    The top of every recap. Normal: fill bar, FORGED stamp, one stat.
@@ -2241,7 +2257,7 @@ body.sandbox .header-date { display: none; }
 .set-body > .settings-help + .settings-k, .set-body > .settings-help + .settings-row, .set-body > .settings-help + .action-btn { margin-top: 12px; }
 .set-body > .settings-row + .settings-row { margin-top: 4px; }
 .set-body #rest-pick-help { margin-bottom: 0; }
-.set-body .settings-row .fig-pick .action-btn { min-width: 60px; }   /* lb and kg were 28 px wide in EZ View */
+#quiz-unit .action-btn, .set-body .settings-row .fig-pick .action-btn { min-width: 60px; }   /* lb and kg were 28 px wide in EZ View */
 #settings-save-row { margin-top: 8px; }
 #settings-save-row[hidden] { display: none; }
 .set-more { margin-top: -8px; }

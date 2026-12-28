@@ -19,14 +19,13 @@
 //     exercises: [ slot, ... ] }
 //
 // A slot:
-//   { move, tier, role, sets?, reps?, rpe?, rest?, tip?, finisherProgression? }
+//   { move, tier, role, sets?, reps?, rpe?, rest?, finisherProgression? }
 //   move   an id in MOVES (js/data.js). Ids never change: they key records and history.
 //   tier   1, 2 or 3. Sizes are cumulative: Light = tier 1, Normal = 1-2, Extended = all.
 //   role   primer, main, secondary, accessory, core or finisher. The day's goal turns
 //          the role into sets, reps, RPE and rest. Any of those four written on the
 //          slot wins over the goal. primer and finisher also set the Primer and
 //          Finisher tags.
-//   tip    replaces the move's own tip on this day only.
 //
 // Equipment is on each move (MOVES[id].equip, vocabulary in EQUIPMENT), not on
 // the slot, so a home-gym version of a day can be checked against what a gym has.
@@ -377,7 +376,7 @@ const PROGRAMS = {
         },
         exercises: [
           { move: "pullup-bw", tier: 1, role: "main", reps: "5-12", rpe: "8-9", rest: 60 },
-          { move: "inverted-row", tier: 1, role: "secondary", tip: "Bar at hip height, body straight, pull the chest to the bar. Lower the bar to make it harder, raise it to make it easier. Horizontal pulling, which balances all the pushing." },
+          { move: "inverted-row", tier: 1, role: "secondary" },
           { move: "chinup-bw", tier: 2, role: "secondary", reps: "6-12", rpe: "8-9", rest: 60 },
           { move: "superman", tier: 1, role: "core", reps: "30s", rpe: "7" },
           { move: "hanging-leg-raise", tier: 2, role: "core" },
@@ -409,7 +408,7 @@ const PROGRAMS = {
           { move: "glute-bridge", tier: 2, role: "secondary", reps: "12-15 ea" },
           { move: "bw-calf-raise", tier: 1, role: "accessory", reps: "15-20 ea" },
           { move: "wall-sit", tier: 3, role: "core", reps: "max time" },
-          { move: "assisted-pistol-squat", tier: 3, role: "secondary", sets: 2, reps: "max ea", rpe: "-", tip: "Hold a post or doorframe for balance, one leg forward, sit all the way down. Use as little assistance as you can manage. Building to the unassisted pistol." }
+          { move: "assisted-pistol-squat", tier: 3, role: "secondary", sets: 2, reps: "max ea", rpe: "-" }
         ]
       },
       "cal-full": {
@@ -431,7 +430,7 @@ const PROGRAMS = {
           { move: "pullup-bw", tier: 1, role: "main", reps: "5-12", rpe: "8-9", rest: 60 },
           { move: "bw-squat", tier: 1, role: "main", reps: "20-30", rpe: "7-8" },
           { move: "hollow-hold", tier: 1, role: "core", sets: 2, reps: "20-40s", rest: 30 },
-          { move: "inverted-row", tier: 2, role: "secondary", tip: "Bar at hip height, body straight, pull the chest to the bar. Lower the bar to make it harder, raise it to make it easier. Horizontal pulling, which balances all the pushing." },
+          { move: "inverted-row", tier: 2, role: "secondary" },
           { move: "single-leg-rdl", tier: 2, role: "secondary", reps: "10-12 ea" },
           { move: "superman", tier: 2, role: "core", reps: "30s", rpe: "7" },
           { move: "pike-pushup", tier: 3, role: "secondary", reps: "8-15", rpe: "8-9" },
@@ -490,7 +489,7 @@ const PROGRAMS = {
           { move: "kb-floor-press", tier: 1, role: "secondary", reps: "8-10 ea", rest: 45 },
           { move: "kb-clean", tier: 2, role: "secondary", reps: "5 ea", rpe: "7-8" },
           { move: "kb-reverse-lunge", tier: 2, role: "secondary", reps: "8 ea" },
-          { move: "suitcase-carry", tier: 2, role: "core", reps: "30-60s ea", rest: 60, tip: "One kettlebell, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. Walk one side, then switch hands: that\u2019s one set." },
+          { move: "suitcase-carry", tier: 2, role: "core", reps: "30-60s ea", rest: 60 },
           { move: "kb-getup", tier: 3, role: "secondary", reps: "1 ea", rpe: "7" },
           { move: "kb-windmill", tier: 3, role: "secondary", sets: 2, reps: "5 ea", rpe: "7", rest: 45 }
         ]
@@ -1027,7 +1026,6 @@ function buildProgram(p, goal) {
     if (s.role === 'primer') day.isPrimer = true;
     if (s.role === 'finisher') day.isFinisher = true;
     if (s.finisherProgression) day.finisherProgression = s.finisherProgression;
-    if (s.tip) day.tip = s.tip;
     day.role = s.role;
     return [s.move, day];
   };
@@ -1110,7 +1108,6 @@ function applyProgram(choice) {
     onDays[e.id] = true;
     const copy = Object.assign({}, e);
     delete copy.isPrimer; delete copy.isFinisher; delete copy.finisherProgression; delete copy.role;
-    if (copy.tip !== MOVES[e.id].tip) copy.tip = MOVES[e.id].tip;
     library.push(copy);
   }));
   Object.assign(FORGE_DATA, active, {
