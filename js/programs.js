@@ -490,7 +490,7 @@ const PROGRAMS = {
           { move: "kb-floor-press", tier: 1, role: "secondary", reps: "8-10 ea", rest: 45 },
           { move: "kb-clean", tier: 2, role: "secondary", reps: "5 ea", rpe: "7-8" },
           { move: "kb-reverse-lunge", tier: 2, role: "secondary", reps: "8 ea" },
-          { move: "suitcase-carry", tier: 2, role: "core", reps: "30-60s ea", rest: 60, tip: "One kettlebell, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. Switch hands each set." },
+          { move: "suitcase-carry", tier: 2, role: "core", reps: "30-60s ea", rest: 60, tip: "One kettlebell, one side, walk without leaning. The obliques on the empty side are doing the work, fighting to keep you upright. Walk one side, then switch hands: that\u2019s one set." },
           { move: "kb-getup", tier: 3, role: "secondary", reps: "1 ea", rpe: "7" },
           { move: "kb-windmill", tier: 3, role: "secondary", sets: 2, reps: "5 ea", rpe: "7", rest: 45 }
         ]

@@ -123,11 +123,13 @@ test('17.5 lb: a typed weight over the suggestion is what gets saved', async ({ 
 });
 
 // ---- Rule 2: deload after a stall ----
-test('stall: three sessions at 185 with no gain from one to the next drops to 165, fixed reps included', async ({ page }) => {
+// 18, 17, 16 reps at 185: down two sessions in a row, which is what a stall is since v0.66.2.
+const DOWN = [[5, 5, 4, 4], [5, 4, 4, 4], [4, 4, 4, 4]].map(d => d.map(r => [185, r]));
+test('stall: three sessions at 185 with fewer reps from one to the next drops to 165, fixed reps included', async ({ page }) => {
   await seeded(page, { settings: REC, logs: onRest(history('push-a', ...BENCH, [
     [7, '5', [[185, 5], [185, 5], [185, 4], [185, 4]]],   // 18
     [5, '5', [[185, 5], [185, 5], [185, 4], [185, 3]]],   // 17
-    [2, '5', [[185, 5], [185, 4], [185, 4], [185, 4]]]    // 17: no gain twice
+    [2, '5', [[185, 5], [185, 4], [185, 4], [185, 3]]]    // 16: down twice (v0.66.2; 17 again is no longer a stall)
   ]), 'recommended') });
   await open(page, 'push-a', BENCH[1]);
   await take(page, 'Rebuild from 165 lb', '185');   // 185 × 0.9 = 166.5, nearest loadable is 165
@@ -169,8 +171,8 @@ test('stall: only two sessions, or a weight change inside the three, is not a st
 });
 
 test('stall: a small lift always drops at least one 5 lb step (20 to 15)', async ({ page }) => {
-  const flat = [[20, 13], [20, 12], [20, 12], [20, 12]];
-  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', flat], [5, '12-15', flat], [2, '12-15', flat]]) });
+  const at = (...reps) => reps.map(r => [20, r]);   // v0.66.2: down twice, not flat
+  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(13, 13, 13, 12)], [5, '12-15', at(13, 13, 12, 12)], [2, '12-15', at(13, 12, 12, 12)]]) });
   await open(page, 'push-b', RAISE[1]);
   await take(page, 'Rebuild from 15 lb', '20');
   await expect(page.locator('#weight-input')).toHaveValue('15');   // 20 × 0.9 = 18 rounds back to 20, so one step down
@@ -178,16 +180,15 @@ test('stall: a small lift always drops at least one 5 lb step (20 to 15)', async
 });
 
 test('stall: 17.5 lb drops to 15', async ({ page }) => {
-  const flat = [[17.5, 13], [17.5, 12], [17.5, 12], [17.5, 12]];
-  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', flat], [5, '12-15', flat], [2, '12-15', flat]]) });
+  const at = (...reps) => reps.map(r => [17.5, r]);
+  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(13, 13, 13, 12)], [5, '12-15', at(13, 13, 12, 12)], [2, '12-15', at(13, 12, 12, 12)]]) });
   await open(page, 'push-b', RAISE[1]);
   await take(page, 'Rebuild from 15 lb', '17.5');
   await expect(page.locator('#weight-input')).toHaveValue('15');
 });
 
 test('stall: on kg the drop rounds to 2.5 kg', async ({ page }) => {
-  const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
-  await seeded(page, { logs: onRest(history('push-a', ...BENCH, [[7, '5', flat], [5, '5', flat], [2, '5', flat]]), 'recommended'), settings: Object.assign({}, REC, { weightUnit: 'kg' }) });
+  await seeded(page, { logs: onRest(history('push-a', ...BENCH, [[7, '5', DOWN[0]], [5, '5', DOWN[1]], [2, '5', DOWN[2]]]), 'recommended'), settings: Object.assign({}, REC, { weightUnit: 'kg' }) });
   await open(page, 'push-a', BENCH[1]);
   await take(page, 'Rebuild from 75 kg', '83.9');   // 83.9 kg × 0.9 = 75.5, nearest 20 kg bar + 2.5 kg pairs is 75
   await expect(page.locator('#weight-input')).toHaveValue('75');
@@ -279,8 +280,7 @@ test('stall: warm-up sets at a lighter weight don\'t count', async ({ page }) =>
 });
 
 test('stall after time away (v0.55): a welcome, then the same rebuild offer, no time-off cut', async ({ page }) => {
-  const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
-  await seeded(page, { settings: REC, logs: onRest(history('push-a', ...BENCH, [[30, '5', flat], [25, '5', flat], [20, '5', flat]]), 'recommended') });
+  await seeded(page, { settings: REC, logs: onRest(history('push-a', ...BENCH, [[30, '5', DOWN[0]], [25, '5', DOWN[1]], [20, '5', DOWN[2]]]), 'recommended') });
   await page.locator('#welcome-go').click();
   await open(page, 'push-a', BENCH[1]);
   await take(page, 'Rebuild from 165 lb', '185');
@@ -296,20 +296,20 @@ test('stall: one session at the top after two flat ones is a gain, and not yet a
 });
 
 test('stall: logs from before v0.52 (no range saved) still count', async ({ page }) => {
-  const flat = [[185, 5], [185, 5], [185, 4], [185, 4]];
-  await seeded(page, { settings: REC, logs: onRest(history('push-a', ...BENCH, [[7, undefined, flat], [5, undefined, flat], [2, undefined, flat]]), 'recommended') });
+  await seeded(page, { settings: REC, logs: onRest(history('push-a', ...BENCH, [[7, undefined, DOWN[0]], [5, undefined, DOWN[1]], [2, undefined, DOWN[2]]]), 'recommended') });
   await open(page, 'push-a', BENCH[1]);
   await take(page, 'Rebuild from 165 lb', '185');
 });
 
 test('stall: odd weights drop to the step mark just below (14 to 10, 10 lb on kg to 2.5)', async ({ page }) => {
-  const at = w => [[w, 12], [w, 12], [w, 12], [w, 12]];
-  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(14)], [5, '12-15', at(14)], [2, '12-15', at(14)]]) });
+  const at = (w, ...reps) => reps.map(r => [w, r]);
+  const fall = w => [[7, '12-15', at(w, 13, 13, 13, 13)], [5, '12-15', at(w, 13, 13, 13, 12)], [2, '12-15', at(w, 13, 13, 12, 12)]];
+  await seeded(page, { logs: history('push-b', ...RAISE, fall(14)) });
   await open(page, 'push-b', RAISE[1]);
   await take(page, 'Rebuild from 10 lb', '14');
   await expect(page.locator('#weight-input')).toHaveValue('10');
 
-  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(10)], [5, '12-15', at(10)], [2, '12-15', at(10)]]), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
+  await seeded(page, { logs: history('push-b', ...RAISE, fall(10)), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
   await open(page, 'push-b', RAISE[1]);
   await take(page, 'Rebuild from 2.5 kg');
   await expect(page.locator('#weight-input')).toHaveValue('2.5');   // 4.5 kg: 5 rounds up, so the mark below

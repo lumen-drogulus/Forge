@@ -145,7 +145,8 @@ test('the timer after a set, the screens and the day\u2019s minutes follow the p
   expect((await read(page, 'activeWorkout')).activeWorkoutLog.rest).toBe('mixed');
 });
 
-const flat = (rest, w = 185) => [7, 5, 2].map(n => [n, '5', w, [5, 5, 4, 3], rest]);
+// v0.66.2: a stall is fewer reps two sessions in a row, so these go 19, 18, 17.
+const flat = rest => [[7, [5, 5, 5, 4]], [5, [5, 5, 4, 4]], [2, [5, 4, 4, 4]]].map(([n, r]) => [n, '5', 185, r, rest]);
 
 test('stall: on Short, a first set at the top of the range is short rest, not a stall', async ({ page }) => {
   await seeded(page, { logs: history('push-a', BENCH, flat()) });   // logs from before v0.59
@@ -158,17 +159,17 @@ test('stall: on Short, a better first set is a gain even when the later sets fad
   await seeded(page, { logs: history('push-b', RAISE, [[7, '12-15', 20, [13, 13, 13, 13]], [5, '12-15', 20, [13, 13, 12, 12]], [2, '12-15', 20, [14, 12, 12, 12]]]) });
   await open(page, 'push-b', RAISE[1]);
   await expect(page.locator('#weight-input')).toHaveValue('20');
-  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+  await expect(page.locator('#coach-overlay')).not.toContainText('Rebuild');   // v0.66.2: steady in range, so a nudge up
 });
 
 test('stall: on Short, a first set stuck under the top is still a stall', async ({ page }) => {
-  await seeded(page, { logs: history('push-a', BENCH, [7, 5, 2].map(n => [n, '5', 185, [4, 4, 4, 3], 'short'])), settings: on('short') });
+  await seeded(page, { logs: history('push-a', BENCH, [[7, [4, 4, 4, 4]], [5, [4, 4, 4, 3]], [2, [4, 4, 3, 3]]].map(([n, r]) => [n, '5', 185, r, 'short'])), settings: on('short') });
   await open(page, 'push-a', BENCH[1]);
   await expect(page.locator('#coach-yes')).toContainText('Rebuild from 165 lb');
 });
 
-test('stall: with full rest the same sessions are a stall; switching rest starts the count over', async ({ page }) => {
-  await seeded(page, { logs: history('push-a', BENCH, flat('recommended')), settings: on('recommended') });
+test('stall: with full rest sessions like these are a stall; switching rest starts the count over', async ({ page }) => {
+  await seeded(page, { logs: history('push-a', BENCH, [[7, [5, 5, 4, 4]], [5, [5, 5, 4, 3]], [2, [5, 4, 4, 3]]].map(([n, r]) => [n, '5', 185, r, 'recommended'])), settings: on('recommended') });
   await open(page, 'push-a', BENCH[1]);
   await expect(page.locator('#coach-yes')).toContainText('Rebuild from 165 lb');
   const down = [[7, '5', 185, [4, 4, 4, 4], 'long'], [5, '5', 185, [4, 4, 4, 3], 'long'], [2, '5', 185, [4, 4, 3, 3], 'short']];

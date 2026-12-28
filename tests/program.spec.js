@@ -18,7 +18,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const NEW_FIELDS = ['role', 'equip', 'small', 'incline', 'fullName'];
+const NEW_FIELDS = ['role', 'equip', 'small', 'incline', 'fullName', 'each'];
 
 function load() {
   const ctx = { window: {} };
@@ -115,13 +115,21 @@ function V06110(g) {
   return g;
 }
 
-test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3 and v0.61.10 changes', () => {
+// v0.66.2: the tip matches "One set = both sides".
+function V0662(g) {
+  Object.values(g.workouts).forEach(d => d.exercises.forEach(e => {
+    if (e.id === 'suitcase-carry') e.tip = e.tip.replace('Switch hands each set.', 'Walk one side, then switch hands: that\u2019s one set.');
+  }));
+  return g;
+}
+
+test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3, v0.61.10 and v0.66.2 changes', () => {
   const { FORGE_DATA } = load();
   // v0.43 added allDays and program (lookups for other programs' days), and
   // workouts carries the other programs' days after PH-PPL's own.
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
-  const golden = V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'))))));
+  const golden = V0662(V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8')))))));
   delete golden.sheetsWebhookUrl; delete golden.sheetsViewUrl;   // the Google Sheets addresses, gone since v0.61.9
   const built = strip(data);
   const own = Object.keys(golden.workouts);

@@ -480,6 +480,9 @@ button { font: inherit; color: inherit; }
 .mt-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--t15); font-weight: 500; }
 .mt-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mt-sr { font-family: var(--font-mono); font-size: var(--t14); color: var(--text-soft); white-space: nowrap; }
+.each { white-space: nowrap; }   /* v0.66.2: "each leg" and "each side" never split */
+.mt-sr .each { display: block; margin-top: 1px; font-size: var(--t12); color: var(--text-secondary); }
+.mt-row:has(.each) { padding: 3px 0; }
 .mt-rest { font-family: var(--font-mono); font-size: var(--t14); color: var(--text-muted); }
 .mt-row.done .mt-n, .mt-row.done .mt-name, .mt-row.done .mt-sr { color: var(--text-faint); }
 .mt-row.done .mt-name-text { text-decoration: line-through; text-decoration-color: var(--border-light); }

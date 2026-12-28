@@ -608,14 +608,14 @@ test('47: Arnold Split says 2 to 6 days, the same days the next screen offers', 
   await expect(page.locator('#program-days-row button').last()).toHaveText('6');
 });
 
-test('Add exercise: seconds and "ea" don\'t run together', async ({ page }) => {
+test('Add exercise: seconds and "each" don\'t run together', async ({ page }) => {
   await seeded(page);
   await start(page, 'push-a');
   await page.evaluate(() => FORGE.openAddSheet());
   const text = await page.locator('#info-panel').innerText();
   expect(text).not.toMatch(/\d+s(ea|each)\b/);
-  await expect(page.locator('.add-row', { hasText: 'Side Plank' })).toContainText('20-40s ea');
-  await expect(page.locator('.add-row', { hasText: 'Suitcase Carry' })).toContainText('30-60s ea');
+  await expect(page.locator('.add-row', { hasText: 'Side Plank' })).toContainText('20-40s each side');
+  await expect(page.locator('.add-row', { hasText: 'Suitcase Carry' })).toContainText('30-60s each side');
 });
 
 // ---- The update itself ----

@@ -382,7 +382,7 @@
 
   function addRowHtml(ex, inPlan) {
     const taken = inPlan[ex.id];
-    const sub = isCardio(ex) ? 'Time · distance · level' : `${ex.sets} × ${shortReps(ex.reps)}`;
+    const sub = isCardio(ex) ? 'Time · distance · level' : `${ex.sets} × ${shortReps(ex)}`;
     return `
         <button class="pick-row add-row${taken ? ' taken' : ''}"
                 ${taken ? 'disabled' : `onclick="FORGE.addExercise('${ex.id}')"`}>
@@ -941,6 +941,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') persistWorkoutState();
     else {
+      syncRestSounds();   // v0.66.2: the rest beeps, if the sound was paused
       if (Store.unsaved.has('activeWorkout')) persistWorkoutState();   // v0.61.3: back from making room?
       // v0.55: an app left open in the background still says welcome back.
       if (!document.getElementById('splash')) maybeShowWelcome();
@@ -1709,6 +1710,12 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.66.2', items: [
+      ['Rest beeps on time', 'Open another app during a rest and the beeps could come late. Now they line up with the timer again when you come back, or stay quiet if the rest is over.'],
+      ['Easing in, asked less', 'FORGE only asks if you want to ease in after your second working set, and only when both came up 2 or more reps under the range.'],
+      ['Steady isn\u2019t stuck', 'Three steady sessions now get a nudge to add a rep or some weight. A lighter rebuild is offered only when your reps drop two sessions in a row.'],
+      ['Each leg, each side', 'Moves you do one side at a time say so in full, with \u201cOne set = both legs\u201d or sides. Do both, then tap Save set.'],
+    ] },
     { id: 'v0.66.1', items: [
       ['Change order in a workout', 'The workout list scrolls without moving anything. Tap Change order beside Add exercise and the dots appear. Tap Done and they go away.'],
       ['Undo a move', 'After each move, on Home and in a workout, FORGE says what moved and where to, with an Undo button.'],
@@ -1978,7 +1985,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.66.1';
+  const APP_VERSION = 'v0.66.2';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2515,24 +2522,31 @@
     `;
   }
 
-  function shortReps(r) {
-    const s = String(r);
-    if (/fail/i.test(s)) return 'F';
-    if (/max/i.test(s)) return 'MAX';
-    // Every space goes but the one before "ea" or "each" (v0.66.1): "10-12 each",
-    // "30-60s ea". Both words are in the programs, so never test for just one.
-    return s.replace(/\s*reps?/i, '').replace(/ dir x /i, 'D×').replace(/\s+(?!(?:ea|each)\b)/g, '');
+  // v0.66.2: 'leg' or 'side' on a move done one side at a time (MOVES[id].each),
+  // else ''. The screens spell it out; the "ea" typed in the programs stays as
+  // it is, because saved workouts are matched on it (ranSameReps).
+  function eachOf(ex) {
+    const m = typeof MOVES !== 'undefined' ? MOVES[ex.id] : null;
+    if (m) return m.each || '';
+    return /\b(ea|each)\b/.test(String(ex.reps)) ? 'side' : '';   // a move FORGE no longer has
+  }
+  // The reps with "ea", "each" or "each leg" taken off the end.
+  function bareReps(ex) { return String(ex.reps).replace(/\s*\b(ea|each)\b.*$/i, ''); }
+  // The reps for the lists: "10-12 each leg", "30-60s each side", "MAX each leg".
+  function shortReps(ex) {
+    const s = bareReps(ex), each = eachOf(ex);
+    const n = /fail/i.test(s) ? 'F' : /max/i.test(s) ? 'MAX'
+      : s.replace(/\s*reps?/i, '').replace(/ dir x /i, 'D×').replace(/\s+/g, '');
+    return each ? `${n} <span class="each">each ${each}</span>` : n;
   }
   function shortRest(label) {
     return String(label || '').replace(/\s*sec(onds)?/i, 's').replace(/\s*min/i, 'm');
   }
-  // "10-12" reads "10-12 reps", "12-15 ea" reads "12-15 reps each",
-  // anything else as written ("to failure", "30-60s each", "30s").
-  function repsText(r) {
-    const s = String(r);
-    const m = /^(\d+(?:-\d+)?)(\s*(?:ea|each))?$/.exec(s);
-    if (m) return m[1] + ' reps' + (m[2] ? ' each' : '');
-    return s.replace(/\bea\b/, 'each');
+  // "10-12" reads "10-12 reps", on a one-sided move "10-12 reps each leg",
+  // anything else as written ("to failure", "30-60s each side", "30s").
+  function repsText(ex) {
+    const s = bareReps(ex), each = eachOf(ex);
+    return s + (/^\d+(?:-\d+)?$/.test(s) ? ' reps' : '') + (each ? ' each ' + each : '');
   }
 
   // Today's movements as a spec table. During a session, finished rows grey out.
@@ -2544,7 +2558,7 @@
         <div class="mt-row${done ? ' done' : ''}">
           <span class="mt-n">${String(i + 1).padStart(2, '0')}</span>
           <span class="mt-name"><span class="mt-name-text">${ex.name}</span>${roleTag(ex)}</span>
-          <span class="mt-sr">${isCardio(ex) ? 'Cardio' : ex.sets + '×' + shortReps(ex.reps)}</span>
+          <span class="mt-sr">${isCardio(ex) ? 'Cardio' : ex.sets + '×' + shortReps(ex)}</span>
           <span class="mt-rest">${isCardio(ex) ? '\u2014' : shortRest(restLabelOf(ex))}</span>
         </div>`;
     }).join('');
@@ -2663,7 +2677,7 @@
           <div class="wo-num">${String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
             <div class="wo-item-name">${ex.name}${roleTag(ex)}</div>
-            <div class="wo-item-detail">${ex.sets} \u00d7 ${shortReps(ex.reps)}</div>
+            <div class="wo-item-detail">${ex.sets} \u00d7 ${shortReps(ex)}</div>
             ${key === low ? mainNote() : ''}
           </div>
           ${gripHtml(ex, key, i, rows.length)}
@@ -3235,7 +3249,7 @@
           <div class="${numCls}">${done ? '<i class="ti ti-check" style="font-size:var(--t14)"></i>' : String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
             <div class="wo-item-name">${ex.name}${log.added ? `<span class="primer-tag added-tag">Added</span>` : roleTag(ex)}</div>
-            <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex.reps)} · rest ${shortRest(restLabelOf(ex))}`}</div>
+            <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex)} · rest ${shortRest(restLabelOf(ex))}`}</div>
             ${log.key === low ? mainNote() : ''}
           </div>
           ${removable && !state.sorting ? `<button class="wo-remove" onclick="event.stopPropagation();FORGE.removeAdded(${i})" aria-label="Remove ${ex.name}"><i class="ti ti-x"></i></button>` : ''}
@@ -3713,7 +3727,7 @@
 
       <div class="${typeClass}">
         <h1 class="exercise-name">${ex.name}</h1>
-        <div class="exercise-params">${ex.sets} sets · ${repsText(ex.reps)}${ex.rpe !== '-' ? ` · RPE ${ex.rpe}` : ''} · Rest ${restLabelOf(ex)}</div>
+        <div class="exercise-params">${ex.sets} sets · ${repsText(ex)}${ex.rpe !== '-' ? ` · RPE ${ex.rpe}` : ''} · Rest ${restLabelOf(ex)}${eachOf(ex) ? ` \u00b7 <span class="each" id="ex-both">One set = both ${eachOf(ex)}s</span>` : ''}</div>
         <div id="ex-note-slot">${noteLine(ex)}</div>
       </div>
 
@@ -3836,7 +3850,7 @@
           <div class="up-next-preview">
             <span class="up-next-label">Up next ›</span>
             <span class="up-next-name">${nextEx.name}${roleTag(nextEx)}</span>
-            <span class="up-next-detail${/ ea(ch)?\b/.test(nextEx.reps) ? ' tight' : ''}">${isCardio(nextEx) ? 'Cardio' : `${nextEx.sets}×${shortReps(nextEx.reps)} · ${shortRest(restLabelOf(nextEx))}`}</span>
+            <span class="up-next-detail${eachOf(nextEx) ? ' tight' : ''}">${isCardio(nextEx) ? 'Cardio' : `${nextEx.sets}×${shortReps(nextEx)} · ${shortRest(restLabelOf(nextEx))}`}</span>
           </div>
         ` : ''}
 
@@ -3849,14 +3863,14 @@
       `}
     `;
     // v0.55: a step up or a deload to offer, once per move per workout, before the first set.
-    if (firstSet && prog && !log.coach && (prog.up || prog.deload) && !allSetsDone && !saidNo(ex, prog)) showCoach(ex, prog);
+    if (firstSet && prog && !log.coach && (prog.up || prog.deload || prog.steady) && !allSetsDone && !saidNo(ex, prog)) showCoach(ex, prog);
   }
 
   // ===== COACHING POP-UPS (v0.55) =====
   // FORGE suggests and the lifter chooses (Jonny, Dec 19). Nothing changes a
   // number unless its button is tapped. Each pop-up shows once per move per
   // workout: the choice is kept on the move's entry in the active log (coach
-  // for the first-set offer, coachDown for the one after set 1) and dropped
+  // for the offer before set 1, coachDown for the one after working set 2) and dropped
   // when the workout is saved. The words are in js/coach-text.js.
   function coachOverlay(id, html) {
     if (document.getElementById(id)) return null;   // already up
@@ -3946,12 +3960,13 @@
     return `<div class="coach-why"><span class="coach-why-k">Why</span>${text}</div>`;
   }
 
-  // Before the first set: a 2-for-2 step up, or a stall deload.
+  // Before the first set: a 2-for-2 step up, a stall deload, or a nudge on
+  // steady sessions (v0.66.2).
   function showCoach(ex, prog) {
-    const kind = prog.up ? 'up' : 'deload';
-    const s = prog.up || prog.deload;
+    const kind = prog.up ? 'up' : prog.deload ? 'deload' : 'steady';
+    const s = prog.up || prog.deload || prog.steady;
     const from = coachW(ex, prog.work), to = coachW(ex, s.to);
-    state.coachOffer = { kind: kind, key: currentKey(), id: ex.id, w: s.to, reps: s.reps, hi: s.hi, bwReps: !!s.bwReps };
+    state.coachOffer = { kind: kind, key: currentKey(), id: ex.id, w: s.to, reps: s.reps, hi: s.hi, bwReps: !!s.bwReps, aim: s.aim, work: prog.work };
     let body;
     if (kind === 'up') {
       const T = COACH_TEXT.up;
@@ -3981,14 +3996,29 @@
       ${note ? `<p class="coach-note" id="coach-note">${note}</p>` : ''}
       <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yes(to)} <i class="ti ti-check"></i></button>
       <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
-    } else {
-      const T = COACH_TEXT.deload;
+    } else if (kind === 'steady') {
+      // v0.66.2: one more rep first, the next weight second. With every set at
+      // the top already there is no rep to add, so the weight is the only step.
+      const T = COACH_TEXT.steady;
+      const aim = s.aim ? T.aim(s.aim, s.everySet) : '';
       body = `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
-      <p class="quiz-sub coach-body">${T.body(from)}</p>
+      <p class="quiz-sub coach-body">${T.body(ex.name, from, s.last)}</p>
+      ${coachWhy(COACH_TEXT.up.why)}
+      ${aim ? `<button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer('reps')">${aim} <i class="ti ti-check"></i></button>
+      <button class="action-btn quiz-own" id="coach-weight" onclick="FORGE.coachAnswer(true)">${COACH_TEXT.up.yes(to)}</button>`
+        : `<button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${COACH_TEXT.up.yes(to)} <i class="ti ti-check"></i></button>`}
+      <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
+    } else {
+      const T = COACH_TEXT.deload;
+      const less = `${fmtLoad(Math.round((shownW(prog.work) - shownW(s.to)) * 10) / 10)} ${wUnit()}`;
+      body = `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
+      <p class="quiz-sub coach-body">${T.body(ex.name, from, s.totals, s.sets)}</p>
       ${coachWhy(T.why(from))}
-      <p class="coach-note" id="coach-note">${T.note}</p>
+      <p class="coach-note" id="coach-note">${T.note(less)}</p>
       <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yes(to)} <i class="ti ti-check"></i></button>
       <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
     }
@@ -3999,7 +4029,7 @@
   // (forge_coachNo), and the same offer stays away for the next
   // PROGRESSION.noSessions workouts of that move. Another weight is a new offer.
   function saidNo(ex, prog) {
-    const kind = prog.up ? 'up' : 'deload', s = prog.up || prog.deload;
+    const kind = prog.up ? 'up' : prog.deload ? 'deload' : 'steady', s = prog.up || prog.deload || prog.steady;
     const no = (Store.get('coachNo') || {})[ex.id];
     if (!no || no.kind !== kind || Math.abs(no.w - s.to) >= 0.25 || (s.bwReps && no.reps !== s.reps)) return false;
     // The workout the No was given in is the first one logged after it.
@@ -4019,53 +4049,46 @@
     if (!o || !state.workoutActive || !state.activeWorkoutLog) return;
     const log = state.activeWorkoutLog.exercises.find(e => e.key === o.key);
     if (!log || log.id !== o.id) return;
-    keepNo(o, take);
-    log.coach = { kind: o.kind, take: !!take, w: o.w, reps: o.reps, hi: o.hi, bwReps: o.bwReps };
+    // One more rep on a steady move keeps the weight, and like a No it isn't
+    // asked again for a few workouts. The next weight is a step up like any other.
+    const more = take === 'reps' && !!o.aim;
+    keepNo(o, take && !more);
+    log.coach = more ? { kind: 'reps', take: true, w: o.work, reps: o.aim, hi: o.hi, bwReps: true }
+      : { kind: o.kind === 'steady' ? 'up' : o.kind, take: !!take, w: o.w, reps: o.reps, hi: o.hi, bwReps: o.bwReps };
     if (state.workoutPhase === 'exercise' && currentKey() === o.key) renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
   }
 
-  // After the first set (rule 5): its reps came in under the plan, at the
-  // planned weight or lighter. A heavier set that missed is the lifter's call,
-  // so it gets nothing. Offers (approved copy): one loadable step lighter at
-  // the same reps (not below body weight on dips and pull-ups; none on other
-  // bodyweight moves), one more rep than that set got (at least the bottom of
-  // the range, and only when that is under the plan), one less set (only from
-  // 3 sets up), or keep the plan.
-  function coachAfterFirstSet(ex, log, dayId) {
-    if (!log || !log.sets.length || log.coachDown) return;
-    const prog = progressionPlan(ex, dayId);
-    if (!prog) return;
+  // After working set 2 (rule 5; v0.66.2, Jonny Dec 28): both sets came in 2 or
+  // more reps under the bottom of the range, at the planned weight. Never after
+  // set 1, never later. Lighter warm-ups don't count as working sets, and a
+  // heavier set that missed is the lifter's call, so it gets nothing. Offers:
+  // their usual back-off weight (v0.60), else one loadable step lighter, at the
+  // same reps (not below body weight on dips and pull-ups; none on other
+  // bodyweight moves), the bottom of the range when the plan is above it, one
+  // less set (only while a set is still left after that), or keep the plan.
+  const EASE_SHORT = 2;
+  function coachAfterSecondSet(ex, log, dayId) {
+    if (!log || log.sets.length < 2 || log.coachDown) return;
+    const prog = progressionPlan(ex, dayId), range = repRange(ex.reps);
+    if (!prog || !range) return;
     const taken = log.coach && log.coach.take ? log.coach : null;
     const added = isAddedMove(ex);
     const bwOnly = !added && (ex.weightMode === 'bw' || isBwMove(ex));
-    let wantReps = taken ? taken.reps : prog.reps;
+    const planReps = taken ? taken.reps : prog.reps;
     const wantW = bwOnly ? null : taken ? taken.w : added ? prog.signed : prog.weight;
-    // v0.55.1: the check is on the first working set. Warm-ups before it
-    // (warmUpLighter) don't count, so a light set then a short set at the
-    // planned weight still asks; once a working set has passed, nothing does.
     const loadOf = x => bwOnly ? 0 : added ? signedLoadOf(x) : (Number(enteredOf(x, ex)) || 0);
-    // v0.60: with a usual back-off weight, later sets that stay at the top
-    // weight are checked too, and every set against the bottom of the range:
-    // the back-off is offered only once the target reps are missed.
-    const later = wantW !== null && log.sets.slice(0, -1).some(x => !warmUpLighter(ex, loadOf(x), wantW, added));
-    if (later && prog.backOff === null) return;
-    if (wantW === null && log.sets.length !== 1) return;
+    const working = log.sets.filter(x => wantW === null || !warmUpLighter(ex, loadOf(x), wantW, added));
     const set = log.sets[log.sets.length - 1];
-    // v0.57.2: an incline or decline set is only weighed against a plan on the same angle.
-    if (angleOf(set) !== (prog.angle || '')) return;
-    const got = parseInt(set.reps) || 0;
-    if (prog.backOff !== null) wantReps = Math.min(wantReps, (repRange(ex.reps) || { lo: 1 }).lo);
-    if (!(got > 0) || !(wantReps > 0) || got >= wantReps) return;
-    const gotW = loadOf(set);
-    if (wantW !== null && gotW > wantW + 0.25) return;
-    // v0.55.1 (Jonny, Dec 20): a first set a full loadable step or more under
-    // the plan is a warm-up, or the lifter already eased in. Only a set at the
-    // planned weight that falls short asks.
-    if (wantW !== null && warmUpLighter(ex, gotW, wantW, added)) return;
+    if (working.length !== 2 || working[1] !== set) return;
+    const repsOf = x => parseInt(x.reps) || 0;
+    const short = x => repsOf(x) > 0 && range.lo - repsOf(x) >= EASE_SHORT
+      && (wantW === null || loadOf(x) <= wantW + 0.25)
+      && angleOf(x) === (prog.angle || '');   // v0.57.2: only weighed against a plan on the same angle
+    if (!working.every(short)) return;
     const total = slotCount(ex, log);
     if (total - log.sets.length < 1) return;
-    const range = repRange(ex.reps) || { lo: 1, hi: wantReps };
+    const gotW = loadOf(set);
     const shownGot = Math.round(shownW(gotW) * 10) / 10;
     let lighter = null;
     if (added) { if (gotW > 0.01) lighter = Math.max(0, signedDown(shownGot)); }
@@ -4073,24 +4096,24 @@
     // v0.60: their own back-off weight beats one step down, assist included.
     let toW = lighter !== null ? storedW(lighter) : null;
     if (prog.backOff !== null && warmUpLighter(ex, prog.backOff, gotW, added)) toW = prog.backOff;
-    const aim = Math.max(got + 1, range.lo);
-    if (toW === null && !(aim < wantReps) && total < 3) return;   // nothing to offer (v0.55, Neon review)
+    const fewer = range.lo < planReps, dropSet = total - 1 > log.sets.length;
+    if (toW === null && !fewer && !dropSet) return;   // nothing to offer (v0.55, Neon review)
     const T = COACH_TEXT.down;
     const showW = !bwOnly && !(added && Math.abs(gotW) < 0.01) ? coachW(ex, gotW) : null;
     const kind = isBarbell(ex) ? 'bar' : isPaired(ex) || ((MOVES[ex.id] || {}).equip || []).indexOf('dumbbell') >= 0 ? 'dumbbells' : added ? (toW !== null && toW < -0.01 ? 'assist' : 'added') : 'other';
-    state.coachDownOffer = { key: log.key, id: ex.id, w: toW, reps: aim, at: log.sets.length };
+    state.coachDownOffer = { key: log.key, id: ex.id, w: toW, reps: range.lo, at: log.sets.length };
     const opt = (choice, label, sub) => `<button class="quiz-opt" id="coach-down-${choice}" onclick="FORGE.coachDownAnswer('${choice}')"><span class="quiz-opt-label">${label}</span><span class="quiz-opt-sub">${sub}</span></button>`;
     coachOverlay('coach-down-overlay', `
-      <div class="release-tag">${later ? T.tagLater(log.sets.length) : T.tag}</div>
+      <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-down-overlay-title">${T.title}</h2>
-      <p class="quiz-sub coach-body">${showW ? T.body(got, wantReps, showW) : T.bodyBw(got, wantReps)}</p>
+      <p class="quiz-sub coach-body">${T.body(repsOf(working[0]), repsOf(set), range.lo, range.hi, showW, kind === 'bar')}</p>
       <div class="quiz-opts">
-        ${toW !== null ? opt('lighter', T.lighter(coachW(ex, toW)), T.lighterSub(wantReps, kind)) : ''}
-        ${aim < wantReps ? opt('reps', T.fewerReps(aim), T.fewerRepsSub(showW)) : ''}
-        ${total >= 3 ? opt('sets', T.fewerSets(total - 1, total), T.fewerSetsSub) : ''}
+        ${toW !== null ? opt('lighter', T.lighter(coachW(ex, toW)), T.lighterSub(planReps, kind)) : ''}
+        ${fewer ? opt('reps', T.fewerReps(range.lo), T.fewerRepsSub(showW)) : ''}
+        ${dropSet ? opt('sets', T.fewerSets(total - 1, total), T.fewerSetsSub) : ''}
       </div>
       ${coachWhy(T.why)}
-      <button class="action-btn quiz-own" id="coach-down-keep" onclick="FORGE.coachDownAnswer('keep')">${T.keep(showW, wantReps)}</button>`);
+      <button class="action-btn quiz-own" id="coach-down-keep" onclick="FORGE.coachDownAnswer('keep')">${T.keep(showW, planReps)}</button>`);
   }
 
   // Lighter than planned by at least one loadable step (10 lb on a barbell
@@ -4323,7 +4346,7 @@
     persistWorkoutState();
     // v0.55: suggest-down, after the render. Not over a PR celebration: a
     // record set is no time to suggest easing off (Neon review).
-    if (!celebrated) coachAfterFirstSet(ex, log, day.id);
+    if (!celebrated) coachAfterSecondSet(ex, log, day.id);
   }
 
   function editSet(setIndex) {
@@ -5640,11 +5663,13 @@
   //      with other reps): the weight is worked out from last time with the
   //      Epley estimate, rounded down to a loadable weight, reps at the bottom.
   //      Nothing is suggested that session.
-  //   4. Suggest a deload: the v0.53 stall (3 sessions at the same working
-  //      weight, no gain in reps per set from one to the next, twice). A
-  //      pop-up offers about 10% off, loadable, at least one step down.
-  //   5. Suggest down, after the first set (coachAfterFirstSet): its reps came
-  //      in under the plan. A pop-up offers lighter, fewer reps or one less set.
+  //   4. Suggest a deload: 3 sessions at the same working weight, fewer reps
+  //      from one to the next, twice. A pop-up offers the loadable weight
+  //      nearest 10% off, at least one step down, and says how much that is.
+  //      v0.66.2: a stall is reps down two sessions in a row, not steady ones.
+  //      Steady sessions in range get a nudge up instead (steadyNudge).
+  //   5. Suggest down, after working set 2 (coachAfterSecondSet): both sets came
+  //      in 2 or more reps under the range. Offers lighter, fewer reps or one less set.
   // Gone in v0.55: the time-off cut (-10% after 2 weeks, -20% after 4), the
   // automatic +5 after one good session, and the automatic stall deload. A
   // lifter coming back opens on their own numbers and is welcomed instead.
@@ -5896,7 +5921,8 @@
   //   signed   lb of added weight on dips and pull-ups, or null
   //   reps, note
   //   up       { to, reps } a 2-for-2 step up to offer, or null
-  //   deload   { to, reps } a stall deload to offer, or null
+  //   deload   { to, reps, totals, sets } a stall deload to offer, or null
+  //   steady   { to, reps, aim, everySet, last } a nudge up to offer, or null
   //   work     the weight set 1 opens on (lb, signed on dips and pull-ups):
   //            last time's working weight, or the top set's (v0.60)
   //   backOff  the usual back-off weight after a top set, or null (v0.60)
@@ -5921,7 +5947,7 @@
     const clamp = r => Math.min(range.hi, Math.max(range.lo, r));
     const unit = wUnit();
     const shown = lb => Math.round(shownW(lb) * 10) / 10;
-    const plan = { weight: null, signed: added ? top : null, reps: range.lo, note: '', up: null, deload: null, work: top, backOff: varied ? varied.backOff : null };
+    const plan = { weight: null, signed: added ? top : null, reps: range.lo, note: '', up: null, deload: null, steady: null, work: top, backOff: varied ? varied.backOff : null };
     if (angle) plan.angle = angle;
 
     // A logged target decides. On older logs a top set in range does too.
@@ -5967,8 +5993,11 @@
       }
       if (up === 'top') plan.up.topSet = true;
     } else if (!added) {
-      const d = stallDeload(ex, range, load, top, shown, !!varied);
-      if (d) plan.deload = { to: storedW(d.to), reps: range.lo, hi: range.hi, lo: range.lo };
+      const three = lastThree(ex, range, load, top, !!varied);
+      const d = three && stallDeload(ex, range, top, shown, three);
+      const n = three && !d && steadyNudge(range, three);
+      if (d) plan.deload = { to: storedW(d.to), reps: range.lo, hi: range.hi, lo: range.lo, totals: d.totals, sets: d.sets };
+      else if (n) plan.steady = Object.assign({ to: storedW(loadUp(ex, shown(top))), reps: range.lo, hi: range.hi, lo: range.lo }, n);
     }
     return plan;
   }
@@ -5995,52 +6024,61 @@
     return ok && how;
   }
 
-  // v0.53, rule 4: a stall, and where it would drop to. null = no stall (or no
-  // lighter weight to drop to). top is last time's working weight in lb; to
-  // is the new weight in the shown unit.
-  // Reps are counted on the sets at the working weight only (warm-ups and
-  // drop sets don't count) and per set, so a 3-set day and a 4-set day of the
-  // same move compare fairly. A stall is no gain from one session to the next,
-  // twice running: a bad day that you bounce back from is not a stall.
-  // v0.60: for a lifter who opens heavy and backs off, the reps counted are all
-  // those at the top weight, so adding a second set there is a gain.
-  // v0.59, rest presets: short rest costs reps on the later sets, which isn't
-  // the weight being too heavy. So all three sessions must have run on the
-  // preset in use now (switching starts the count again), and on Short the
-  // first working set, the one rest doesn't touch, can clear it: a better
-  // first set is a gain, and a first set at the top of the range is no stall.
-  function stallDeload(ex, range, load, top, shown, varied) {
-    const n = PROGRESSION.stallSessions;
-    const last = moveSessions(ex.id).slice(-n);
-    if (last.length < n) return null;
-    const rest = restPreset();
-    if (last.some(x => x.rest !== rest)) return null;
-    const perSet = [], firsts = [];
+  // The last three sessions of a move, read for a stall or a steady run:
+  //   reps    the reps of every set at `top`, a list per session, oldest first
+  //   totals  reps over the first `sets` of them, as many as all three have, so
+  //           a 3-set day and a 4-set day compare fairly
+  // null = fewer than three, or the weight, the range or the rest moved.
+  // Only sets at the working weight are read: warm-ups and drop sets don't count
+  // (v0.60: for a lifter who opens heavy and backs off, the sets at the top).
+  // v0.59: short rest costs reps, so all three must be on the preset in use now.
+  function lastThree(ex, range, load, top, varied) {
+    const n = PROGRESSION.stallSessions, last = moveSessions(ex.id).slice(-n);
+    if (last.length < n || last.some(x => x.rest !== restPreset())) return null;
+    const reps = [];
     for (const x of last) {
       if (varied) {
         const t = readTopSet(ex, x.exLog, range, load, false);
         const at = t ? atTop(t.sets, top) : [];
-        if (!at.length || at.some(y => y.w > top + 0.25)) return null;   // the weight or the range moved
-        perSet.push(at.reduce((a, y) => a + y.reps, 0));
-        firsts.push(at[0].reps);
-        continue;
+        if (!at.length || at.some(y => y.w > top + 0.25)) return null;
+        reps.push(at.map(y => y.reps));
+      } else {
+        const s = readSession(x.exLog, range, load);
+        if (!s || !s.inRange || Math.abs(s.w - top) >= 0.25) return null;
+        reps.push(s.work);
       }
-      const s = readSession(x.exLog, range, load);
-      if (!s || !s.inRange || Math.abs(s.w - top) >= 0.25) return null;   // the weight or the range moved
-      perSet.push(s.work.reduce((a, r) => a + r, 0) / s.work.length);
-      firsts.push(s.work[0]);
     }
-    for (let i = 1; i < perSet.length; i++) if (perSet[i] > perSet[i - 1] + 1e-9) return null;   // a gain: keep going
-    if (rest === 'short' && (firsts[n - 1] >= range.hi || firsts[n - 1] > firsts[0])) return null;
-    // Every set at the top of the range last time is no plateau, even short of
-    // the program's sets (v0.55, Neon review).
-    const lastAt = varied ? atTop(readTopSet(ex, last[last.length - 1].exLog, range, load, false).sets, top).map(y => y.reps)
-      : (readSession(last[last.length - 1].exLog, range, load) || { work: [0] }).work;
-    if (lastAt.every(r => r >= range.hi)) return null;
+    const sets = Math.min(...reps.map(r => r.length));
+    return { reps: reps, sets: sets, totals: reps.map(r => r.slice(0, sets).reduce((a, b) => a + b, 0)) };
+  }
+
+  // Rule 4: a stall, and where it would drop to (to, in the shown unit), or null.
+  // v0.66.2 (Jonny, Dec 28): only when the reps drop two sessions in a row. It
+  // used to fire on steady ones too, three good sessions included.
+  // v0.59: on Short rest the first working set, the one rest doesn't touch, can
+  // clear it: at the top of the range, or better than three sessions ago.
+  function stallDeload(ex, range, top, shown, three) {
+    const t = three.totals, first = three.reps.map(r => r[0]), end = t.length - 1;
+    if (t.some((x, i) => i > 0 && x >= t[i - 1])) return null;
+    if (restPreset() === 'short' && (first[end] >= range.hi || first[end] > first[0])) return null;
+    if (three.reps[end].every(r => r >= range.hi)) return null;   // all at the top is no plateau (v0.55, Neon review)
     const now = shown(top);
     let to = loadNearest(ex, now * PROGRESSION.deload);
     if (to >= now - 1e-9) to = loadDown(ex, now);   // the loadable weight just below
-    return to && to > 0 ? { to: to } : null;
+    return to && to > 0 ? { to: to, totals: t, sets: three.sets } : null;
+  }
+
+  // v0.66.2: three steady sessions are a reason to ask for more, not less.
+  // Steady: every set in range, no gain over the three, and the last session no
+  // worse than the one before. null = not steady.
+  //   last      the last session's reps, for the pop-up
+  //   aim       the reps to go for: one more than set 1 got, or the top of the
+  //             range on every set once set 1 is there. null = all at the top.
+  function steadyNudge(range, three) {
+    const t = three.totals, end = t.length - 1, last = three.reps[end];
+    if (three.reps.some(r => r.some(x => x < range.lo)) || t[end] > t[0] || t[end] < t[end - 1]) return null;
+    const topped = last[0] >= range.hi;
+    return { last: last, everySet: topped, aim: last.every(r => r >= range.hi) ? null : topped ? range.hi : last[0] + 1 };
   }
 
   // The last time this move was logged at the reps it has today: the newest
@@ -6633,6 +6671,7 @@
     syncTimerUI();
     state.timerInterval = setInterval(() => {
       const msLeft = state.timerEndAt - Date.now();
+      if (msLeft > 0) syncRestSounds();
       state.timerRemaining = Math.max(0, Math.round(msLeft / 1000));
       syncTimerUI();
       // Buzz once, just before the first pip, so it lines up with the sound.
@@ -6679,15 +6718,18 @@
   }
 
   // finished = true only when the rest ran out on its own. Then the final
-  // tone, booked for exactly zero, is allowed to play. Every other stop
+  // tone, booked for exactly zero, is allowed to play if it is on time. Every other stop
   // (Stop button, saving a set, leaving the exercise) silences it.
   function stopTimer(finished) {
     if (state.timerInterval) {
       clearInterval(state.timerInterval);
       state.timerInterval = null;
     }
-    if (finished === true) { restSounds = []; restBuzzed = false; }
-    else cancelRestSounds();
+    if (finished === true) {
+      // v0.66.2: beeps the paused sound clock would play late are dropped.
+      if (restSoundsLate()) stopRestTones();
+      restBuzzed = false;
+    } else cancelRestSounds();
     state.timerRunning = false;
     syncTimerUI();
   }
@@ -6713,6 +6755,7 @@
   // the speaker with a limiter, because the shared effects compressor
   // would squash any boost straight back down.
   let restSounds = [];     // booked tones, kept so they can be cancelled
+  let restZeroAt = null;   // the sound clock's time the zero beeps are booked for
   let restBuzzed = false;  // has this rest's vibration gone out yet
   let restBus = null;      // the alert's own path to the speaker
   let restOut = null;      // its level control, so a volume change applies at once
@@ -6728,9 +6771,13 @@
   function clampVol(v) { return Math.max(0, Math.min(10, Math.round(v))); }
   function restGain(v) { return v <= 0 ? 0 : REST_MAX * Math.pow(10, -(10 - v) * REST_STEP_DB / 20); }
 
-  function cancelRestSounds() {
+  function stopRestTones() {
     restSounds.forEach(o => { try { o.stop(); } catch (e) {} });
     restSounds = [];
+    restZeroAt = null;
+  }
+  function cancelRestSounds() {
+    stopRestTones();
     // Only cancel a vibration that actually went out.
     if (restBuzzed) { try { navigator.vibrate(0); } catch (e) {} }
     restBuzzed = false;
@@ -6772,6 +6819,38 @@
 
   function scheduleRestSounds() {
     cancelRestSounds();
+    bookRestTones();
+  }
+
+  // v0.66.2: the sound clock can stop while another app is open, and the
+  // screen's clock doesn't. Everything booked then plays late by as long as it
+  // was stopped (Jonny's beeps came about 5 seconds after Done).
+  // True when the zero beeps would land away from the end of the rest.
+  const REST_DRIFT_S = 0.15;
+  function restSoundsLate() {
+    if (restZeroAt === null || !audioCtx) return false;
+    if (audioCtx.state !== 'running') return true;
+    const zero = audioCtx.currentTime + (state.timerEndAt - Date.now()) / 1000;
+    return Math.abs(restZeroAt - zero) > REST_DRIFT_S;
+  }
+  // Runs on every tick of the rest, when FORGE is back on screen and when the
+  // sound starts again: books what is left again, or drops it if the rest is over.
+  function syncRestSounds() {
+    if (restZeroAt === null || !audioCtx) return;
+    const over = Date.now() - state.timerEndAt;
+    if (over >= 0) {
+      // The zero beeps last about half a second. Past that, nothing should sound.
+      if (over > 700 || restSoundsLate()) stopRestTones();
+      return;
+    }
+    if (audioCtx.state !== 'running') {
+      if (document.visibilityState !== 'hidden') getAudio();   // wake it; statechange comes back here
+      return;
+    }
+    if (restSoundsLate()) { stopRestTones(); bookRestTones(); }
+  }
+
+  function bookRestTones() {
     try {
       const ctx = getAudio();   // the one shared audio context
       if (!ctx) return;
@@ -6788,6 +6867,7 @@
       // better than one held tone.
       const t = now + Math.max(0, secLeft);
       [0, 0.2, 0.4].forEach(d => restBeep(ctx, bus, t + d, 3000, 0.14));
+      restZeroAt = t;
     } catch (e) {}
   }
 
@@ -6966,6 +7046,7 @@
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
         audioCtx = new AC();
+        audioCtx.addEventListener('statechange', syncRestSounds);   // v0.66.2
         fxMaster = audioCtx.createGain();
         fxMaster.gain.value = 0.9;
         const comp = audioCtx.createDynamicsCompressor();
@@ -6977,13 +7058,15 @@
         const d = fxNoiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      // Not just 'suspended': an iPhone says 'interrupted' after another app took the sound.
+      if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
       return audioCtx;
     } catch (e) { return null; }
   }
-  // Browsers only allow sound after a tap. The first tap anywhere unlocks it,
-  // so the rest timer alert can still sound when it fires on its own later.
-  document.addEventListener('pointerdown', getAudio, { once: true });
+  // Browsers only allow sound after a tap. A tap anywhere unlocks it, so the
+  // rest timer alert can still sound when it fires on its own later. Every tap,
+  // not only the first (v0.66.2): another app can take the sound away again.
+  document.addEventListener('pointerdown', getAudio);
 
   function fxEnv(g, t, peak, decay) {
     g.gain.setValueAtTime(0.0001, t);

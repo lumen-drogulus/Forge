@@ -140,7 +140,7 @@ Source: a Collaborate consult from the Forge channel on three weak spots in v0.5
 | # | Point (short) | Claude's take | Weight | Status | Jonny's ruling |
 |---|---|---|---|---|---|
 | 87 | Small lifts: a 5 lb step is a big jump on a light curl, but percentage steps give weights nobody can load. Keep 5 lb and widen the ranges (12-15 raises and curls, 8-12 dumbbell presses and rows) | Agree, Neon's fix beat a scaled step | Before testers | done (v0.53, PR #43) | Dec 18: "All good. Some gyms may have 2.5's but it's not common. As long as they can type it in, it should be fine." |
-| 88 | No deload. A stall is 3 sessions in a row at the same weight with no gain in total reps; then 10% off, rounded to a loadable weight, and rebuild | Agree, better than "two bad sessions" | Before testers | done (v0.53, PR #43) | Dec 18: "All good" |
+| 88 | No deload. A stall is 3 sessions in a row at the same weight with no gain in total reps; then 10% off, rounded to a loadable weight, and rebuild | Agree, better than "two bad sessions" | Before testers | done (v0.53, PR #43) | Dec 18: "All good". Changed in v0.66.2 (Dec 28): a stall is reps down two sessions in a row, and steady sessions get a nudge up |
 | 89 | One short set (10, 10, 9) holds the weight: keep the strict gate | Agree | Same | done (unchanged, v0.52 already strict) | Dec 18: "All good" |
 
 ## Review 7: v0.53 code review (Neon, Dec 18, 2026, medium thinking, PR #43)

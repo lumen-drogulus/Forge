@@ -1,5 +1,5 @@
 // v0.66.1: moves done one side at a time read "10-12 each" in every list, never
-// "10-12each". The programs write it both ways ("ea" and "each"), so both count.
+// "10-12each". Since v0.66.2 the screens say "each leg" or "each side" instead.
 const { test, expect } = require('./no-splash');
 
 const PPL = { bodyWeight: 190, bwSet: true, age: 45, workoutSize: 'extended', weightUnit: 'lbs', sizeShift: 33, restPreset: 'short', program: { id: 'ph-ppl' } };
@@ -40,14 +40,14 @@ test('Home and Change order: a space before "each" on every workout in FORGE', a
 test('the workout list, Up next and Add exercise have the space too', async ({ page }) => {
   await open(page);
   await page.evaluate(() => { FORGE.pickDay('legs-b'); FORGE.startWorkout(); });
-  await expect(page.locator('.wo-item[data-key="bulgarian-split-squat"] .wo-item-detail')).toContainText('10-12 each');
-  await expect(page.locator('.wo-item[data-key="suitcase-carry"] .wo-item-detail')).toContainText('30-60s ea');
+  await expect(page.locator('.wo-item[data-key="bulgarian-split-squat"] .wo-item-detail')).toContainText('10-12 each leg');
+  await expect(page.locator('.wo-item[data-key="suitcase-carry"] .wo-item-detail')).toContainText('30-60s each side');
   expect(check(await texts(page, '.wo-item-detail'), 'workout list')).toBeGreaterThan(2);
   await page.evaluate(() => FORGE.openAddSheet());
   expect(check(await texts(page, '.add-row .pick-sub'), 'Add exercise')).toBeGreaterThan(5);
   await page.evaluate(() => { FORGE.dismissPanel(); FORGE.goToExercise(0); });
   await expect(page.locator('.up-next-name')).toContainText('Bulgarian Split Squat');
-  await expect(page.locator('.up-next-detail')).toContainText('10-12 each');
+  await expect(page.locator('.up-next-detail')).toContainText('10-12 each leg');
 });
 
 test('reps with no "each" still close up', async ({ page }) => {
