@@ -3,7 +3,8 @@
    sheets. The videos are in figs/, one per move, body, theme and day color, and
    what to write around them is in js/figlist.js. A picture of the first frame
    lies on top until the video runs, so nothing flashes; if a phone won't play
-   it (Low Power Mode on an iPhone, an old phone) the picture simply stays.
+   it (Low Power Mode on an iPhone, an old phone) the picture stays, and says
+   TAP TO PLAY where a tap can start it.
 
    The rep is timed inside the video. This file only reads its clock.
 
@@ -149,6 +150,7 @@ function mount(container, id, opts = {}) {
     c.time = el;
     put(countT, corner(t, el));
     put(stateT, c.stuck || !moves ? '' : c.held ? 'TAP TO PLAY' : c.playing ? '' : 'PAUSED');
+    stateT.classList.toggle('held', c.held && !c.stuck);
     cueEls.forEach(q => {
       q.el.style.display = inside(q.show, t) ? '' : 'none';
       q.el.setAttribute('class', 'lbl' + (inside(q.lit, t) ? ' on' : ''));
@@ -166,13 +168,26 @@ function mount(container, id, opts = {}) {
   const show = () => { say(); c.draw(); };
 
   // ----- Playing it -----
+  // An iPhone in Low Power Mode starts no video by itself, only from a tap.
+  const hold = () => { if (c.dead || c.stuck || !c.playing) return; c.held = true; c.playing = false; show(); };
   function start() {
     if (c.dead || c.stuck || !video || !video.src) return;
     const p = video.play();
-    if (p) p.catch(e => {
-      if (c.dead || !e || e.name !== 'NotAllowedError') return;
-      c.held = true; c.playing = false; show();
-    });
+    if (p) p.catch(e => { if (e && e.name === 'NotAllowedError') hold(); });
+    watch();
+  }
+  // Goes by what the video does, not by what the phone says (v0.69.1): one that
+  // should be running and stands still, whatever the reason, asks for the tap.
+  let looking = 0;
+  function watch() {
+    const at = video.currentTime;
+    const look = again => {
+      if (c.dead || !c.playing || !c.visible || document.hidden) return;
+      if (video.paused) hold();
+      else if (video.currentTime === at) { if (again) hold(); else looking = setTimeout(look, 600, true); }   // twice: a busy phone reads the old time once
+    };
+    clearTimeout(looking);
+    looking = setTimeout(look, 1200, false);
   }
   c.play = () => { c.playing = true; c.held = false; start(); show(); wake(); };
   c.pause = () => { c.playing = false; if (video) video.pause(); show(); };
@@ -193,7 +208,12 @@ function mount(container, id, opts = {}) {
   const stuck = () => { if (c.dead) return; c.stuck = true; box.classList.remove('live'); box.removeAttribute('tabindex'); show(); };
   if (video) {
     video.muted = video.defaultMuted = true;    // the attribute alone doesn't count when it is set by script
+    video.addEventListener('pause', () => { if (c.playing && !c.dead) watch(); });   // not by us: the phone stopped it
+    // Tips opens on a tap, and this runs inside it. An iPhone then counts the
+    // tap for this video, though its file arrives later (v0.69.1).
+    try { video.load(); } catch (e) {}
     video.addEventListener('playing', () => {
+      if (c.held && !c.dead) { c.held = false; c.playing = true; show(); }   // late, but it runs
       const seen = () => { if (!c.dead && !c.stuck) box.classList.add('live'); };
       if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(seen); else seen();
       wake();

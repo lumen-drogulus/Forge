@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 28, 2026 · v0.69 (the new figures, cache v95) is built; its phone checks are open
+Last updated: December 28, 2026 · v0.69.1 (iPhone fixes, cache v96) is built; its iPhone checks are open
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -79,6 +79,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - New tips (Dec 28, v0.68), a rewrite he asked for before the new figures go in: Setup, The move and Common mistakes in short numbered steps, then notes (easier, harder, stop if). Plain words, the same tip on every plan, layout approved from a mockup. Breathing is not in the tips, "because it effects every exercise": one line on top of every warm-up opens one How to breathe page, which is also in Settings, Help and privacy.
 - Back up after an easy day (Dec 28, v0.68.1), Jonny: "Yes, add it". FORGE still opens on last time's weight. When last time was 10% and a loadable step or more lighter than the session before it, one question comes before set 1: "Last time was lighter. Back to 185 lb?" It stays quiet after an accepted rebuild, a missed heavy day, a new goal, a long break, or two lighter sessions in a row, and a No holds for 3 workouts of the move.
 - New figures (Dec 28, v0.69): 113 loops and 8 holds he passed one by one, him and her, dark and light, in all five day colors. Painted colors, not tinted by the phone ("Yes, painted"). One angle per move for now; he has said some moves will need a second view. They play with Reduce Motion on, like the drawn ones since v0.61.2. An exception to the freeze.
+- Fix release (Dec 28, v0.69.1), from an iPhone check: the opening strike keeps its full length on a slow phone, a figure the phone holds back says TAP TO PLAY where it can be read, and on an iPhone's home screen the tabs are at the bottom ("These should get locked to the bottom"). The look of the strike is unchanged.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
 - One link for everyone (Dec 25): "We are no longer updating the other copies." Everyone uses the main link. This replaces the rule that one copy waited for its own go.
