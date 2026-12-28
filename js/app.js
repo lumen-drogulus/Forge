@@ -6,6 +6,10 @@
 
   const BW_ASSUMED = 180;   // lb, for load math when no body weight is set
 
+  // Where saved data lives: localStorage in the browser, files in the store app
+  // (js/disk.js). Disk.native is true only inside the store app.
+  const Disk = ForgeDisk.pick({ app: () => APP_VERSION, onSaved: ok => Store.onPhone(ok) });
+
   // ===== STATE =====
   const state = {
     currentTab: 'home',
@@ -67,11 +71,7 @@
       if (!asked) return;
       try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
       if (this.on) return;   // already in: keep the copy you were playing with
-      const copy = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.indexOf('forge_') === 0) copy[k.slice(6)] = localStorage.getItem(k);
-      }
+      const copy = savedCopy();
       try { sessionStorage.setItem('forge_sandbox', JSON.stringify(copy)); }
       catch (e) { return; }   // no session storage: open normally, real data untouched
       this.data = copy;
@@ -81,7 +81,13 @@
       try { sessionStorage.setItem('forge_sandbox', JSON.stringify(this.data)); } catch (e) {}
     }
   };
-  Sandbox.load();
+  // Everything saved, as it is saved: { key: JSON text }.
+  function savedCopy() {
+    const copy = {};
+    Disk.keys().forEach(k => { copy[k] = Disk.get(k); });
+    return copy;
+  }
+  if (!Disk.native) Sandbox.load();   // the store app has to read its files first: openPhone()
 
   // ===== STORAGE =====
   // v0.52: a key that can't be read is never mistaken for an empty one. Its
@@ -96,7 +102,7 @@
     moved: [],   // keys copied aside this launch: the app says so once
     get(key) {
       let raw;
-      try { raw = Sandbox.on ? Sandbox.data[key] : localStorage.getItem('forge_' + key); }
+      try { raw = Sandbox.on ? Sandbox.data[key] : Disk.get(key); }
       catch (e) { this.locked[key] = true; return null; }
       if (raw == null) return null;
       try { return JSON.parse(raw); }
@@ -107,7 +113,7 @@
       const aside = key + '_unreadable_' + Date.now();
       try {
         if (Sandbox.on) { Sandbox.data[aside] = raw; Sandbox.save(); }
-        else localStorage.setItem('forge_' + aside, raw);
+        else Disk.set(aside, raw);
         this.locked[key] = 'moved';   // the original text is safe; writes may go ahead
         this.moved.push(aside);
       } catch (e) { this.locked[key] = true; }
@@ -124,7 +130,7 @@
       try {
         const json = JSON.stringify(val);
         if (Sandbox.on) { Sandbox.data[key] = json; Sandbox.save(); return true; }
-        localStorage.setItem('forge_' + key, json);
+        Disk.set(key, json);
         if (this.locked[key] === 'moved') delete this.locked[key];   // readable again
         return true;
       } catch (e) { return false; }
@@ -133,16 +139,20 @@
       if (Sandbox.frozen) return;
       if (this.unsaved.delete(key)) showFull();
       if (Sandbox.on) { delete Sandbox.data[key]; Sandbox.save(); return; }
-      localStorage.removeItem('forge_' + key);
+      Disk.remove(key);
+    },
+    // Store app: a round of writing to the phone ended. Until everything has
+    // landed the same line stays up as on a full phone.
+    onPhone(ok) {
+      if (ok) this.unsaved.delete('phone'); else this.unsaved.add('phone');
+      showFull();
     },
     clearAll() {
       if (Sandbox.frozen) return;
       this.unsaved.clear();
       showFull();
       if (Sandbox.on) { Sandbox.data = {}; Sandbox.save(); return; }
-      // Only FORGE's own keys: every copy on this account shares one web address,
-      // and localStorage.clear() would empty the whole address.
-      Object.keys(localStorage).filter(k => k.indexOf('forge_') === 0).forEach(k => localStorage.removeItem(k));
+      Disk.clear();
     },
     getLogs() { return this.get('logs') || {}; },
     saveLogs(logs) { return this.set('logs', logs); },
@@ -181,13 +191,14 @@
     el.id = 'full-warning';
     el.className = 'full-warning';
     el.setAttribute('role', 'alert');
-    el.innerHTML = `<span><b>Not saved.</b> This phone\u2019s storage is full, so FORGE can\u2019t keep what you just did. Keep the app open, free up some space, then tap Try again.</span>
+    el.innerHTML = `<span><b>Not saved.</b> ${Disk.native ? 'FORGE couldn\u2019t write to this phone, most likely because its storage is full.' : 'This phone\u2019s storage is full, so FORGE can\u2019t keep what you just did.'} Keep the app open, free up some space, then tap Try again.</span>
       <button class="action-btn" id="full-retry" onclick="FORGE.retryFull()">Try again</button>`;
     page.parentNode.insertBefore(el, page);
   }
   // Only the workout in progress is held in memory; anything else that failed
   // is saved again by doing it again.
   function retryFull() {
+    if (Disk.native && !Sandbox.on) { persistWorkoutState(); Disk.retry(); return; }   // onPhone() takes the line down
     const live = Store.unsaved.has('activeWorkout');
     Store.unsaved.clear();
     if (live) persistWorkoutState();
@@ -618,8 +629,7 @@
     const set = { weight: 0, entered: null, reps: 0, repsDisplay: '', display: cardioDisplay(ex, c), timestamp: Date.now(), cardio: c };
     if (idx === null) { log.sets.push(set); state.currentSetIndex++; }
     else { log.sets[idx] = set; state.editingSetIndex = null; }
-    renderExercise(document.getElementById('main-content'));
-    persistWorkoutState();
+    keepThen(() => renderExercise(document.getElementById('main-content')));
   }
 
   function setWorkoutSize(size) {
@@ -955,10 +965,70 @@
     registerSW();
   }
 
+  // ===== STORE APP: OPENING THE FILES =====
+  // The app starts only once its files have been read. If they can't be, or a
+  // newer FORGE wrote them, it says so and touches nothing.
+  let started = !Disk.native;
+  function openPhone() {
+    return inTime(Disk.open(), WHOLE_MS).then(how => {
+      if (how !== 'open') { cantOpen(how); return; }
+      Sandbox.load();
+      if (!Sandbox.on) Store.moved.push(...Disk.setAsideNow());
+      applyProgram(Store.getSettings().program);   // programs.js ran before the files were read
+      dropFinished();
+      const live = Store.getActiveWorkout();
+      init();
+      started = true;
+      // A record is written after the set that made it. If the app died between
+      // the two, the workout in progress still has the set.
+      if (live && state.activeWorkoutLog) rebuildRecords(state.activeWorkoutLog.exercises.map(e => e.id), true);
+    });
+  }
+  // The app died after a finished workout was saved and before it was cleared
+  // as the open one: it is in the history, so it isn't open any more.
+  function dropFinished() {
+    const live = Store.getActiveWorkout();
+    if (!live || !live.workoutStartTime) return;
+    if (Object.values(Store.getLogs()).some(list => (list || []).some(e => e && e.startedAt === live.workoutStartTime))) Store.saveActiveWorkout(null);
+  }
+  function cantOpen(how) {
+    const splash = document.getElementById('splash');
+    if (splash) splash.remove();
+    const T = how === 'newer'
+      ? ['Update FORGE to open your workouts', 'A newer version of FORGE saved the workouts on this phone. Nothing was changed. Update FORGE in the app store, then open it again.']
+      : ['FORGE can\u2019t open your workouts right now', 'Nothing was changed or deleted. Unlock the phone, free up some space if it is full, and try again. If this stays, restart the phone.\n\nDon\u2019t delete FORGE: that deletes your workouts too.'];
+    coachOverlay('cant-open', `
+      <h2 class="release-title" id="cant-open-title">${T[0]}</h2>
+      <p class="ask-body">${T[1]}</p>
+      <button class="release-btn" id="cant-open-retry" onclick="location.reload()">Try again <i class="ti ti-rotate-2"></i></button>`);
+  }
+  // Never lets a phone that doesn't answer hold up the screen: false after ms.
+  // One set is a tiny file. A whole history on a slow phone gets longer.
+  const WHOLE_MS = 20000;
+  function inTime(p, ms = 4000) { return Promise.race([p, new Promise(r => setTimeout(() => r(false), ms))]); }
+
+  // Draws the screen after a set and keeps the workout. In the browser that is
+  // one step. In the store app the workout reaches the phone first, and the
+  // screen moves on after (plan, Dec 25). then: what follows the draw.
+  function keepThen(draw, then) {
+    const next = () => { draw(); if (then) then(); };
+    if (!Disk.native || Sandbox.on) { draw(); persistWorkoutState(); if (then) then(); return; }
+    persistWorkoutState();
+    const log = state.activeWorkoutLog, at = [state.currentTab, state.workoutPhase, state.currentExerciseIndex].join();
+    state.landing = true;
+    inTime(Disk.liveSaved()).then(ok => {
+      state.landing = false;
+      if (!ok) { Store.unsaved.add('phone'); showFull(); }
+      // Gone somewhere else meanwhile: that screen was drawn from the same workout.
+      if (state.activeWorkoutLog === log && at === [state.currentTab, state.workoutPhase, state.currentExerciseIndex].join()) next();
+    });
+  }
+
   // v0.22: ask the browser to keep FORGE's storage when the phone runs low on
   // space. Without this the data sits in the "best effort" bin, which Chrome
   // may clear on its own. Installed apps are usually granted it silently.
   function requestPersist() {
+    if (Disk.native) return;
     try {
       if (!navigator.storage || !navigator.storage.persist) return;
       navigator.storage.persisted().then(function(p) {
@@ -969,10 +1039,12 @@
 
   // Safety net: persist the active workout the instant the app is backgrounded
   document.addEventListener('visibilitychange', () => {
+    if (!started) return;   // store app: the files aren't read yet, and "no workout" must not be saved over one
     if (document.visibilityState === 'hidden') persistWorkoutState();
     else {
       syncRestSounds();   // v0.66.2: the rest beeps, if the sound was paused
       if (Store.unsaved.has('activeWorkout')) persistWorkoutState();   // v0.61.3: back from making room?
+      if (Store.unsaved.has('phone')) Disk.retry();
       // v0.55: an app left open in the background still says welcome back.
       if (!document.getElementById('splash')) maybeShowWelcome();
     }
@@ -1022,7 +1094,7 @@
       // v0.61.8: the message comes first, and the rest waits until it's read.
       const open = () => {
         if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
-        else { maybeShowRelease(); maybeShowWelcome(); }   // v0.55: welcome waits for What's new, and so does a workout left open (v0.61.3)
+        else { maybeShowRelease(); maybeShowWelcome(); maybeAskPhoneBackup(); }   // v0.55: welcome waits for What's new, and so does a workout left open (v0.61.3)
       };
       if (Store.moved.length) tell('FORGE couldn\u2019t read some of your saved data', 'It kept a copy and set it aside. Back up data at the top of Settings now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.', open);
       else open();
@@ -1184,7 +1256,9 @@
         <h2 class="release-title" id="quiz-title">${st.title}</h2>
         <p class="quiz-sub">${st.sub}</p>
         ${viewPickerHtml()}
-        <button class="release-btn" id="view-go" onclick="FORGE.quizView()"><span id="view-go-name"></span> <i class="ti ti-arrow-right"></i></button>
+        <button class="release-btn" id="view-go" onclick="FORGE.quizView()"><span id="view-go-name"></span> <i class="ti ti-arrow-right"></i></button>${Disk.native ? `
+        <button class="action-btn quiz-own" id="have-forge" onclick="FORGE.haveForge()">I already use FORGE</button>
+        <input type="file" id="door-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this, true)">` : ''}
         <div class="quiz-foot"><span></span>${leave}</div>`;
     } else if (q.step < quizSteps().length && quizSteps()[q.step].about) {
       const st = quizSteps()[q.step];
@@ -1244,6 +1318,15 @@
     }
     el.innerHTML = `<div class="release-card quiz-card"><div class="quiz-dots">${dots}</div>${body}</div>`;
     openViewSlider();
+  }
+  // Store app: someone coming from the web version or the other kind of phone
+  // skips setup by opening their backup file.
+  function haveForge() {
+    askFirst({
+      title: 'Bring your workouts over', ok: 'Open the file', cancel: 'Back',
+      body: 'On your old phone, or in the web version, open Settings and tap Back up data. Save the file where this phone can get to it, then open it here.',
+      yes: () => { const box = document.getElementById('door-file'); if (box) box.click(); }
+    });
   }
   // The rest of setup shows in the view picked here. Saved with the program, so a
   // setup left halfway starts over from the default.
@@ -2078,6 +2161,7 @@
   }
 
   function registerSW() {
+    if (Disk.native) return;   // the store app's files are inside the app
     if ('serviceWorker' in navigator) {
       // v0.61.1: the saved copy opens first, and a new release downloads behind
       // it. Every file of this page has loaded by now, so the new release may
@@ -2111,15 +2195,12 @@
 
   function enterSandbox() {
     persistWorkoutState();   // capture a live workout in the real store first
-    const copy = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.indexOf('forge_') === 0) copy[k.slice(6)] = localStorage.getItem(k);
-    }
+    const copy = savedCopy();
     try { sessionStorage.setItem('forge_sandbox', JSON.stringify(copy)); }
     catch (e) { tell('Could not start the sandbox on this device'); return; }
     Sandbox.frozen = true;   // the reload below must not write anything
-    location.reload();
+    if (Disk.native) inTime(Disk.settled()).then(() => location.reload());   // nothing left halfway to the phone
+    else location.reload();
   }
 
   function exitSandbox() {
@@ -4271,7 +4352,7 @@
   // v0.61.1: a second tap this soon after a set was saved is the same tap, not
   // another set. Typing or stepping a number in between makes it a new one.
   const SAVE_TAP_MS = 500;
-  function sameTap() { return state.savedAt !== null && performance.now() - state.savedAt < SAVE_TAP_MS; }
+  function sameTap() { return state.savedAt !== null && performance.now() - state.savedAt < SAVE_TAP_MS || !!state.landing || !!state.saving; }
 
   // v0.61.1: an empty weight box on a loaded move asks for the weight instead
   // of logging 0. A typed 0 saves, and bodyweight moves never ask.
@@ -4396,11 +4477,9 @@
       if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
     }
 
-    renderExercise(document.getElementById('main-content'));
-    persistWorkoutState();
     // v0.55: suggest-down, after the render. Not over a PR celebration: a
     // record set is no time to suggest easing off (Neon review).
-    if (!celebrated) coachAfterSecondSet(ex, log, day.id);
+    keepThen(() => renderExercise(document.getElementById('main-content')), () => { if (!celebrated) coachAfterSecondSet(ex, log, day.id); });
   }
 
   function editSet(setIndex) {
@@ -4482,8 +4561,7 @@
 
     state.savedAt = performance.now();   // the button is Save set again under the same finger
     state.editingSetIndex = null;
-    renderExercise(document.getElementById('main-content'));
-    persistWorkoutState(); // without this, an edited set reverts if the tab is killed
+    keepThen(() => renderExercise(document.getElementById('main-content')));   // kept too: an edited set used to revert if the tab was killed
   }
 
   // v0.61.3: a set logged by mistake, taken out during the workout. Tap the
@@ -4618,8 +4696,18 @@
     stopTimer();
     stopStopwatch();
     state.editingSetIndex = null;
+    const before = ['logs', 'completedDays'].map(k => [k, Store.get(k)]);
     let saved = false;
     try { saved = saveWorkoutToStorage(at); } catch (e) { saved = false; }
+    if (!saved || !Disk.native || Sandbox.on) { finishSaved(saved); return; }
+    // Store app: finished only once the history is on the phone. If it can't be,
+    // the workout goes back to being open, as on a full phone in the browser.
+    inTime(Disk.settled(), WHOLE_MS).then(ok => {
+      if (!ok) before.forEach(([k, v]) => { if (v === null) Store.remove(k); else Store.set(k, v); });
+      finishSaved(ok);
+    });
+  }
+  function finishSaved(saved) {
     state.saving = false;
     if (!saved) {
       persistWorkoutState();
@@ -5131,6 +5219,7 @@
   function finishAndGoHome() {
     leaveRecap();
     renderTab('home');
+    maybeAskPhoneBackup();
   }
   function leaveRecap() {
     if (!document.getElementById('pr-overlay') || !document.getElementById('pr-overlay').classList.contains('active')) {
@@ -8168,7 +8257,8 @@
           <div class="settings-row"><span class="set-name">Your data</span><span class="settings-help backup-status${b.overdue ? ' overdue' : ''}">${last}</span></div>
           <button class="start-btn" id="backup-btn" onclick="FORGE.exportData()"><i class="ti ti-share"></i> Back up data</button>
           <div class="settings-help">Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.</div>
-          <button class="action-btn" onclick="document.getElementById('import-file').click()"><i class="ti ti-upload"></i> Restore from backup</button>
+          ${Disk.native ? `<button class="action-btn" id="moving-open" onclick="FORGE.openMoving()"><i class="ti ti-info-circle"></i> Changing phones?</button>
+          ` : ''}<button class="action-btn" onclick="document.getElementById('import-file').click()"><i class="ti ti-upload"></i> Restore from backup</button>
           <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)">
           ${Store.get('preRestore') ? `<button class="action-btn" id="undo-restore" onclick="FORGE.undoRestore()">
             <i class="ti ti-rotate-2"></i> Undo last restore
@@ -8176,7 +8266,7 @@
           <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(Store.get('preRestore').takenAt))}.</div>` : ''}
           <details class="set-more"${state.setMore ? ' open' : ''} ontoggle="FORGE.setMore(this.open)">
             <summary>What's in a backup <i class="ti ti-chevron-down"></i></summary>
-            <div class="settings-help">Your workouts and sets, records, calendar, exercise notes, the order of your workouts, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
+            <div class="settings-help">Your workouts and sets, a workout in progress, records, calendar, exercise notes, the order of your workouts, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
           </details>
         </div>
         ${folder('you', `
@@ -8364,8 +8454,13 @@
   // (Drive, Gmail, a text). Android refuses to share .json files, so the
   // shared copy is a .txt holding the same JSON; Import reads either.
   // Where sharing isn't available (most desktops) it downloads a .json.
+  // The file says what it is (backlog 114): when it was made and by what, and a
+  // format number, raised only when an older FORGE could misread the file.
+  const BACKUP_FORMAT = 1;
   function exportData() {
+    const live = Store.getActiveWorkout();
     const data = {
+      forgeBackup: { format: BACKUP_FORMAT, madeAt: new Date().toISOString(), app: APP_VERSION, from: ForgeDisk.platform },
       logs: Store.getLogs(),
       prs: Store.getPRs(),
       settings: Store.getSettings(),
@@ -8373,17 +8468,25 @@
       notes: Store.getNotes(),
       dayOrder: Store.getDayOrder()
     };
+    if (live && live.activeWorkoutLog) data.activeWorkout = live;   // the workout in progress moves too
     // v0.52: anything FORGE couldn't read and set aside goes along, untouched.
     const aside = {};
     try {
-      const keys = Sandbox.on ? Object.keys(Sandbox.data).map(k => 'forge_' + k) : Object.keys(localStorage);
-      keys.filter(k => /^forge_\w+_unreadable_\d+$/.test(k)).forEach(k => {
-        aside[k] = Sandbox.on ? Sandbox.data[k.slice(6)] : localStorage.getItem(k);
-      });
+      const all = Sandbox.on ? Sandbox.data : savedCopy();
+      Object.keys(all).filter(k => /^\w+_unreadable_\d+$/.test(k)).forEach(k => { aside['forge_' + k] = all[k]; });
+      if (Disk.native && !Sandbox.on) Object.assign(aside, Disk.aside());   // whole files, as base64
     } catch (e) {}
     if (Object.keys(aside).length) data.unreadable = aside;
     const json = JSON.stringify(data, null, 2);
     const stamp = todayLocal();
+
+    if (Disk.native) {
+      ForgeDisk.sendFile(`forge-backup-${stamp}.txt`, json, 'FORGE backup ' + stamp).then(how => {
+        if (how === 'done') markBackedUp();
+        else if (how === 'failed') tell('No backup was made', 'FORGE couldn\u2019t hand the file over. Free up some space on the phone and try again.');
+      });
+      return;
+    }
 
     let file = null;
     try { file = new File([json], `forge-backup-${stamp}.txt`, { type: 'text/plain' }); } catch (e) {}
@@ -8430,17 +8533,74 @@
   const BACKUP_DUE_DAYS = 14;
   const FIRST_BACKUP_GRACE = 7;
   function backupInfo() {
+    const nags = !Disk.native || phoneBackupOn() === false;
     const last = Store.get('lastBackup');
     const firsts = [];
     Object.values(Store.getLogs()).forEach(list => (list || []).forEach(l => { if (l && l.completedAt) firsts.push(l.completedAt); }));
     const hasData = firsts.length > 0;
     if (last) {
       const d = daysSince(last);
-      return { hasData, last, days: d, overdue: hasData && d >= BACKUP_DUE_DAYS };
+      return { hasData, last, days: d, overdue: hasData && nags && d >= BACKUP_DUE_DAYS };
     }
     const firstLog = firsts.sort()[0];
     return { hasData, last: null, days: null,
-             overdue: hasData && daysSince(firstLog) >= FIRST_BACKUP_GRACE };
+             overdue: hasData && nags && daysSince(firstLog) >= FIRST_BACKUP_GRACE };
+  }
+
+  // ===== STORE APP: IS THE PHONE'S OWN BACKUP ON? =====
+  // FORGE can't see that switch, so it asks once, after the third workout. On:
+  // no reminders. Off or not sure: they go on, because the file is then the only
+  // copy (Jonny, Dec 25). The answer stays with this phone: it is not in the
+  // backup file, so a phone filled from a file is asked again.
+  const PHONE_BACKUP_AFTER = 3;
+  // The makers' own help pages, read Dec 28, 2026.
+  function phoneBackupSteps() {
+    return ForgeDisk.platform === 'ios'
+      ? 'Settings, your name, iCloud, iCloud Backup. Back Up This iPhone should be on.'
+      : 'Settings, Google, All services, Backup. The switch should be on.';
+  }
+  function phoneBackupOn() { const a = Store.get('phoneBackup'); return a ? a.on === true : null; }
+  function setPhoneBackup(on) {
+    Store.set('phoneBackup', { on: on, at: new Date().toISOString() });
+    if (document.getElementById('moving-sheet')) openMoving();
+    if (state.currentTab === 'home' && !state.workoutActive) renderTab('home');
+    if (state.currentTab === 'settings') redrawSettingsInPlace();
+  }
+  function maybeAskPhoneBackup() {
+    if (!Disk.native || Sandbox.on || state.workoutActive || state.needsQuiz || asking || Store.get('phoneBackup')) return;
+    if (document.querySelector('.release-overlay')) return;
+    if (countWorkouts(Store.getLogs()).n < PHONE_BACKUP_AFTER) return;
+    askFirst({
+      title: 'Is your phone\u2019s own backup on?', ok: 'It\u2019s on', cancel: 'Off, or not sure',
+      body: `It brings your workouts back when you set up a new phone.\n\nTo check: ${phoneBackupSteps()}`,
+      yes: () => setPhoneBackup(true),
+      no: () => {
+        setPhoneBackup(false);
+        tell('FORGE will remind you to back up', 'Until it\u2019s on, a backup file is the only copy outside this phone. Once you turn it on, say so in Settings, under Changing phones.');
+      }
+    });
+  }
+
+  // Settings, Your data (store app): what comes along to a new phone, and how.
+  function openMoving() {
+    const on = phoneBackupOn();
+    const item = (h, t) => `<li><b>${h}</b><span>${t}</span></li>`;
+    document.getElementById('info-panel-content').innerHTML = `
+      <div class="legal" id="moving-sheet">
+        <div class="info-panel-title">Changing phones?</div>
+        <ul class="release-list legal-list">
+          ${item('Same kind of phone', 'Pick your old phone\u2019s backup while you set up the new one. FORGE and your workouts come back with it, as of the last backup.')}
+          ${item('Android to iPhone, or back', 'Only a backup file moves between them. Make it before you give up the old phone.')}
+          ${item('New phone already set up', 'Its own backup won\u2019t come back any more. Use a backup file.')}
+          ${item('With a file', 'Tap Back up data here and save the file. On the new phone, open FORGE and tap I already use FORGE on the first screen.')}
+        </ul>
+        <button class="start-btn" onclick="FORGE.exportData()"><i class="ti ti-share"></i> Back up data</button>
+        <div class="sheet-section-label">Your phone\u2019s own backup</div>
+        <div class="settings-help">To check: ${phoneBackupSteps()}</div>
+        <div class="settings-row"><span class="settings-k">It is</span>
+          <span class="fig-pick" id="phone-backup-pick">${pickBtn(on === true, 'FORGE.setPhoneBackup(true)', 'On')}${pickBtn(on === false, 'FORGE.setPhoneBackup(false)', 'Off')}</span></div>
+      </div>`;
+    showPanel('info-panel');
   }
 
   function agoText(days) {
@@ -8458,7 +8618,24 @@
     </button>`;
   }
 
-  function importData(input) {
+  // How many workouts, and the last one's day. For the question before a restore.
+  function countWorkouts(logs) {
+    let n = 0, last = 0;
+    Object.values(logs || {}).forEach(list => (list || []).forEach(e => {
+      if (!e) return;
+      n++;
+      last = Math.max(last, Date.parse(e.completedAt || e.date) || 0);
+    }));
+    return { n: n, last: last };
+  }
+  function countLine(c) {
+    if (!c.n) return 'no workouts';
+    const year = c.last && new Date(c.last).getFullYear() !== new Date().getFullYear() ? ', ' + new Date(c.last).getFullYear() : '';
+    return `${c.n} ${c.n === 1 ? 'workout' : 'workouts'}${c.last ? ', last on ' + histDate(c.last) + year : ''}`;
+  }
+
+  // door: opened from the first setup screen, on a phone with nothing to replace.
+  function importData(input, door) {
     const file = input.files[0];
     if (!file) return;
 
@@ -8469,10 +8646,21 @@
 
         // Validate structure (v0.52: every part is checked before anything
         // is written, so a bad file can't half-replace what's on the phone)
+        if (newerBackup(data)) {
+          tell('Update FORGE to use that file', 'A newer version of FORGE made it. Nothing was changed. Update FORGE, then restore it again.');
+          input.value = '';
+          return;
+        }
         const bad = backupProblem(data);
         if (bad) {
           tell('FORGE can\u2019t restore that file', 'It isn\u2019t a FORGE backup it can use (' + bad + '). Nothing was changed.');
           input.value = '';
+          return;
+        }
+
+        if (door) {
+          input.value = '';
+          restoreFrom(data, true);
           return;
         }
 
@@ -8486,7 +8674,7 @@
 
         askFirst({
           title: 'Restore from backup?', ok: 'Restore',
-          body: `This will replace your current: ${parts.join(', ')}.\n\nWhat's on the phone now is kept, and Undo last restore in Settings brings it back.`,
+          body: `${data.logs ? `This phone: ${countLine(countWorkouts(Store.getLogs()))}.\nThe file: ${countLine(countWorkouts(data.logs))}.\n\n` : ''}This will replace your current: ${parts.join(', ')}.${data.activeWorkout && state.workoutActive ? ' The workout in progress on this phone stays.' : ''}\n\nWhat's on the phone now is kept, and Undo last restore in Settings brings it back.`,
           yes: () => {
             try { restoreFrom(data); }
             catch (err) { tell('Could not read that file', 'Pick a FORGE backup (.txt or .json).'); }
@@ -8501,7 +8689,7 @@
   }
 
   // The restore itself, once the file is checked and the question answered.
-  function restoreFrom(data) {
+  function restoreFrom(data, door) {
     // The phone's own data, kept whole before the first write.
     const before = snapshotData();
     if (!Store.set('preRestore', before)) {
@@ -8541,6 +8729,11 @@
       state.distUnit = data.settings.distUnit === 'km' ? 'km' : 'mi';
       applyTheme();   // v0.66: the backup's look shows at once
     }
+    // The workout in progress comes along, unless this phone is in one.
+    if (data.activeWorkout && !state.workoutActive) {
+      ok.push(Store.set('activeWorkout', data.activeWorkout));
+      ok.push(Store.set('preRestore', Object.assign({}, before, { broughtLive: data.activeWorkout.workoutStartTime || true })));
+    }
     if (ok.some(x => !x)) throw new Error('write failed');   // before anything reads the half-written mix
 
     migrateSizeShift();   // a backup from before v0.33 carries the old size names
@@ -8556,21 +8749,48 @@
     restoreSecondRecords();
     migratePerHand();
     if (healed.length) rebuildRecords(healed, true);
+    if (data.activeWorkout && !state.workoutActive) restoreActiveWorkout();
     refreshCycle();
-    } catch (err) {
-      Store.remove('preRestore');   // frees the room the put-back needs; before is still in memory
-      const back = putBack(before);
-      if (!back) Store.set('preRestore', before);
-      tell('The restore didn\u2019t finish', back ? 'FORGE put back what was on the phone.'
-        : 'The phone is too full to put everything back. Free up some space, then tap Undo last restore in Settings.');
-      renderTab('settings');
+    } catch (err) { restoreFailed(before, data); return; }
+    if (!Disk.native || Sandbox.on) { restoreDone(door); return; }
+    // Store app: all of it is one write to the phone, so it is there whole or not at all.
+    inTime(Disk.settled(), WHOLE_MS).then(ok => { if (ok) restoreDone(door); else restoreFailed(before, data); });
+  }
+  function restoreFailed(before, data) {
+    Store.remove('preRestore');   // frees the room the put-back needs; before is still in memory
+    dropBroughtLive(data.activeWorkout && (data.activeWorkout.workoutStartTime || true));
+    const back = putBack(before);
+    if (!back) Store.set('preRestore', before);
+    tell('The restore didn\u2019t finish', back ? 'FORGE put back what was on the phone.'
+      : 'The phone is too full to put everything back. Free up some space, then tap Undo last restore in Settings.');
+    if (!state.needsQuiz) renderTab('settings');
+  }
+  function restoreDone(door) {
+    if (!door) {
+      tell('Data restored', 'What was in the backup is on this phone now.');
+      renderTab('home');
       return;
     }
-    tell('Data restored', 'What was in the backup is on this phone now.');
+    Store.remove('preRestore');   // an empty phone is nothing to go back to
+    // A file with no workouts and no program leaves setup where it was.
+    if (!isFreshPhone()) closeQuiz();
+    const c = countWorkouts(Store.getLogs());
+    tell('Your workouts are here', c.n ? `${countLine(c)}. Check that this matches your old phone before you stop using it.` : 'The file had no workouts in it, only settings.');
     renderTab('home');
+  }
+  // Takes away the open workout a restore brought in, and never one started since.
+  function dropBroughtLive(start) {
+    if (!start) return;
+    const live = Store.getActiveWorkout();
+    if (live && (live.workoutStartTime || true) === start) { Store.saveActiveWorkout(null); resetWorkoutState(); }
   }
 
   // ===== RESTORE SAFETY (v0.52) =====
+  // A backup from a FORGE newer than this one.
+  function newerBackup(data) {
+    const b = data && data.forgeBackup;
+    return !!(b && typeof b === 'object' && b.format > BACKUP_FORMAT);
+  }
   // What a restore would write, checked part by part. Returns a short reason,
   // or '' when the file is fine.
   function backupProblem(data) {
@@ -8592,6 +8812,10 @@
     if (data.settings != null && !isObj(data.settings)) return 'the settings are damaged';
     if (data.notes != null && (!isObj(data.notes) || Object.values(data.notes).some(t => typeof t !== 'string'))) return 'the exercise notes are damaged';
     if (data.dayOrder != null && (!isObj(data.dayOrder) || Object.values(data.dayOrder).some(o => !Array.isArray(o) || o.some(k => typeof k !== 'string')))) return 'the workout order is damaged';
+    if (data.activeWorkout != null) {
+      const w = data.activeWorkout, log = isObj(w) && w.activeWorkoutLog;
+      if (!isObj(log) || !Array.isArray(log.exercises) || log.exercises.some(x => !isObj(x) || !Array.isArray(x.sets))) return 'the workout in progress is damaged';
+    }
     if (data.completedDays != null) {
       if (!Array.isArray(data.completedDays) || data.completedDays.some(c => !isObj(c) || typeof c.date !== 'string')) return 'the calendar is damaged';
     }
@@ -8632,6 +8856,7 @@
     askFirst({
       title: 'Undo last restore?', body: 'This puts back what was on the phone before the last restore. What the restore brought in goes.', ok: 'Put it back',
       yes: () => {
+        dropBroughtLive(snap.broughtLive);
         if (!putBack(snap)) { tell('The phone is too full to put everything back', 'Free up some space and try again.'); renderTab('settings'); return; }
         Store.remove('preRestore');
         tell('Done', 'FORGE is back to how it was before the restore.');
@@ -8797,6 +9022,7 @@
     exportData,
     openLegal,
     openNote, saveNote,
+    haveForge, openMoving, setPhoneBackup,   // store app only
     clearData,
     clearToday,
     toggleFolder, paintLines, setMore: v => { state.setMore = v; },
@@ -8818,6 +9044,6 @@
   };
 
   // ===== BOOT =====
-  document.addEventListener('DOMContentLoaded', init);
+  document.addEventListener('DOMContentLoaded', () => { if (Disk.native) openPhone(); else init(); });
 
 })();

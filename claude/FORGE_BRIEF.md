@@ -114,6 +114,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 | `js/data.js` | `MOVES` (each exercise once: name, video, muscles, equipment), the library, cardio machines |
 | `js/tips.js` | `MOVE_TIPS` (one per move, same ids) and `BREATHING`, the How to breathe page (v0.68) |
 | `js/programs.js` | Program format, goals, quiz goals, warmups, the six presets, `buildProgram()` and `applyProgram()` |
+| `js/disk.js` | The one place saved data goes in and out: `localStorage` in the browser, files inside the store app. Read `claude/STORE_STORAGE.md` before changing it or the shape of anything saved |
 | `js/app.js` | Everything the app does: state, `Store` (most storage reads and writes; `programs.js` and the sandbox read localStorage directly), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |
 | `js/logo.js`, `*.png` icons, the logo shapes in `index.html` | The logo and its hammer swing (v0.62). Built by `claude/logo-src/build.py`, never hand-edited |
 | `figs/`, `js/figplay.js`, `js/figlist.js` | The figures (v0.69): videos and stills, the player, and the generated list of cue words and tempo |
