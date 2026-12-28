@@ -278,7 +278,7 @@
       const slot = e.added ? null : slots.find(p => p.key === e.key) || slots.find(p => p.ex.id === e.id);
       return (slot && slot.ex) || exDef(e.id) || {
         // An id the app no longer knows still gets a row, built from the log.
-        id: e.id, name: e.name || e.id || 'Exercise', sets: 1, reps: e.target || '-', rpe: '-', rest: 60, restLabel: '60 sec', weightMode: 'free', tip: '', video: ''
+        id: e.id, name: e.name || e.id || 'Exercise', sets: 1, reps: e.target || '-', rpe: '-', rest: 60, restLabel: '60 sec', weightMode: 'free', video: ''
       };
     });
   }
@@ -909,6 +909,10 @@
     if (lb > 0) { s.bodyWeight = lb; s.bwSet = true; }
     else { delete s.bodyWeight; delete s.bwSet; }
     state.bodyWeight = bwForMath(s);
+  }
+  // Said wherever a total leans on it: the Volume chart, and Load moved (v0.68).
+  function assumedBwNote(what) {
+    return `${what} counts your body weight as ${fmtLoad(shownW(BW_ASSUMED))} ${wUnit()}, because none ${bwGiven(Store.getSettings()) ? 'was set that day.' : 'is set. You can add yours in Settings, under You.'}`;
   }
   function bwShown(s) { return bwGiven(s) ? shownW(bwGiven(s)) : ''; }
   // A number box holding something that isn't a number reads as '' to a page.
@@ -1712,6 +1716,10 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.68', items: [
+      ['New tips for every move', 'Tips are now short numbered steps: Setup, The move and Common mistakes. Most moves also say how to make them easier or harder, and when to stop.'],
+      ['How to breathe', 'The top of every warm-up has a line on breathing. Tap it for the whole page. It is also in Settings, under Help and privacy.'],
+    ] },
     { id: 'v0.67.1', items: [
       ['Skip keeps your answers', 'Skip in the setup quiz keeps what you already answered. Skip right away and you start with two full-body days on machines and cables.'],
       ['Age and body weight are optional', 'Leave either one blank, in setup or in Settings. With no body weight, the recap leaves out the calorie estimate.'],
@@ -1998,7 +2006,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.67.1';
+  const APP_VERSION = 'v0.68';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3299,6 +3307,7 @@
       <div class="warmup-card ${typeClass}">
         <div class="warmup-title">${workout.warmup.name}</div>
         <div class="warmup-duration">${workout.warmup.duration}${workout.warmup.movements.some(m => typeof m === 'object') ? ' · tap a move to see it' : ''}</div>
+        <button class="warmup-movement tappable warmup-breathe" id="breathe-link" onclick="FORGE.openBreathing()"><span class="wm-text">${BREATHING.line} <u>${BREATHING.title}</u></span><i class="ti ti-chevron-right"></i></button>
         ${workout.warmup.movements.map((m, i) => typeof m === 'object'
           ? `<button class="warmup-movement tappable" onclick="FORGE.showWarmupInfo(${i})" aria-label="Show how: ${m.name}"><span class="wm-text">${m.text}</span><i class="ti ti-info-circle"></i></button>`
           : `<div class="warmup-movement">${m}</div>`).join('')}
@@ -4689,7 +4698,7 @@
     const rows = [], notDone = [], prRows = [];
     let missed = 0;   // v0.61.3: moves with no sets that weren't skipped on purpose
     let up = 0, level = 0, down = 0, prs = 0, sets = 0;
-    let loadNow = 0, loadCmpNow = 0, loadCmpThen = 0;
+    let loadNow = 0, loadCmpNow = 0, loadCmpThen = 0, loadAssumed = false;
 
     (entry.exercises || []).forEach(exLog => {
       const n = (exLog.sets || []).length;
@@ -4709,6 +4718,9 @@
       if (row.pr) prs++;
       const weighted = h.kind === 'load' || h.kind === 'added';
       if (weighted) loadNow += cur.vol;
+      // v0.68: dips and the like, done with no body weight set, count BW_ASSUMED.
+      // Logs from before v0.57 don't say which it was: a lifter who is 180 gets no note.
+      if (h.kind === 'added' && !(entry.bw > 0) && bwGiven(Store.getSettings()) !== BW_ASSUMED && exLog.sets.some(assumedBw)) loadAssumed = true;
 
       const before = h.sessions.filter(x => x.t < curT);
       // v0.57: the banner names each PR against the record it beat.
@@ -4748,7 +4760,14 @@
     const loadPct = loadCmpThen > 0 ? Math.round((loadCmpNow - loadCmpThen) / loadCmpThen * 100) : null;
     const planned = (entry.exercises || []).filter(e => !e.added || e.sets.length).length;
     return { day, metric, prevSame, rows, notDone, prRows, up, level, down, prs, sets,
-             moves: rows.length, planned, early: missed > 0, loadNow, loadPct };
+             moves: rows.length, planned, early: missed > 0, loadNow, loadPct, loadAssumed };
+  }
+
+  // A body weight set stores its whole load, so taking off what was added (or
+  // putting the assist back) leaves the body weight it was counted with.
+  function assumedBw(set) {
+    const x = readSetLb(set);
+    return (x.form === 'signed' || x.form === 'bw') && x.w > 0 && Math.abs(x.w - x.add - BW_ASSUMED) < 0.01;
   }
 
   // v0.61.8: push-ups and the like keep two records (v0.61.3). Once one has been
@@ -5042,6 +5061,7 @@
 
         <div class="rc-foot">
           ${r.loadNow > 0 && r.metric === 'volume' ? `<div><span>Load moved</span><span class="rc-fv">${r.loadNow.toLocaleString('en-US')} ${wUnit()}${r.loadPct ? ` <b class="${r.loadPct > 0 ? 'up' : 'down'}">${r.loadPct > 0 ? '↑' : '↓'} ${Math.abs(r.loadPct)}%</b>` : ''}</span></div>` : ''}
+          ${r.loadAssumed && r.loadNow > 0 && r.metric === 'volume' ? `<p class="rc-note" id="rc-bw-note">${assumedBwNote('Load moved')}</p>` : ''}
           ${kcal > 0 ? `<div class="rc-kcal"><span>Calories burned</span><span class="rc-fv">about ${kcal} cal <i class="rc-dim">· estimate</i></span></div>` : ''}
           <div><span>Time</span><span class="rc-fv">${mins} min${timeLine ? ` <i class="rc-dim">${timeLine}</i>` : ''}</span></div>
           ${past ? '' : `<div><span>Next up</span><span class="rc-fv">${next.name} · ${next.label}</span></div>`}
@@ -6591,7 +6611,7 @@
     let note = '';
     if (metric === 'volume' && h.kind === 'added') {
       note = bwGiven(Store.getSettings()) ? 'Volume here is your bodyweight minus the assist, times reps, so it drops when you lose weight even as the assist comes off.'
-        : `Volume here counts your body weight as ${fmtLoad(shownW(BW_ASSUMED))} ${wUnit()}, because none is set. You can add yours in Settings, under You.`;
+        : assumedBwNote('Volume here');
     } else if (metric === 'volume' && h.kind === 'load' && vis.some(s => s.sets.some(x => !x.load))) {
       note = 'Bodyweight sets count as zero load, so volume only sees the added weight.';
     }
@@ -7619,6 +7639,35 @@
       </div>`;
   }
 
+  // ===== TIPS AND HOW TO BREATHE (v0.68) =====
+  // The words are in js/tips.js, by move id; both pages use the same few parts.
+  const tipHead = t => `<div class="sheet-section-label tip-head">${t}</div>`;
+  // role: Safari stops calling a list a list once its own numbers are off.
+  const tipSteps = lines => `<ol class="tip-steps" role="list">${lines.map(x => `<li><span>${x}</span></li>`).join('')}</ol>`;
+  const tipNote = (label, rest) => `<div class="tip-note"><b>${label}</b> ${rest}</div>`;
+  function tipHtml(id) {
+    const t = MOVE_TIPS[id];
+    if (!t) return '<div class="info-panel-tip" id="tip-none">No tips for this move yet.</div>';
+    return tipHead('Setup') + tipSteps(t.setup) + tipHead('The move') + tipSteps(t.move) +
+      tipHead('Common mistakes') + tipSteps(t.mistakes.map(m => `<b>${m.name}:</b> ${m.fix}`)) +
+      t.notes.map(n => tipNote(n.label, n.text)).join('');
+  }
+
+  function openBreathing() {
+    const bullets = lines => `<ul class="tip-bullets">${lines.map(x => `<li>${x}</li>`).join('')}</ul>`;
+    const body = s => (s.steps ? tipSteps(s.steps) : '') +
+      (s.items ? bullets(s.items.map(x => `<b>${x.name}:</b> ${x.text}`)) : '') +
+      (s.bullets ? bullets(s.bullets) : '') +
+      [].concat(s.text || [], s.after || []).map(x => `<p>${x}</p>`).join('');
+    document.getElementById('info-panel-content').innerHTML = `
+      <div class="breathe" id="breathe-sheet">
+        <div class="info-panel-title">${BREATHING.title}</div>
+        <p class="breathe-lead">${BREATHING.lead}</p>
+        ${BREATHING.sections.map(s => s.box ? `<div class="tip-note"><b>${s.title}</b>${body(s)}</div>` : tipHead(s.title) + body(s)).join('')}
+      </div>`;
+    showPanel('info-panel');
+  }
+
   function showInfo() {
     const day = activeDay();
     const ex = activeExercises()[state.currentExerciseIndex];
@@ -7630,11 +7679,11 @@
       <div class="info-panel-title">${ex.fullName || ex.name}</div>
       <div id="info-figure"></div>
       ${attachmentHTML(ex.id)}
-      <div class="info-panel-tip">${ex.tip}</div>
+      ${tipHtml(ex.id)}
       ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:var(--t14);color:var(--amber-ink);margin-bottom:12px;" class="tip-role">${roleTag(ex)} ${ex.finisherProgression}</div>` : ''}
-      <button class="info-panel-video-btn" onclick="window.open('${ex.video}', '_blank')">
+      ${ex.video ? `<button class="info-panel-video-btn" onclick="window.open('${ex.video}', '_blank')">
         <i class="ti ti-player-play"></i> Watch demo video
-      </button>
+      </button>` : ''}
     `;
 
     // Animated figure in the day's colour. If there is no figure for this
@@ -7960,7 +8009,7 @@
     if (key === 'plan') { const c = programChoice(), p = PROGRAMS[c.id] || PROGRAMS['ph-ppl']; return `${p.title || p.name}, ${p.askDays && c.days ? c.days + ' days a week' : p.perWeek}`; }
     if (key === 'look') return `${viewSetting() === 'ez' ? 'EZ View' : 'Classic View'}, ${themeSetting()}, ${s.figure === 'female' ? 'female' : 'male'} figures`;
     if (key === 'rest') return [{ short: 'Short', recommended: 'Recommended', long: 'Long' }[restPreset()], restVolume() ? 'volume ' + restVolume() : 'silent', restVibrateOn() && 'vibrate', celebrationSoundOn() && 'PR sounds'].filter(Boolean).join(', ');   // a switch that is off is left out
-    if (key === 'about') return `Disclaimer, privacy, ${APP_VERSION}`;
+    if (key === 'about') return `Breathing, disclaimer, privacy, ${APP_VERSION}`;
     return 'Clear today, or everything';
   }
   function paintLines() {
@@ -8089,6 +8138,9 @@
             0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner; on iPhone the silent switch mutes them too.
           </div>`)}
         ${folder('about', `
+          <button class="action-btn" id="breathe-open" onclick="FORGE.openBreathing()">
+            <i class="ti ti-info-circle"></i> ${BREATHING.title}
+          </button>
           <button class="action-btn" id="legal-link" onclick="FORGE.openLegal()">
             <i class="ti ti-info-circle"></i> Disclaimer and privacy
           </button>
@@ -8621,6 +8673,7 @@
     finishAndGoHome, copyFeedbackAddress,
     showInfo,
     showWarmupInfo,
+    openBreathing,
     ackRelease,
     quizAbout,
     quizUnit,

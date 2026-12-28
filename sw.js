@@ -11,10 +11,10 @@
 //     until the open page has loaded (app.js then sends SKIP_WAITING) and takes
 //     over. The next open is the new release.
 //   - Old and new files never mix. A release's files come only from its own
-//     cache, and a page asks for its css and js by version (?v=92), so a page
+//     cache, and a page asks for its css and js by version (?v=93), so a page
 //     caught loading during a takeover still gets the version it started with.
 //     That is why the cache before this one is kept.
-const CACHE_VERSION = 'v92';
+const CACHE_VERSION = 'v93';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -37,6 +37,7 @@ const ASSETS = [
   './fonts/rubik-latin-variable.woff2',
   './js/config.js',
   './js/data.js',
+  './js/tips.js',
   './js/programs.js',
   './js/coach-text.js',
   './js/figures.js',

@@ -46,8 +46,8 @@ function load() {
   const ctx = { window: {} };
   vm.createContext(ctx);
   const root = path.join(__dirname, '..');
-  const src = ['js/config.js', 'js/data.js', 'js/programs.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
-  vm.runInContext(src + '\n;this.out = { MOVES, PROGRAMS };', ctx);
+  const src = ['js/config.js', 'js/data.js', 'js/tips.js', 'js/programs.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
+  vm.runInContext(src + '\n;this.out = { MOVES, MOVE_TIPS, PROGRAMS };', ctx);
   return ctx.out;
 }
 
@@ -74,15 +74,16 @@ test('Volume Push: Extended adds Machine Chest Press and Diamond Push-Ups (11 mo
 
 // ---- Tips ----
 test('every push-up move is incline-able and its tip says how', () => {
-  const { MOVES } = load();
+  const { MOVES, MOVE_TIPS } = load();
   const pushups = Object.entries(MOVES).filter(([, m]) => /push-?ups?\b/i.test(m.name));
   expect(pushups.map(([id]) => id).sort()).toEqual(['archer-pushup', 'diamond-pushup', 'explosive-pushup', 'pike-pushup', 'pushup']);
   for (const [id, m] of pushups) {
     expect(m.incline, id).toBe(true);
-    expect(m.tip, id).toContain('Too hard? Hands up on a bench, a box or anything sturdy (incline). Too easy? Feet up on a bench (decline). Pick Incline or Decline when you log the set.');
+    // v0.68: the notes under the steps say it, and which button to tap.
+    const note = l => (MOVE_TIPS[id].notes.find(n => n.label === l) || {}).text || '';
+    expect(note('Easier:'), id).toMatch(/hands on .*Pick Incline when you log the set\./);
+    expect(note('Harder:'), id).toMatch(/feet .*pick Decline when you log the set\./i);
   }
-  // Pike's old advice had it backwards (feet up makes them harder).
-  expect(MOVES['pike-pushup'].tip).not.toMatch(/elevate feet on a bench to reduce load/);
   // Only push-ups get the switch's flag.
   expect(Object.entries(MOVES).filter(([, m]) => m.incline).length).toBe(5);
 });

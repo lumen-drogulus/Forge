@@ -1,10 +1,10 @@
-# FORGE: current state (v0.67.1)
+# FORGE: current state (v0.68)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.67.1, cache v92). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 28, 2026 (v0.68, cache v93). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -84,9 +84,10 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 
 | File | What it is |
 |---|---|
-| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `programs.js`, `figures.js`, `moves.js`, `logo.js`, `app.js` |
+| `index.html` | Shell: splash, PR overlay, info and plate panels. Loads `config.js`, `data.js`, `tips.js`, `programs.js`, `coach-text.js`, `figures.js`, `moves.js`, `logo.js`, `app.js` |
 | `js/config.js` | Whose copy: `FORGE_CONFIG = { owner, halveDumbbellHistory?, feedbackEmail? (main only, v0.61.4) }` |
-| `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,040 lines |
+| `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,000 lines |
+| `js/tips.js` | `MOVE_TIPS`, one tip per move, and `BREATHING`, the How to breathe page (v0.68) |
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/app.js` | Everything the app does, about 4,850 lines |
 | `js/figures.js`, `js/moves.js` | Figure engine and figures. Built files |
@@ -180,7 +181,8 @@ Eight programs, all gym only. Day ids are unique across every program (logs and 
 ## data.js shape (v0.34, kb added v0.37, library v0.38, days moved out v0.42)
 
 ```
-MOVES = { [id]: { name, cats, equip, weightMode, video, tip, pair?, trackMode?, kb? } }   every move once
+MOVES = { [id]: { name, cats, equip, weightMode, video, pair?, trackMode?, kb? } }   every move once
+MOVE_TIPS = { [id]: { setup: [], move: [], mistakes: [ { name, fix } ], notes: [ { label, text } ] } }   js/tips.js (v0.68)
 FORGE_DATA = {
   programName,                                    (built from programs.js, v0.42)
   cycleDays: [ { id, name, type, label, color, code } ],
@@ -189,7 +191,7 @@ FORGE_DATA = {
   workouts: { [dayId]: { id, name, type, label, code?, goal,      (cycleDays, alternates, workouts built from programs.js, v0.42)
     minutesBySize: { light, normal, extended },
     warmup: { name, duration, movements: [ { name, fig, text } ] },
-    exercises: [ [id, { tier, sets, reps, rpe, rest, role, isPrimer?, isFinisher?, finisherProgression?, tip? }] ] } },
+    exercises: [ [id, { tier, sets, reps, rpe, rest, role, isPrimer?, isFinisher?, finisherProgression? }] ] } },
   library: [ [id, { tier, sets, reps, rpe, rest }] ],   moves on no day (v0.38)
   cardio: [ { id, name, trackMode: "cardio", dist: { label, unit }, level: { label, unit }, tip, ... } ],
   calculateE1RM(weight, reps)
@@ -200,7 +202,7 @@ At load, each day's list and the library are turned into full exercise objects b
 
 The library (v0.38): moves on no day's list but still in Add exercise (as More moves) and still readable in history and records. The numbers are what an added copy starts with. Holds the four neck moves. In `app.js`, `allMoveDefs()` returns every day's exercises then the library; every move lookup goes through it. A move removed from every day must go in the library, or it vanishes from Add and its history loses its definition.
 
-Edit a tip or video in `MOVES` and every day follows. A day may carry its own tip where the context differs: inverted rows on Calisthenics Pull and Full, assisted pistol squats on Calisthenics Legs (no rack in a no-gym session), suitcase carry on Kettlebell Full Body (use a bell).
+Edit a video in `MOVES`, or a tip in `MOVE_TIPS`, and every day follows. A day can't carry its own tip since v0.68; the four that did are gone.
 
 Same id, different numbers by day is normal: lateral raises 3 sets on Push A, 4 on Push B; swings 3 × 15 primer on Legs A, 4 × 15 main work on KB; dead bug 3 sets on Pull A and Back & Core, 2 on Calisthenics Push (until v0.57.3). An added move takes the first day's numbers.
 
@@ -641,6 +643,16 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.68 (tips in steps, How to breathe)
+
+- Tips are out of `MOVES`, the program slots and the figure source, and in `js/tips.js` by move id. The words are Jonny's approved text: change one there, and add one there with every new move (`tests/v068.spec.js` counts them). Plain text only. Cardio machines keep their one `tip` line in `data.js`.
+- Added: `tipHtml(id)`, `openBreathing()` (on FORGE), `assumedBwNote(what)`, `assumedBw(set)`. `showInfo()` draws `tipHtml()`; a move with no tip says "No tips for this move yet.", and one with no video has no video button.
+- `renderWarmup()` puts the breathing line first in the card. Settings, Help and privacy has the same page above Disclaimer and privacy.
+- Recap: `recapData()` gives `loadAssumed` when a dips-like move was done with no body weight set, and Load moved then says it counted 180 lb, in the words the Volume chart uses. A log with `bw`, or a lifter who is 180, gets no note.
+- The quiz's lb and kg buttons are at least 60 px wide, as in Settings.
+- Figure source: the ten old tips are out of `_moves_core.js` and the review gallery; the rebuilt drawings are the same byte for byte apart from those lines.
+- Tests: `tests/v068.spec.js`.
 
 ### v0.67.1 (three quiz fixes, body weight can be not set)
 

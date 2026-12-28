@@ -63,16 +63,7 @@ function V053(g) {
 }
 
 // v0.57.2 on purpose: Volume Push gets two Extended-only moves (v0.53 left it
-// with none, so Extended matched Normal), and every push-up tip says how to
-// make it easier (incline) or harder (decline). Pike's old "feet on a bench" was backwards.
-const INCLINE_LINE = 'Too hard? Hands up on a bench, a box or anything sturdy (incline). Too easy? Feet up on a bench (decline). Pick Incline or Decline when you log the set.';
-const TIP_FIXES = {
-  'explosive-pushup': ['Power intent, not grinding reps.', 'Power intent, not grinding reps. ' + INCLINE_LINE],
-  'pike-pushup': ['If too hard, elevate feet on a bench to reduce load.', INCLINE_LINE],
-  'pushup': ['Too easy? Elevate the feet. Too hard? Hands on a bench.', INCLINE_LINE],
-  'diamond-pushup': ['the whole way down.', 'the whole way down. ' + INCLINE_LINE],
-  'archer-pushup': ['the straight arm wants to collapse.', 'the straight arm wants to collapse. ' + INCLINE_LINE]
-};
+// with none, so Extended matched Normal).
 function V0572(g) {
   const w = g.workouts;
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -82,10 +73,6 @@ function V0572(g) {
   const diamond = Object.assign(clone(find('diamond-pushup')), { tier: 3, sets: 3, reps: '8-15', rpe: '9', rest: 45, restLabel: '45 sec' });
   w['push-b'].exercises.push(press, diamond);
   w['push-b'].minutesBySize.extended = 102;
-  all().forEach(e => {
-    const fix = TIP_FIXES[e.id];
-    if (fix && typeof e.tip === 'string' && e.tip.includes(fix[0])) e.tip = e.tip.replace(fix[0], fix[1]);
-  });
   return g;
 }
 
@@ -115,21 +102,20 @@ function V06110(g) {
   return g;
 }
 
-// v0.66.2: a set of carries is both sides, and the tip says so.
-function V0662(g) {
-  Object.values(g.workouts).forEach(d => d.exercises.forEach(e => {
-    if (e.id === 'suitcase-carry') e.tip = e.tip.replace('Switch hands each set.', 'Walk one side, then switch hands: that\u2019s one set.');
-  }));
+// v0.68: tips moved to js/tips.js, one per move, so no exercise carries one. Cardio
+// keeps its line.
+function V068(g) {
+  [].concat(...Object.values(g.workouts).map(d => d.exercises), g.library).forEach(e => { delete e.tip; });
   return g;
 }
 
-test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3, v0.61.10 and v0.66.2 changes', () => {
+test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3, v0.61.10 and v0.68 changes', () => {
   const { FORGE_DATA } = load();
   // v0.43 added allDays and program (lookups for other programs' days), and
   // workouts carries the other programs' days after PH-PPL's own.
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
-  const golden = V0662(V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8')))))));
+  const golden = V068(V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8')))))));
   delete golden.sheetsWebhookUrl; delete golden.sheetsViewUrl;   // the Google Sheets addresses, gone since v0.61.9
   const built = strip(data);
   const own = Object.keys(golden.workouts);

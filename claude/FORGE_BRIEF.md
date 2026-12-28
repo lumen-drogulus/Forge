@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 28, 2026 · v0.67.1 (three small quiz fixes, cache v92) is built; the phone checks for v0.66.2 and v0.67 are open
+Last updated: December 28, 2026 · v0.68 (new tips for every move, the How to breathe page, cache v93) is built; the phone checks for v0.66.2 and v0.67.1 are open
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -76,6 +76,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 28, v0.66.2): rest beeps line up again after another app paused the sound, or are dropped if the rest is over. "Want to ease in?" never asks after set 1: only after working set 2, when both sets were 2 or more reps under the bottom of the range ("below range"). The usual back-off weight waits for that too. The plateau pop-up needs reps down two sessions in a row at one weight; three steady sessions in range get a nudge up instead ("add nudge"): one more rep, the next weight, or stay. One-sided moves say "each leg" or "each side" in full; a "One set = both legs" line was tried and dropped ("it's redundant"). "Rest" and its time never split across two lines. These replace the first-set rule of Dec 19 and 20 and the three-session stall of Dec 18.
 - Settings in folders (Dec 28, v0.67), from Jonny's approved mockup: Back up, Restore and the last backup date always open at the top; then You, Units and plates, Plan, Look, Rest and sound, Help and privacy, one open at a time; Start over alone at the bottom. Clear all data is now Erase everything and start over, and its first pop-up offers "Back up first", which erases nothing; the second "Really?" stays. The next workout is off this page. "See FORGE as a new user" is out of normal Settings; "Start as a new user" stays in the sandbox box.
 - Quiz fixes for the testers using it now (Dec 28, v0.67.1), not the new quiz, which still waits: Skip keeps every answer already given and fills the rest with 3 days, New to it and General fitness, so skipping at once lands on Full Body Restart and never opens on a barbell squat day (this replaces Full Body 3 as the Skip program). Age and body weight may be left blank, in the quiz and in Settings. Blank means not set and is never saved as 0 or 180. New to it reads "Just starting, or under a year in".
+- New tips (Dec 28, v0.68), a rewrite he asked for before the new figures go in: Setup, The move and Common mistakes in short numbered steps, then notes (easier, harder, stop if). Plain words, the same tip on every plan, layout approved from a mockup. Breathing is not in the tips, "because it effects every exercise": one line on top of every warm-up opens one How to breathe page, which is also in Settings, Help and privacy.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
 - One link for everyone (Dec 25): "We are no longer updating the other copies." Everyone uses the main link. This replaces the rule that one copy waited for its own go.
@@ -108,7 +109,8 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 |---|---|
 | `index.html` | Page shell: splash, panels; loads the scripts below |
 | `js/config.js` | The owner's name and the switch for the web testers' feedback button |
-| `js/data.js` | `MOVES` (each exercise once: name, tip, video, muscles, equipment), the library, cardio machines |
+| `js/data.js` | `MOVES` (each exercise once: name, video, muscles, equipment), the library, cardio machines |
+| `js/tips.js` | `MOVE_TIPS` (one per move, same ids) and `BREATHING`, the How to breathe page (v0.68) |
 | `js/programs.js` | Program format, goals, quiz goals, warmups, the six presets, `buildProgram()` and `applyProgram()` |
 | `js/app.js` | Everything the app does: state, `Store` (most storage reads and writes; `programs.js` and the sandbox read localStorage directly), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |
 | `js/logo.js`, `*.png` icons, the logo shapes in `index.html` | The logo and its hammer swing (v0.62). Built by `claude/logo-src/build.py`, never hand-edited |
