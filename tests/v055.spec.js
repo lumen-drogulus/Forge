@@ -189,12 +189,13 @@ test('3: without 2.5s the calculator offers no 2.5 lb plate, and dumbbells still
 });
 
 // ---- Backlog 13: suggest down after a short first set ----
-test('13: a short first set offers lighter, one less set or the plan; Drop to opens set 2 lighter', async ({ page }) => {
+test('13: two short sets offer lighter, one less set or the plan; Drop to opens set 3 lighter', async ({ page }) => {
   await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
   await open(page, 'push-a', BENCH[1]);
   await saveSet(page, 3);
+  await saveSet(page, 3);
   const pop = page.locator('#coach-down-overlay');
-  await expect(pop).toContainText('3 of 5 at 185 lb');
+  await expect(pop).toContainText('3 reps on both sets at 185 lb');
   await expect(page.locator('#coach-down-lighter')).toContainText('Drop to 175 lb');   // the loadable weight below 185
   await expect(page.locator('#coach-down-sets')).toContainText('Do 3 sets, not 4');
   await expect(page.locator('#coach-down-reps')).toHaveCount(0);   // aiming for 5 is the plan itself
@@ -209,26 +210,29 @@ test('13: a short first set offers lighter, one less set or the plan; Drop to op
 test('13: Keep the plan changes nothing; one less set takes a slot off today only', async ({ page }) => {
   await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
   await open(page, 'push-a', BENCH[1]);
-  await saveSet(page, 4);
+  await saveSet(page, 3);
+  await saveSet(page, 3);
   await page.locator('#coach-down-keep').click();
   await expect(page.locator('#weight-input')).toHaveValue('185');
-  await expect(page.locator('.save-sub')).toHaveText('2 / 4');
+  await expect(page.locator('.save-sub')).toHaveText('3 / 4');
 
   await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
   await open(page, 'push-a', BENCH[1]);
-  await saveSet(page, 4);
+  await saveSet(page, 3);
+  await saveSet(page, 3);
   await page.locator('#coach-down-sets').click();
-  await expect(page.locator('.save-sub')).toHaveText('2 / 3');
+  await expect(page.locator('.save-sub')).toHaveText('3 / 3');
 });
 
-test('13: fewer reps aims one above the short set, at least the bottom of the range', async ({ page }) => {
+test('13: fewer reps aims for the bottom of the range', async ({ page }) => {
   await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', sets(30, [14, 14, 13])]]) });
   await open(page, 'pull-b', HAMMER[1]);
   await expect(page.locator('#reps-input')).toHaveValue('14');
   await saveSet(page, 10);
+  await saveSet(page, 10);
   await expect(page.locator('#coach-down-reps')).toContainText('Aim for 12 reps');
   await expect(page.locator('#coach-down-lighter')).toContainText('lighter dumbbells');
-  await expect(page.locator('#coach-down-sets')).toContainText('Do 2 sets, not 3');   // offered from 3 sets up
+  await expect(page.locator('#coach-down-sets')).toHaveCount(0);   // v0.66.2: two are done, so "2 sets, not 3" says nothing
   await page.locator('#coach-down-reps').click();
   await expect(page.locator('#reps-input')).toHaveValue('12');
   await expect(page.locator('#weight-input')).toHaveValue('30');
@@ -284,10 +288,11 @@ test('8: on a higher range, dips at body weight offer one more rep instead', asy
   await expect(page.locator('#reps-input')).toHaveValue('13');
 });
 
-test('8: a short first set of weighted dips offers less added weight', async ({ page }) => {
+test('8: two short sets of weighted dips offer less added weight', async ({ page }) => {
   await seeded(page, { logs: history('push-a', ...DIPS, [[2, '6-8', [dip(25, 8), dip(25, 7), dip(25, 7)]]]) });
   await open(page, 'push-a', DIPS[1]);
-  await saveSet(page, 5);
+  await saveSet(page, 4);
+  await saveSet(page, 4);
   await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW+20 lb');
   await page.locator('#coach-down-lighter').click();
   await expect(page.locator('#weight-input')).toHaveValue('20');
@@ -298,7 +303,11 @@ test('Neon: every set at the top of the range is no plateau, even short of the p
   const three = sets(185, [5, 5, 5]);
   await seeded(page, { logs: history('push-a', ...BENCH, [[7, '5', three], [5, '5', three], [2, '5', three]]) });
   await open(page, 'push-a', BENCH[1]);
-  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+  // v0.66.2: three steady sessions in range get the nudge up, and no rep is left to add.
+  await expect(page.locator('#coach-overlay')).toContainText('You own this weight');
+  await expect(page.locator('#coach-yes')).toContainText('Go to 195 lb');
+  await expect(page.locator('#coach-weight')).toHaveCount(0);
+  await page.locator('#coach-no').click();
   await expect(page.locator('#weight-input')).toHaveValue('185');
 });
 
@@ -344,17 +353,19 @@ test('the privacy list names age now that the app stores it', async ({ page }) =
 // A record already on the phone, as there would be after a real 185 x 5, so
 // the 185 x 3 after a warm-up isn't a new record (a record skips the pop-up).
 const BENCH_PR = JSON.stringify({ 'bb-flat-bench': { name: 'Barbell Flat Bench Press', mode: 'weight', weight: 185, entered: 185, weightMode: 'free', reps: 5, e1rm: 216, date: ago(2), prVersion: 3 } });
-test('v0.55.1: a lighter first set is a warm-up and asks nothing; the first set at the planned weight is checked', async ({ page }) => {
+test('v0.55.1: a lighter first set is a warm-up and asks nothing; the first two sets at the planned weight are checked', async ({ page }) => {
   await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]), raw: { forge_prs: BENCH_PR } });
   await open(page, 'push-a', BENCH[1]);
   await saveSet(page, 3, 135);   // Jonny's case: lighter weight and fewer reps
   await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
-  // The first working set (at the planned weight) is the one checked: short, so now it asks.
+  // The first two working sets (at the planned weight) are the ones checked.
   await saveSet(page, 3, 185);
-  await expect(page.locator('#coach-down-overlay')).toContainText('3 of 5 at 185 lb');
+  await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+  await saveSet(page, 3, 185);
+  await expect(page.locator('#coach-down-overlay')).toContainText('3 reps on both sets at 185 lb');
   await page.locator('#coach-down-lighter').click();
   await expect(page.locator('#weight-input')).toHaveValue('175');   // the set after it opens lighter
-  // Past the first working set, nothing asks again.
+  // Past the second working set, nothing asks again.
   await saveSet(page, 2, 175);
   await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
 });
@@ -372,10 +383,12 @@ test('v0.55.1: less than one plate step lighter still counts as the planned weig
   await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
   await open(page, 'push-a', BENCH[1]);
   await saveSet(page, 3, 180);
+  await saveSet(page, 3, 180);
   await expect(page.locator('#coach-down-overlay')).toBeVisible();
   // One full step lighter (175) is a warm-up.
   await seeded(page, { logs: history('push-a', ...BENCH, [[2, '5', sets(185, [5, 5, 5, 4])]]) });
   await open(page, 'push-a', BENCH[1]);
+  await saveSet(page, 3, 175);
   await saveSet(page, 3, 175);
   await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
 });
@@ -384,9 +397,11 @@ test('v0.55.1: a lighter warm-up set on dumbbells asks nothing; the planned weig
   await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', sets(30, [14, 14, 13])]]) });
   await open(page, 'pull-b', HAMMER[1]);
   await saveSet(page, 10, 25);
+  await saveSet(page, 10, 25);
   await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
   await seeded(page, { logs: history('pull-b', ...HAMMER, [[2, '12-15', sets(30, [14, 14, 13])]]) });
   await open(page, 'pull-b', HAMMER[1]);
+  await saveSet(page, 10, 30);
   await saveSet(page, 10, 30);
   await expect(page.locator('#coach-down-overlay')).toBeVisible();
 });

@@ -250,7 +250,7 @@ test('the same move twice in a day: each keeps its own sets and its own plan', a
   const list = await live(page);
   expect(list.filter(e => e.id === 'bb-flat-bench').map(e => [e.key, e.sets.length])).toEqual([['bb-flat-bench', 0], ['bb-flat-bench#2', 1]]);
   await rowOf(page, 'live', 'bb-flat-bench#2').locator('.wo-item-name').click();
-  await expect(page.locator('.exercise-params')).toContainText('2 sets · 15-20 reps');
+  await expect(page.locator('.exercise-params')).toContainText(/2\ssets\s· 15-\u2060?20\sreps/);
 });
 
 test('a number typed and not saved yet never turns up on another move', async ({ page }) => {

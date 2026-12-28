@@ -72,26 +72,29 @@ test('pull-ups at 40 assist then three at 60 open on 40, and set 2 stays there',
   await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
 });
 
-test('the back-off weight is offered only once the target reps are missed, on set 1 or later', async ({ page }) => {
+test('the back-off weight is offered after set 2, once both sets missed by 2 or more (v0.66.2)', async ({ page }) => {
   const logs = pullups([9, '5-6', jonny(5)], [6, '5-6', jonny(5)], [3, '5-6', jonny(5)]);
   await seeded(page, logs);
   await open(page, 'pull-a', PULL[1]);
   await saveSet(page, 5);
   await saveSet(page, 3);
   const pop = page.locator('#coach-down-overlay');
-  await expect(pop).toContainText('Set 2');
-  await expect(pop).toContainText('3 of 5 at BW−40 lb');
+  await expect(pop).toHaveCount(0);   // set 1 got there
+  await saveSet(page, 3);
+  await expect(pop).toHaveCount(0);
+
+  await seeded(page, logs);
+  await open(page, 'pull-a', PULL[1]);
+  await saveSet(page, 3);
+  await expect(pop).toHaveCount(0);
+  await saveSet(page, 3);
+  await expect(pop).toContainText('Two sets in');
+  await expect(pop).toContainText('3 reps on both sets at BW−40 lb. The goal is 5 to 6.');
   await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW−60 lb');
   await expect(page.locator('#coach-down-lighter')).toContainText('more assist');
   await page.locator('#coach-down-lighter').click();
   await expect(page.locator('#weight-input')).toHaveValue('60');
   await expect(page.locator('#bw-readout')).toContainText(/BW . 60/);
-
-  await seeded(page, logs);
-  await open(page, 'pull-a', PULL[1]);
-  await saveSet(page, 3);
-  await expect(pop).toContainText('First set');
-  await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW−60 lb');
 });
 
 test('one weak day all at 60 still opens on 40; two in three ease it to 60', async ({ page }) => {
@@ -149,6 +152,7 @@ test('a barbell works the same: 185 then three at 165 opens on 185, steps to 195
   await page.locator('#coach-no').click();
   await expect(page.locator('#weight-input')).toHaveValue('185');
   await saveSet(page, 3);
+  await saveSet(page, 3);
   await expect(page.locator('#coach-down-lighter')).toContainText('Drop to 165 lb');
 });
 
@@ -184,7 +188,7 @@ test('a new weight held for most sets isn\'t pulled back, and an accepted rebuil
   await expect(page.locator('#weight-input')).toHaveValue('165');
 });
 
-test('three sessions stuck on the top set offer a rebuild; a second set there is a gain', async ({ page }) => {
+test('a top set down two sessions in a row offers a rebuild; a second set there is a gain', async ({ page }) => {
   // A move that runs a range on this day, so 6 of 5-8 is neither a miss nor the top.
   const day = (...top) => rows(set, [...top.map(r => [185, r]), [165, 8], [165, 8]]);
   const run = async logs => {
@@ -192,11 +196,11 @@ test('three sessions stuck on the top set offer a rebuild; a second set there is
     await page.evaluate(() => { FORGE_DATA.workouts['push-a'].exercises.find(e => e.id === 'bb-flat-bench').reps = '5-8'; });
     await open(page, 'push-a', BENCH[1]);
   };
-  await run(bench([9, '5-8', day(6)], [6, '5-8', day(6)], [3, '5-8', day(6)]));
-  await expect(page.locator('#coach-overlay')).toContainText('Three sessions at 185 lb');
-  await run(bench([9, '5-8', day(6)], [6, '5-8', day(6)], [3, '5-8', day(6, 5)]));
+  await run(bench([9, '5-8', day(7)], [6, '5-8', day(6)], [3, '5-8', day(5)]));
+  await expect(page.locator('#coach-overlay')).toContainText('Barbell Flat Bench Press at 185 lb: 7 reps, then 6, then 5.');
+  await run(bench([9, '5-8', day(7)], [6, '5-8', day(6)], [3, '5-8', day(6, 5)]));
   await expect(page.locator('#weight-input')).toHaveValue('185');
-  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+  await expect(page.locator('#coach-overlay')).not.toContainText('Rebuild');
 });
 
 test('kg: 85 then 75s opens on 85 kg', async ({ page }) => {
@@ -210,14 +214,19 @@ test('kg: 85 then 75s opens on 85 kg', async ({ page }) => {
 });
 
 // ---- Found by the Neon code review ----
-test('Neon: set 1 inside the range asks nothing, so a miss on set 2 still gets the back-off', async ({ page }) => {
+test('Neon: a set inside the range, even under last time, asks nothing; two well under it get the back-off (v0.66.2)', async ({ page }) => {
   const day = rows(pull, [[-40, 8], [-60, 8], [-60, 8], [-60, 8]]);
   await seeded(page, pullups([6, '6-10', day], [3, '6-10', day]));
   await page.evaluate(() => { FORGE_DATA.workouts['pull-a'].exercises.find(e => e.id === 'weighted-pullup').reps = '6-10'; });
   await open(page, 'pull-a', PULL[1]);
   await expect(page.locator('#reps-input')).toHaveValue('8');
   await saveSet(page, 7);
+  await saveSet(page, 6);
   await expect(page.locator('#coach-down-overlay')).toHaveCount(0);
+  await seeded(page, pullups([6, '6-10', day], [3, '6-10', day]));
+  await page.evaluate(() => { FORGE_DATA.workouts['pull-a'].exercises.find(e => e.id === 'weighted-pullup').reps = '6-10'; });
+  await open(page, 'pull-a', PULL[1]);
+  await saveSet(page, 4);
   await saveSet(page, 4);
   await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW\u221260 lb');
 });
@@ -236,6 +245,7 @@ test('Neon: a heavier try that failed neither moves the opener nor hides the ste
 test('Neon: right after a step up, a miss still offers the usual back-off weight', async ({ page }) => {
   await seeded(page, pullups([9, '5-6', jonny(6)], [6, '5-6', jonny(6)], [3, '5-6', rows(pull, [[-35, 5], [-60, 5], [-60, 5], [-60, 5]]), { coached: { kind: 'up', w: -35 } }]));
   await open(page, 'pull-a', PULL[1]);
+  await saveSet(page, 3);
   await saveSet(page, 3);
   await expect(page.locator('#coach-down-lighter')).toContainText('Drop to BW\u221260 lb');
 });

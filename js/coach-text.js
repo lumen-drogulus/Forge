@@ -21,7 +21,7 @@ const COACH_TEXT = {
     tag: 'Welcome back',
     title: 'Good to see you',
     body1: 'Coming back is the hardest rep there is, and you just did it.',
-    body2: 'Your weights are right where you left them. Start there. If a first set feels heavy, you\u2019ll get the option to ease in.',
+    body2: 'Your weights are right where you left them. Start there. If your first two sets come up short, you\u2019ll get the option to ease in.',
     next: (day, min) => `Up next \u00b7 ${day}${min ? ` \u00b7 ~${min} min` : ''}`,
     go: 'Let\u2019s go'
   },
@@ -37,13 +37,12 @@ const COACH_TEXT = {
     keepSub: 'The time away isn\u2019t counted'
   },
 
-  // ----- 2. First set missed: suggest down -----
+  // ----- 2. Two working sets well short: suggest down (v0.66.2) -----
   down: {
-    tag: 'First set',
-    tagLater: (n) => `Set ${n}`,   // v0.60: a later set at the top weight
+    tag: 'Two sets in',
     title: 'Want to ease in?',
-    body: (got, target, weight) => `${got} of ${target} at ${weight}. Some days the bar is just heavier. Pick one for the rest of this exercise, or keep going as planned.`,
-    bodyBw: (got, target) => `${got} of ${target} reps. Some days are just heavier. Pick one for the rest of this exercise, or keep going as planned.`,
+    // a, b: the reps of both sets. weight: '' on body weight. bar: a barbell move.
+    body: (a, b, lo, hi, weight, bar) => `${a === b ? `${a} reps on both sets` : `${a} and ${b} reps`}${weight ? ` at ${weight}` : ''}. The goal is ${hi > lo ? `${lo} to ${hi}` : lo}. Some days ${weight ? `the ${bar ? 'bar' : 'weight'} is` : 'are'} just heavier. Pick one for the rest of this exercise, or keep going as planned.`,
     lighter: (to) => `Drop to ${to}`,
     // kind: 'bar', 'dumbbells', 'added' or 'assist' (dips, pull-ups) or anything else
     lighterSub: (target, kind) => `Same ${target} reps, ${kind === 'bar' ? 'lighter bar' : kind === 'dumbbells' ? 'lighter dumbbells' : kind === 'added' ? 'less added weight' : kind === 'assist' ? 'more assist' : 'lighter weight'}`,
@@ -82,14 +81,23 @@ const COACH_TEXT = {
     noStrength: 'Stay at bodyweight'
   },
 
-  // ----- 4. Three sessions stuck: suggest a rebuild -----
+  // ----- 4. Reps down two sessions in a row: suggest a rebuild (v0.66.2) -----
   deload: {
     tag: 'Plateau',
     title: 'Every lifter hits one',
-    body: (weight) => `Three sessions at ${weight} without adding a rep. That\u2019s a plateau, not a setback, and it has a known fix.`,
+    body: (name, weight, t, sets) => `${name} at ${weight}: ${t[0]} reps, then ${t[1]}, then ${t[2]}${sets > 1 ? ` across ${sets} sets` : ''}. That\u2019s down two sessions in a row, and it has a known fix.`,
     why: (weight) => `A short step back lets you recover, clean up your reps and come at ${weight} fresh. It\u2019s the standard way through a stall.`,
-    note: 'About 10% lighter. You climb back from there, one step at a time.',
+    note: (less) => `That\u2019s ${less} lighter. You climb back from there, one step at a time.`,
     yes: (to) => `Rebuild from ${to}`,
+    no: (from) => `Stay at ${from}`
+  },
+
+  // ----- 5. Three steady sessions in range: suggest a little more (v0.66.2) -----
+  steady: {
+    tag: 'Ready for more',
+    title: 'You own this weight',
+    body: (name, weight, reps) => `${name}: ${weight} for ${reps.join(', ')}, and steady three sessions running. Ask for a little more.`,
+    aim: (reps, everySet) => everySet ? `Aim for ${reps} on every set` : `Aim for ${reps} reps`,
     no: (from) => `Stay at ${from}`
   },
 

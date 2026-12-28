@@ -42,7 +42,7 @@ const carrySets = (page, id) => page.evaluate(i =>
 test('a carry set is a timed walk: weight and seconds, no reps', async ({ page }) => {
   await seeded(page, false);
   await openCarry(page, 'Farmer Carry');
-  await expect(page.locator('.exercise-params')).toContainText('30-60s');
+  await expect(page.locator('.exercise-params')).toContainText(/30-\u2060?60s/);   // \u2060: v0.66.2 keeps a range on one line
   await expect(page.locator('#reps-input')).toHaveCount(0);
   await expect(page.locator('#weight-input')).toBeVisible();
   await expect(page.locator('#seconds-row')).toBeHidden();             // no time until it's timed
