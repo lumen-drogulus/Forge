@@ -477,7 +477,7 @@
       <div class="sheet-note" id="add-empty" hidden>Nothing matches.</div>
     `;
     renderAddList();
-    showPanel('info-panel');
+    showPanel('info-panel', activeDay());
   }
 
   function filterAdd(q) {
@@ -1846,6 +1846,10 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.69.4', items: [
+      ['Colors that match', 'The check mark on your workout pick, Done in Change order and Save note now take the color of that workout.'],
+      ['Small phones', 'The buttons under a long message are full size again.'],
+    ] },
     { id: 'v0.69.3', items: [
       ['Workouts are safer', 'With FORGE open twice on one phone, like the app and a browser tab, one could erase the workout in the other. Fixed. Undo last restore now goes away once you finish a workout, so it can\u2019t take that workout with it.'],
       ['Fairer coaching', 'After time off, FORGE waits for one session at your old weight before it suggests more. The plateau pop-up stays quiet while every set is in range, and never suggests a big drop.'],
@@ -2155,7 +2159,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.69.3';
+  const APP_VERSION = 'v0.69.4';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2308,8 +2312,15 @@
   // Every close routes through history.back() so the two paths cannot disagree.
   let panelPushed = false;
 
-  function showPanel(panelId) {
+  // day: the workout the sheet belongs to, for its color. Set on every open: one
+  // sheet box serves them all, and it kept the last color it was given (v0.69.4).
+  // A closed sheet is only slid off the screen, so it is inert too, or a screen
+  // reader and the Tab key still reach its buttons (v0.69.4).
+  function showPanel(panelId, day) {
     const panel = document.getElementById(panelId);
+    panel.classList.remove('power', 'hypertrophy', 'calisthenics', 'core', 'kettlebell');
+    if (day) panel.classList.add(toneClass(day));
+    panel.removeAttribute('inert');
     // v0.64: a sheet opens at its top, not where a longer one before it was left.
     if (!panel.classList.contains('open')) panel.scrollTop = 0;
     panel.classList.add('open');
@@ -2326,6 +2337,7 @@
     [info, plate].forEach(p => {
       if (!p) return;
       p.classList.remove('open');
+      p.setAttribute('inert', '');
       settleSheet(p);          // from where a swipe left it, it slides the rest of the way out
     });
     const bd = document.getElementById('info-backdrop');
@@ -2803,7 +2815,7 @@
       ${days.map(d => row(d, from(d))).join('')}` : '';
       }).join('')}
     `;
-    showPanel('info-panel');
+    showPanel('info-panel', current);
   }
 
   // ===== CHANGE ORDER (v0.66) =====
@@ -2820,7 +2832,7 @@
     state.gripOpen = null;
     state.moves = [];
     renderOrderSheet();
-    showPanel('info-panel');
+    showPanel('info-panel', selectedDay());
   }
 
   function renderOrderSheet() {
@@ -3315,7 +3327,7 @@
       </button>
       <button class="start-cancel" onclick="FORGE.dismissPanel()">Cancel</button>
     `;
-    showPanel('info-panel');
+    showPanel('info-panel', day);
   }
 
   // Changing size inside the sheet saves it like the Home picker does,
@@ -3870,7 +3882,7 @@
           <div class="stat-value ${t ? (t.direction === 'up' ? 'trend-up' : t.direction === 'down' ? 'trend-down' : '') : ''}">${t ? t.value : '—'}</div>
           <div class="stat-detail">${t ? t.detail : (tr.has ? 'Need 2+ sessions' : 'No data')}</div>`;
       return tr.has
-        ? `<button class="stat-card stat-tap" onclick="FORGE.openHistory('${ex.id}')" aria-label="Trend. Open ${ex.name} history">${inner}</button>`
+        ? `<button class="stat-card stat-tap" onclick="FORGE.openHistory('${ex.id}', true)" aria-label="Trend. Open ${ex.name} history">${inner}</button>`
         : `<div class="stat-card">${inner}</div>`;
     };
 
@@ -6937,12 +6949,13 @@
       </div>`;
   }
 
-  function openHistory(exerciseId) {
+  // today: opened from an exercise, so it takes that workout's color.
+  function openHistory(exerciseId, today) {
     if (!exerciseId) return;
     state.hist = { id: exerciseId, sel: null };
     if (window.ForgeFigures) window.ForgeFigures.stopAll();
     renderHistory();
-    showPanel('info-panel');
+    showPanel('info-panel', today ? activeDay() : null);
     const panel = document.getElementById('info-panel');
     if (panel) panel.scrollTop = 0;
   }
@@ -8005,7 +8018,6 @@
     const day = activeDay();
     const ex = activeExercises()[state.currentExerciseIndex];
 
-    const panel = document.getElementById('info-panel');
     const content = document.getElementById('info-panel-content');
 
     content.innerHTML = `
@@ -8021,15 +8033,13 @@
 
     // The figure in the day's colour (js/figplay.js). With none for this
     // exercise, or no signal and none saved, the tip stands alone.
-    panel.classList.remove('power', 'hypertrophy', 'calisthenics', 'core', 'kettlebell');
-    panel.classList.add(toneClass(day));
     const slot = document.getElementById('info-figure');
     const Figs = window.ForgeFigures;
     if (Figs) Figs.stopAll();
     const fig = Figs && Figs.has(ex.id) ? Figs.mount(slot, ex.id, figOpts(day, ex.fullName || ex.name)) : null;
     if (!fig && slot) slot.remove();
 
-    showPanel('info-panel');
+    showPanel('info-panel', day);
   }
 
   // ===== PINNED NOTE (v0.62) =====
@@ -8070,7 +8080,7 @@
     box.dataset.id = ex.id;
     // One line on screen, so Enter saves instead of starting a new one.
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveNote(); } });
-    showPanel('info-panel');
+    showPanel('info-panel', activeDay());
     box.focus({ preventScroll: true });
     box.setSelectionRange(note.length, note.length);
   }
@@ -8097,7 +8107,6 @@
     const m = workout.warmup.movements[i];
     if (!m || typeof m !== 'object') return;
 
-    const panel = document.getElementById('info-panel');
     const content = document.getElementById('info-panel-content');
     const figs = [].concat(m.fig || []);
     content.innerHTML = `
@@ -8106,8 +8115,6 @@
       <div class="info-panel-tip">${m.text}</div>
     `;
 
-    panel.classList.remove('power', 'hypertrophy', 'calisthenics', 'core', 'kettlebell');
-    panel.classList.add(toneClass(day));
     const Figs = window.ForgeFigures;
     if (Figs) Figs.stopAll();
     figs.forEach((f, k) => {
@@ -8116,7 +8123,7 @@
       if (!fig && slot) slot.remove();
     });
 
-    showPanel('info-panel');
+    showPanel('info-panel', day);
   }
 
   function closeInfoPanel() {

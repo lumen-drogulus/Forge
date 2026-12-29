@@ -1,8 +1,8 @@
-# FORGE: current state (v0.69.3)
+# FORGE: current state (v0.69.4)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.69.3, cache v98). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 29, 2026 (v0.69.4, cache v99). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -650,6 +650,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.69.4 (fix release, five small leftovers)
+
+- `showPanel(panelId, day)`: `day` is the workout the sheet belongs to, and the sheet takes its color on every open. With no day it has none (the default amber). There is one sheet box for every sheet, and before this it kept the last color Tips had given it: the check mark in Today's workout could be blue on an amber day. `openHistory(id, true)` is the one from an exercise. A new sheet that belongs to a workout passes its day; don't set a color class on the panel by hand.
+- `.info-panel .release-btn` is `var(--acc)`: Done in Home's Change order, and Save note, were amber on every day in Classic View. The coaching pop-ups and What's new keep amber.
+- Both sheets carry `inert` in index.html. `showPanel()` takes it off and `hidePanels()` puts it back, so a closed sheet, which is only slid off the screen, is out of reach for a screen reader and the Tab key. Put the cursor in a box only after `showPanel()`: focus does nothing in an inert sheet. An iPhone before iOS 15.5 ignores `inert` and stays as it was.
+- `.coach-card > *` doesn't shrink: at 320 x 568 the buttons of the longest pop-up were squeezed to about 35 px in EZ View. Now the card scrolls.
+- The goal lines of Power and Hypertrophy days have a colon, no em dash. A dash alone in a stat card or a table still means "nothing yet". The install name in `manifest.json` has an em dash too and was left alone: since Chrome 144 a changed name shows up as an app update to review on phones that have FORGE installed.
+- Tests: `tests/v0694.spec.js`. The ones with "(browser)" in the title need a real browser.
 
 ### v0.69.3 (fix release, the five worst finds of an outside review)
 

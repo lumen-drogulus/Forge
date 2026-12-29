@@ -35,7 +35,7 @@ FORGE has one layout painted two ways (v0.65). Classic View is the default. EZ V
 | Rest, and pages with no workout | grey #8A9099 |
 
 - Color only where something is happening: today, the live set, the timer, the main button, the pick that is on.
-- A part takes its color from the workout it belongs to (`--acc`), never a fixed amber.
+- A part takes its color from the workout it belongs to (`--acc`), never a fixed amber. A slide-up sheet gets it from `showPanel(id, day)`, and its filled button follows (v0.69.4).
 - Text in a day color uses the `-ink` shade and outlines use the `-line` shade. Text on a filled day color is near black.
 - Muscle highlights in the figures use the day's color.
 

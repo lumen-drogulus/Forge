@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 28, 2026 · v0.69.3 (five fixes from an outside review, cache v98) is built
+Last updated: December 29, 2026 · v0.69.4 (five small leftovers, cache v99) is built
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -82,6 +82,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 28, v0.69.1), from an iPhone check: the opening strike keeps its full length on a slow phone, a figure the phone holds back says TAP TO PLAY where it can be read, and on an iPhone's home screen the tabs are at the bottom ("These should get locked to the bottom"). The look of the strike is unchanged.
 - Fix release (Dec 28, v0.69.2): the feedback email called an iPhone an iPad. An Apple phone that says it is a Mac is told apart by its screen size now, and the email says "iPhone or iPad" when the size can't settle it.
 - Fix release (Dec 28, v0.69.3), the five worst finds of an outside review, Jonny: "all 5". Undo last restore goes away once a new workout is finished. A second open copy of FORGE can't erase or roll back a workout. No step up on the first time back after 10 days or more off, until one session at the old weight. The plateau pop-up stays quiet while every set is in range, which narrows the v0.66.2 rule. A barbell move under the bar's weight goes up 5 lb (2.5 kg) at a time. Part of it he had only in the review's page, not in the question he answered: a rebuild more than 15% lighter is offered as fewer reps at the same weight instead.
+- Fix release (Dec 29, v0.69.4), five small leftovers: a slide-up sheet always takes the color of its workout, and so do Done in Change order and Save note; long pop-ups keep their buttons full size on a very small phone; no em dash in the goal lines; a closed sheet is out of reach for a screen reader.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
 - One link for everyone (Dec 25): "We are no longer updating the other copies." Everyone uses the main link. This replaces the rule that one copy waited for its own go.
