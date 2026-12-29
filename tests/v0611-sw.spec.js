@@ -102,7 +102,7 @@ test('3: a page caught loading while a new release takes over gets the files it 
   const third = worker(swOf(NOW + 2), stores, Object.assign(files, release(NOW + 2)), net);
   await third.install();
   await third.activate();
-  expect(Object.keys(stores).sort()).toEqual([`forge-v${NOW + 1}`, `forge-v${NOW + 2}`]);
+  expect(Object.keys(stores).sort()).toEqual([`forge-v${NOW + 1}`, `forge-v${NOW + 2}`].sort());   // as text, v100 sorts before v99
 });
 
 test("3: a release installs past the browser's cache, and not from another release's page", async () => {

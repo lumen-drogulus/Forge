@@ -367,7 +367,7 @@ test('29: no screen tells you to delete a workout', () => {
 });
 
 // ---- v0.52.1: found testing v0.52 live ----
-test('50: a workout saved, then reopened after a crash, still saves only once', async ({ page }) => {
+test('50: a workout saved, then put back as open by a crash, is over and stays saved once', async ({ page }) => {
   await seeded(page);
   await start(page);
   await logBench(page);
@@ -386,12 +386,10 @@ test('50: a workout saved, then reopened after a crash, still saves only once', 
   }, inFlight);
   await page.reload();
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
-  await page.locator('.resume-card').click();
-  await page.locator('.back-btn').first().click();
-  await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
-  await sayYes(page);
-  await expect(page.locator('.recap')).toBeVisible();
-  await page.locator('.complete-btn').click();
+  // v0.69.3: it opened as still in progress, and sets added to it were lost at Complete.
+  await expect(page.locator('.resume-card')).toHaveCount(0);
+  await expect(page.locator('.start-btn').first()).toBeVisible();
+  expect(await read(page, 'activeWorkout')).toBeNull();
   expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
 });
 

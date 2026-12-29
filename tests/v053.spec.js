@@ -171,18 +171,18 @@ test('stall: only two sessions, or a weight change inside the three, is not a st
   await expect(page.locator('#prog-note')).toContainText('Beat it');
 });
 
-test('stall: a small lift always drops at least one 5 lb step (20 to 15)', async ({ page }) => {
-  const at = (...reps) => reps.map(r => [20, r]);   // v0.66.2: down twice, not flat
-  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(13, 13, 13, 12)], [5, '12-15', at(13, 13, 12, 12)], [2, '12-15', at(13, 12, 12, 12)]]) });
+test('stall: a small lift drops one 5 lb step while that is 15% or less (35 to 30)', async ({ page }) => {
+  const at = (...reps) => reps.map(r => [35, r]);   // v0.66.2: down twice, not flat
+  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(13, 13, 13, 12)], [5, '12-15', at(13, 13, 12, 12)], [2, '12-15', at(13, 12, 12, 11)]]) });   // v0.69.3: down twice and now under the range
   await open(page, 'push-b', RAISE[1]);
-  await take(page, 'Rebuild from 15 lb', '20');
-  await expect(page.locator('#weight-input')).toHaveValue('15');   // 20 × 0.9 = 18 rounds back to 20, so one step down
+  await take(page, 'Rebuild from 30 lb', '35');
+  await expect(page.locator('#weight-input')).toHaveValue('30');   // 35 × 0.9 = 31.5, nearest 30
   await expect(page.locator('#reps-input')).toHaveValue('12');
 });
 
 test('stall: 17.5 lb drops to 15', async ({ page }) => {
   const at = (...reps) => reps.map(r => [17.5, r]);
-  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(13, 13, 13, 12)], [5, '12-15', at(13, 13, 12, 12)], [2, '12-15', at(13, 12, 12, 12)]]) });
+  await seeded(page, { logs: history('push-b', ...RAISE, [[7, '12-15', at(13, 13, 13, 12)], [5, '12-15', at(13, 13, 12, 12)], [2, '12-15', at(13, 12, 12, 11)]]) });
   await open(page, 'push-b', RAISE[1]);
   await take(page, 'Rebuild from 15 lb', '17.5');
   await expect(page.locator('#weight-input')).toHaveValue('15');
@@ -304,18 +304,18 @@ test('stall: logs from before v0.52 (no range saved) still count', async ({ page
   await take(page, 'Rebuild from 165 lb', '185');
 });
 
-test('stall: odd weights drop to the step mark just below (14 to 10, 10 lb on kg to 2.5)', async ({ page }) => {
+test('stall: odd weights drop to the step mark just below (22 to 20, 11 kg to 10)', async ({ page }) => {
   const at = (w, ...reps) => reps.map(r => [w, r]);
-  const fall = w => [[7, '12-15', at(w, 13, 13, 13, 13)], [5, '12-15', at(w, 13, 13, 13, 12)], [2, '12-15', at(w, 13, 13, 12, 12)]];
-  await seeded(page, { logs: history('push-b', ...RAISE, fall(14)) });
+  const fall = w => [[7, '12-15', at(w, 13, 13, 13, 13)], [5, '12-15', at(w, 13, 13, 13, 12)], [2, '12-15', at(w, 13, 13, 12, 11)]];
+  await seeded(page, { logs: history('push-b', ...RAISE, fall(22)) });
   await open(page, 'push-b', RAISE[1]);
-  await take(page, 'Rebuild from 10 lb', '14');
-  await expect(page.locator('#weight-input')).toHaveValue('10');
+  await take(page, 'Rebuild from 20 lb', '22');
+  await expect(page.locator('#weight-input')).toHaveValue('20');
 
-  await seeded(page, { logs: history('push-b', ...RAISE, fall(10)), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
+  await seeded(page, { logs: history('push-b', ...RAISE, fall(11 * 2.20462262185)), settings: Object.assign({}, PPL, { weightUnit: 'kg' }) });
   await open(page, 'push-b', RAISE[1]);
-  await take(page, 'Rebuild from 2.5 kg');
-  await expect(page.locator('#weight-input')).toHaveValue('2.5');   // 4.5 kg: 5 rounds up, so the mark below
+  await take(page, 'Rebuild from 10 kg', '11');
+  await expect(page.locator('#weight-input')).toHaveValue('10');
 });
 
 test('stall: bodyweight moves never deload', async ({ page }) => {
