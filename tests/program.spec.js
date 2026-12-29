@@ -109,13 +109,19 @@ function V068(g) {
   return g;
 }
 
-test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3, v0.61.10 and v0.68 changes', () => {
+// v0.69.4: a colon where a day's goal had an em dash.
+function V0694(g) {
+  Object.values(g.workouts).forEach(w => { w.goal = w.goal.replace(/^(Strength|Volume) \u2014 /, '$1: '); });
+  return g;
+}
+
+test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3, v0.61.10, v0.68 and v0.69.4 changes', () => {
   const { FORGE_DATA } = load();
   // v0.43 added allDays and program (lookups for other programs' days), and
   // workouts carries the other programs' days after PH-PPL's own.
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
-  const golden = V068(V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8')))))));
+  const golden = V0694(V068(V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'))))))));
   delete golden.sheetsWebhookUrl; delete golden.sheetsViewUrl;   // the Google Sheets addresses, gone since v0.61.9
   const built = strip(data);
   const own = Object.keys(golden.workouts);
