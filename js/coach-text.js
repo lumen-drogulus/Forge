@@ -144,7 +144,7 @@ const COACH_TEXT = {
 
     subject: (day, version) => `FORGE feedback: ${day} (${version})`,
     intro: 'One line each is plenty, and "nothing" is a fine answer.',
-    // phone: 'iPhone', 'iPad', 'Android', or '' when the app can't tell.
+    // phone: 'iPhone', 'iPad', 'iPhone or iPad', 'Android', or '' when the app can't tell.
     questions: (phone) => [
       phone ? `FORGE detected that your phone is an ${phone}. Is that correct, and which model is it?`
             : 'Which phone do you have, iPhone or Android, and which model is it?',

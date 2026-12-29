@@ -2047,7 +2047,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.69.1';
+  const APP_VERSION = 'v0.69.2';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -4999,11 +4999,19 @@
   }
   // Only what a web page can really tell. No model and no system version: iPhone
   // never gives the model, and both now report a made-up version.
+  // An iPad says it is a Mac with a touch screen, and so does an iPhone when
+  // Safari asks for the desktop site (v0.69.2). Then only the screen's short side
+  // tells them apart: iPhones stop at 466 (the Duo's outside screen), iPads start
+  // at 744. Between the two (the Duo's inside screen is about 669, and an iPad in
+  // Private Browsing can give its window for its screen) FORGE names both.
   function phoneKind() {
     const ua = navigator.userAgent || '';
     if (/iPhone|iPod/.test(ua)) return 'iPhone';
-    // An iPad says it is a Mac; only the touch screen gives it away.
-    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+    if (/iPad/.test(ua)) return 'iPad';
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) {
+      const short = Math.min(screen.width, screen.height);
+      return short >= 744 ? 'iPad' : short > 0 && short <= 500 ? 'iPhone' : 'iPhone or iPad';
+    }
     return /Android/.test(ua) ? 'Android' : '';
   }
   function feedbackMail(r, entry) {

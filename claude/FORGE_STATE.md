@@ -1,8 +1,8 @@
-# FORGE: current state (v0.69.1)
+# FORGE: current state (v0.69.2)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 28, 2026 (v0.69.1, cache v96). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 28, 2026 (v0.69.2, cache v97). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -648,6 +648,14 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.69.2 (fix release, the wrong phone in the feedback email)
+
+- Why: the feedback email from an iPhone said "your phone is an iPad". `phoneKind()` took every Mac with a touch screen for an iPad, and an iPhone in Safari sends the same when it asks for the desktop site. Proven by test: that input gave that sentence. Inferred: that the phone was asking for the desktop site.
+- Now the short side of the screen decides, but only for a "Mac" with touch: 744 or more is an iPad (the iPad mini is the smallest), 500 or less is an iPhone (the widest are 440, and 466 for the iPhone Duo's outside screen). Anything between, or no size, says "iPhone or iPad". The Duo's inside screen is about 669 (WebKit's table for Safari 27.1), and with fingerprinting protection on an iPad can give its window's size as its screen.
+- Known limit: an iPad in a very narrow window with that protection on would be called an iPhone.
+- No other code asks which phone it is by the browser's name. No What's new note: only the email changed.
+- Tests: `tests/v0692.spec.js`, and the iPad test in `tests/v0614.spec.js` has an iPad's screen now.
+
 ### v0.69.1 (fix release, second iPhone check)
 
 - Why: on an iPhone the opening strike looked rushed, with Low Power Mode on and off, and choppy with it on; Tips was checked in Safari's Reader by accident, which shows the page's text and a video it can't load; and on the home screen there was a gap under the tabs.
@@ -864,7 +872,7 @@ Notes:
 - `feedbackHtml(r, entry)`: a block over Done on the recap of the workout just finished, ended early included. Never on a recap opened from the calendar. `feedbackMail()` builds the mailto link; the tap is a plain link, no script. FORGE sends nothing itself.
 - Switch: `FORGE_CONFIG.feedbackEmail`, read by `feedbackTo()`. Blank or missing means no block and no What's new note. When web testing ends, blank it and bump the cache as for any release.
 - Words and questions: `COACH_TEXT.feedback`. They match the welcome email's; change both together. Plain keyboard characters only in the email, and the whole link under 2,000 characters (tests/v0614.spec.js).
-- `phoneKind()` says iPhone, iPad, Android or nothing. The model is asked for: an iPhone never tells a page, and both systems now report a made-up version, so no version is filled in.
+- `phoneKind()` says iPhone, iPad, iPhone or iPad (v0.69.2), Android or nothing. The model is asked for: an iPhone never tells a page, and both systems now report a made-up version, so no version is filled in.
 - Line breaks are CR LF, the standard for mailto. Apple's forums have reports of Mail showing them as `<BR>` on iOS 14.6 to 15.6; nothing newer found. Check on a real iPhone.
 - `copyFeedbackAddress()`: Copy for a phone where the tap opens nothing. If the phone refuses, the address is left selected and the button says Hold to copy.
 
