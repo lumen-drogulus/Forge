@@ -653,7 +653,7 @@ Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTe
 - Why: the feedback email from an iPhone said "your phone is an iPad". `phoneKind()` took every Mac with a touch screen for an iPad, and an iPhone in Safari sends the same when it asks for the desktop site. Proven by test: that input gave that sentence. Inferred: that the phone was asking for the desktop site.
 - Now the short side of the screen decides, but only for a "Mac" with touch: 744 or more is an iPad (the iPad mini is the smallest), 500 or less is an iPhone (the widest are 440, and 466 for the iPhone Duo's outside screen). Anything between, or no size, says "iPhone or iPad". The Duo's inside screen is about 669 (WebKit's table for Safari 27.1), and with fingerprinting protection on an iPad can give its window's size as its screen.
 - Known limit: an iPad in a very narrow window with that protection on would be called an iPhone.
-- No other code asks which phone it is by the browser's name. No What's new note: only the email changed.
+- No other code asks which phone it is by the browser's name. The What's new note is one line: `tests/backup.spec.js` fails on a version without one.
 - Tests: `tests/v0692.spec.js`, and the iPad test in `tests/v0614.spec.js` has an iPad's screen now.
 
 ### v0.69.1 (fix release, second iPhone check)
