@@ -30,7 +30,7 @@ test('Start workout is in the pinned strip and the sizes sit above the list', as
   await expect(page.locator('#main-content .start-btn')).toHaveCount(0);
   const order = await page.evaluate(() => [...document.getElementById('main-content').children].map(n => n.className.split(' ')[0]));
   expect(order.indexOf('size-picker')).toBeGreaterThan(-1);
-  expect(order.indexOf('size-picker')).toBe(order.indexOf('move-table') - 1);
+  expect(order.indexOf('size-picker')).toBe(order.indexOf('move-table') - 2);   // the line on swapping is between them (v0.70)
   await page.locator('#main-content .size-btn', { hasText: 'Light' }).click();
   await expect(page.locator('#main-content .size-btn.active')).toContainText('Light');
   await expect(page.locator('.start-btn')).toHaveCount(1);

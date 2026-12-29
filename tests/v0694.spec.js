@@ -202,5 +202,5 @@ test('focus can\u2019t land in a closed sheet, and can in an open one (browser)'
   await page.locator('#note-save').click();
   await expect(page.locator('#ex-note')).toContainText('Seat 3');
   await expect(sheet(page)).not.toHaveClass(/open/);               // it closes a moment after the tap
-  expect(await reach('#note-save')).toBe(false);
+  await expect.poll(() => reach('#note-save')).toBe(false);        // the browser lets go of the button at its next frame
 });

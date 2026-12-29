@@ -71,7 +71,22 @@ async function fetchDay(ids, opts = {}) {
       } catch (e) { if (navigator.onLine === false) return n; }
     }
   }
+  if (mine === turn) try { if (!(await box.match(urlOf(`${SWAP_PICS.file}-${v}.webp`)))) await get(`${SWAP_PICS.file}-${v}.webp`, 30000); } catch (e) {}
   return n;
+}
+
+// The small pictures beside the moves in the swap list (v0.70), one file for each
+// look (SWAP_PICS in js/swaps.js), kept like the figures. Hands back its address.
+let sheet = { v: '', url: '' };
+async function pictures(opts = {}) {
+  const v = look(opts);
+  if (sheet.v === v) return sheet.url;
+  const blob = await get(`${SWAP_PICS.file}-${v}.webp`, 15000);
+  if (sheet.v !== v) {
+    if (sheet.url) URL.revokeObjectURL(sheet.url);
+    sheet = { v: v, url: URL.createObjectURL(blob) };
+  }
+  return sheet.url;
 }
 
 // ----- One figure -----
@@ -262,7 +277,7 @@ function wake() { if (!raf) raf = requestAnimationFrame(tick); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) live.forEach(c => c.see(c.visible)); });
 
 window.ForgeFigures = {
-  mount, fetchDay,
+  mount, fetchDay, pictures,
   stopAll: () => live.forEach(c => c.stop()),
   has: id => Object.prototype.hasOwnProperty.call(FIG_LIST, id),
   _live: live
