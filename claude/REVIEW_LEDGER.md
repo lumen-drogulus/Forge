@@ -187,3 +187,17 @@ Source: the diff of the quiz fixes, low thinking, $0.12. Points 112 to 121 are t
 |---|---|---|---|---|---|
 | 122 | A body weight emptied in Settings but not saved comes back after a unit change | Agree. It stays emptied now, and nothing is saved until Save | Small | done (v0.67.1) | |
 | 123 | Letters in an empty number box in Settings don't show Save | Agree. They count as typed now, and Save asks for a real number | Small | done (v0.67.1) | |
+
+## Fable review of v0.69.1 (Dec 28, 2026)
+
+Source: a read of the whole app by Fable 5.2, points 124 to 150, each checked against the code afterwards. Only the ones Jonny has ruled on are here; the rest are in his backlog. The page he read numbers them differently, so its number is in brackets.
+
+| # | Point (short) | Claude's take | Weight | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 124 | Undo last restore wipes every workout logged since the restore (1) | Agree, reproduced in a test | Data loss | done (v0.69.3) | Dec 28: "all 5" |
+| 125 | An idle second copy of FORGE erases the open workout, or puts an older version back (2) | Agree, reproduced | Data loss | done (v0.69.3) | Dec 28: "all 5" |
+| 126 | A finished workout comes back as open from the second copy, and sets added to it are dropped (2) | Agree, reproduced | Data loss | done (v0.69.3) | Dec 28: "all 5" |
+| 129 | "Time to add weight" on the first set back after weeks away (3) | Agree, reproduced | Wrong coaching | done (v0.69.3) | Dec 28: "all 5". No weight cut for time off still stands |
+| 130 | The plateau pop-up fires on one rep less a session with every set in range, and asks for half the weight on light moves (4) | Agree, reproduced | Wrong coaching | done (v0.69.3) | Dec 28: "all 5". Narrows 88. Fewer reps in place of a drop over 15% was on the page, not in the question |
+| 131 | A barbell move under 45 lb jumps straight to the bar (5) | Agree, reproduced | Wrong coaching | done (v0.69.3) | Dec 28: "all 5" |
+| 150 | Save settings in a second copy undoes a switch to kg (2) | Agree, reproduced | Small | done (v0.69.3) | Dec 28: "all 5" |

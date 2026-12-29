@@ -28,6 +28,8 @@ Each file starts with one readable line: the format number, a save number, when,
 6. After Save set, the workout reaches the phone before the screen moves on. If it can't, the Not saved line shows and the workout carries on.
 7. A restore is one write: all of it lands, or none.
 
+**Two open copies (v0.69.3)** can only happen in the browser. `Store.seen` and `takeNewer()` guard against it there, and `Store.raw()` reads through `Disk`. In the store app `takeNewer()` does nothing and `endedWorkout` is not written. A finished workout found open at launch is closed by `restoreActiveWorkout()`, in both versions.
+
 **When saved data changes shape:** raise `FORMAT`, add a step to `UPGRADES` (it gets one file's data and says which file), and add a test. Never rewrite old data in place without a new format number: the spare copy is only made when the number changes.
 
 **The backup file** has a number of its own, `BACKUP_FORMAT` in `js/app.js`. Raise it only when an older FORGE could misread the file. New extra parts don't need it.
@@ -47,7 +49,7 @@ They reuse the app's own parts, and were looked at in all four looks on Dec 28 (
 - **Android:** back up only the folder `forge/` (domain `file`), in both rule files (`dataExtractionRules` for Android 12 and up, `fullBackupContent` below it), so browser leftovers don't count toward the size limit. Set `restoreAnyVersion`, which rule 3 makes safe.
 - **Privacy page:** the lines on where data lives, where the app loads from and how to delete it describe the web version. They have to change in the same release, and mention the copy in the person's own Google or iCloud account.
 - **The web version needs this too:** the backup file with its date, number and open workout is made in the web version, so this has to ship there before people move over.
-- Bump `CACHE_VERSION` and `?v=` again if another release took v98 first.
+- Bump `CACHE_VERSION` and `?v=` again if another release took v99 first.
 
 ## What only a real phone can prove
 

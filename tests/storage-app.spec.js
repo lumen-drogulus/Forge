@@ -109,6 +109,39 @@ test('the app dies after a finished workout is saved and before it is cleared: i
   await expect.poll(async () => { const p = await onPhone(page); return [count(p), !!p.activeWorkout]; }).toEqual([2, false]);
 });
 
+test('a finished workout that was open again with sets done since stays open, and Complete adds them once', async ({ page }) => {
+  const done = Date.now() - 36e5, began = done - 36e5;
+  const sets = [Object.assign(benchSet(150, 5), { timestamp: done - 6e4 }), Object.assign(benchSet(155, 4), { timestamp: done + 6e5 })];
+  const live = { dayId: 'push-a', workoutPhase: 'exercise', currentExerciseIndex: 0, currentSetIndex: 2, workoutStartTime: began, activeWorkoutLog: { dayId: 'push-a', slotId: 'push-a', size: 'normal', date: ago(0), exercises: [bench(sets)] } };
+  const logged = Object.assign(entry(0, 150, { startedAt: began, completedAt: new Date(done).toISOString() }), { exercises: [bench([sets[0]])] });
+  await fill(page, Object.assign(ME(2), { logs: { 'push-a': [entry(1, 135), logged] }, activeWorkout: live }));
+  await open(page);
+  await expect(page.locator('.resume-card')).toBeVisible();
+  expect(openSets(await onPhone(page))).toBe(2);
+  await page.locator('.resume-card').click();
+  await page.evaluate(() => { if (!document.querySelector('.ov-head')) FORGE.backToOverview(); });
+  await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
+  await expect(page.locator('.recap')).toBeVisible();
+  await expect.poll(async () => { const p = await onPhone(page); return [count(p), !!p.activeWorkout, p.logs['push-a'][1].exercises[0].sets.map(x => x.entered)]; }).toEqual([2, false, [150, 155]]);
+});
+
+test('coming back to the app never opens it afresh, and nothing about other copies is saved', async ({ page }) => {
+  await fill(page, ME(2));
+  await open(page);
+  await start(page);
+  await set(page, 100);
+  await expect(page.locator('.set-indicator.done')).toHaveCount(1);
+  await page.evaluate(() => { window.__same = true; ['focus', 'pageshow'].forEach(t => window.dispatchEvent(new Event(t))); document.dispatchEvent(new Event('visibilitychange')); });
+  await set(page, 100);
+  await expect(page.locator('.set-indicator.done')).toHaveCount(2);
+  await end(page);
+  await expect(page.locator('.recap')).toBeVisible();
+  expect(await page.evaluate(() => window.__same)).toBe(true);
+  const p = await onPhone(page);
+  expect([count(p), openSets(p), 'endedWorkout' in p]).toEqual([3, 0, false]);
+});
+
 test('storage full: a set stays on screen with the warning, a finish keeps the workout open, and all of it saves once there is room', async ({ page }) => {
   await fill(page, ME(2));
   await open(page);
@@ -242,6 +275,39 @@ test('a restore on a phone in use: both sides are shown, it lands whole, and Und
   await page.locator('#full-retry').click();
   await expect(page.locator('#full-warning')).toHaveCount(0);
   expect(count(await onPhone(page))).toBe(2);
+});
+
+test('Undo last restore goes away once a workout is finished, but not when the finish could not be saved', async ({ page }, info) => {
+  await fill(page, ME(2));
+  await open(page);
+  const file = info.outputPath('b.json');
+  fs.writeFileSync(file, JSON.stringify({ forgeBackup: { format: 1 }, logs: LOGS(5), settings: PPL }));
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.setInputFiles('#import-file', file);
+  expect(await sayYes(page)).toMatch(/kept until you finish a workout/);
+  await sayOK(page);
+  await page.click('.nav-item[data-tab="settings"]');
+  await expect(page.locator('#undo-restore')).toBeVisible();
+  await page.click('.nav-item[data-tab="home"]');
+  await start(page);
+  await set(page, 100);
+  await expect(page.locator('.set-indicator.done')).toHaveCount(1);
+  await setFault(page, { full: true });
+  await end(page);
+  expect(await sayOK(page)).toMatch(/couldn.t save this workout/i);
+  await setFault(page, {});
+  await page.locator('#full-retry').click();
+  await expect(page.locator('#full-warning')).toHaveCount(0);
+  let p = await onPhone(page);
+  expect([count(p), !!p.preRestore]).toEqual([5, true]);
+  await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
+  await expect(page.locator('.recap')).toBeVisible();
+  p = await onPhone(page);
+  expect([count(p), !!p.preRestore]).toEqual([6, false]);
+  await page.locator('.complete-btn').click();
+  await page.click('.nav-item[data-tab="settings"]');
+  await expect(page.locator('#undo-restore')).toHaveCount(0);
 });
 
 test('a backup from a newer FORGE is turned away and nothing changes', async ({ page }, info) => {

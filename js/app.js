@@ -36,6 +36,7 @@
     inputDraft: null,       // typed values kept across a tab switch, v0.46
     carried: {},            // exact stored values behind converted boxes, v0.47
     workoutStartTime: null,
+    workoutSaved: 0,        // when this copy's version of the workout was last saved (v0.69.3)
     calendarMonth: new Date().getMonth(),
     calendarYear: new Date().getFullYear(),
     stopwatchRunning: false,
@@ -100,6 +101,17 @@
     locked: {},
     unsaved: new Set(),   // v0.61.3: keys whose last write didn't land; showFull() says so
     moved: [],   // keys copied aside this launch: the app says so once
+    // v0.69.3: two open copies of FORGE (the installed app and a browser tab,
+    // or two tabs) share this storage. `seen` is the text of each shared key as
+    // this copy last read or wrote it: other text there now means the other
+    // copy has written since. Filled by look() at the end of init().
+    seen: {},
+    raw(key) {
+      try { return (Sandbox.on ? Sandbox.data[key] : Disk.get(key)) || null; }
+      catch (e) { return this.seen[key] || null; }   // unreadable just now: nothing new to say
+    },
+    look() { ['activeWorkout', 'settings'].forEach(k => { this.seen[k] = this.raw(k); }); },
+    changed(key) { return key in this.seen && this.raw(key) !== this.seen[key]; },
     get(key) {
       let raw;
       try { raw = Sandbox.on ? Sandbox.data[key] : Disk.get(key); }
@@ -129,8 +141,10 @@
       if (this.locked[key] === true) return false;
       try {
         const json = JSON.stringify(val);
-        if (Sandbox.on) { Sandbox.data[key] = json; Sandbox.save(); return true; }
-        Disk.set(key, json);
+        if (Sandbox.on) { Sandbox.data[key] = json; Sandbox.save(); }
+        else Disk.set(key, json);
+        if (key in this.seen) this.seen[key] = json;
+        if (Sandbox.on) return true;
         if (this.locked[key] === 'moved') delete this.locked[key];   // readable again
         return true;
       } catch (e) { return false; }
@@ -138,6 +152,7 @@
     remove(key) {
       if (Sandbox.frozen) return;
       if (this.unsaved.delete(key)) showFull();
+      if (key in this.seen) this.seen[key] = null;
       if (Sandbox.on) { delete Sandbox.data[key]; Sandbox.save(); return; }
       Disk.remove(key);
     },
@@ -151,6 +166,7 @@
       if (Sandbox.frozen) return;
       this.unsaved.clear();
       showFull();
+      Object.keys(this.seen).forEach(k => { this.seen[k] = null; });
       if (Sandbox.on) { Sandbox.data = {}; Sandbox.save(); return; }
       Disk.clear();
     },
@@ -961,6 +977,7 @@
     setupNavigation();
     restoreActiveWorkout();
     if (healed.length) rebuildRecords(healed, true);
+    Store.look();   // v0.69.3: from here on, anything else in there is another copy's
     renderTab('home');
     hideSplash();
     registerSW();
@@ -976,7 +993,6 @@
       Sandbox.load();
       if (!Sandbox.on) Store.moved.push(...Disk.setAsideNow());
       applyProgram(Store.getSettings().program);   // programs.js ran before the files were read
-      dropFinished();
       const live = Store.getActiveWorkout();
       init();
       started = true;
@@ -984,13 +1000,6 @@
       // the two, the workout in progress still has the set.
       if (live && state.activeWorkoutLog) rebuildRecords(state.activeWorkoutLog.exercises.map(e => e.id), true);
     });
-  }
-  // The app died after a finished workout was saved and before it was cleared
-  // as the open one: it is in the history, so it isn't open any more.
-  function dropFinished() {
-    const live = Store.getActiveWorkout();
-    if (!live || !live.workoutStartTime) return;
-    if (Object.values(Store.getLogs()).some(list => (list || []).some(e => e && e.startedAt === live.workoutStartTime))) Store.saveActiveWorkout(null);
   }
   function cantOpen(how) {
     const splash = document.getElementById('splash');
@@ -1061,7 +1070,7 @@
   document.addEventListener('visibilitychange', () => {
     if (!started) return;   // store app: the files aren't read yet, and "no workout" must not be saved over one
     if (document.visibilityState === 'hidden') persistWorkoutState();
-    else {
+    else if (!takeNewer()) {
       syncRestSounds();   // v0.66.2: the rest beeps, if the sound was paused
       if (Store.unsaved.has('activeWorkout')) persistWorkoutState();   // v0.61.3: back from making room?
       if (Store.unsaved.has('phone')) Disk.retry();
@@ -1080,6 +1089,13 @@
       Store.saveActiveWorkout(null);
       return;
     }
+    // v0.69.3: finished already, and put back as open by another copy of FORGE.
+    // With sets done after that it stays open, and Complete adds them.
+    const done = loggedAt(saved.workoutStartTime, saved.activeWorkoutLog.dayId);
+    if (done && !setsAfter(done, saved.activeWorkoutLog.exercises)) {
+      Store.saveActiveWorkout(null);
+      return;
+    }
     state.workoutActive = true;
     state.workoutPhase = saved.workoutPhase || 'overview';
     state.currentExerciseIndex = saved.currentExerciseIndex || 0;
@@ -1087,23 +1103,100 @@
     keyActiveLog(saved);
     state.activeWorkoutLog = saved.activeWorkoutLog;
     state.workoutStartTime = saved.workoutStartTime || null;
+    state.workoutSaved = savedStamp(saved);
   }
 
+  // ===== TWO COPIES OF FORGE OPEN AT ONCE (v0.69.3) =====
+  // The installed app and a browser tab, or two tabs, share one storage. A copy
+  // used to write whatever it held each time it went to the background: one
+  // sitting on Home erased the workout in progress in the other, one opened
+  // earlier put back an older version of it, and a finished workout came back
+  // as open. Now:
+  //   - a copy only saves or clears the workout it has, and never over a newer
+  //     version of it (workoutMovedOn)
+  //   - a copy that is used again after the other one changed something opens
+  //     afresh first, so what is on screen is what is saved (takeNewer)
+  function liveWorkout() { return state.workoutActive && state.workoutPhase !== 'complete'; }
+
+  // When a saved workout was last written. One written by FORGE before v0.69.3
+  // has no mark, so its newest set says.
+  function savedStamp(w) {
+    if (!w) return 0;
+    if (w.saved > 0) return w.saved;
+    const sets = ((w.activeWorkoutLog && w.activeWorkoutLog.exercises) || []).flatMap(x => (x && x.sets) || []);
+    return Math.max(w.workoutStartTime || 0, ...sets.map(x => (x && x.timestamp) || 0));
+  }
+
+  // The logged workout that started at `start`, or null. The start time is a
+  // workout's identity (v0.52).
+  function loggedAt(start, dayId) {
+    return !start ? null : [].concat(Store.getLogs()[dayId] || []).find(l => l && l.startedAt === start) || null;
+  }
+  // Sets done after a workout was finished: it was open again and they went on.
+  function setsAfter(entry, exercises) {
+    const done = Date.parse(entry.completedAt) || 0;
+    return (exercises || []).reduce((n, x) => n + ((x && x.sets) || []).filter(y => y && y.timestamp > done).length, 0);
+  }
+
+  // Has another copy of FORGE saved, finished or ended the workout since this
+  // copy last read or wrote it? Then this copy must not write its own.
+  function workoutMovedOn() {
+    // Sets that never reached the storage (a full phone) are only here.
+    if (!Store.changed('activeWorkout') || Store.unsaved.has('activeWorkout')) return false;
+    const now = Store.raw('activeWorkout');
+    if (!liveWorkout()) return now !== null;
+    // Gone, but neither finished nor ended: a FORGE from before v0.69.3 in
+    // another tab still clears workouts it doesn't have. This one stays.
+    if (now === null) return Store.get('endedWorkout') === state.workoutStartTime || !!loggedAt(state.workoutStartTime, state.activeWorkoutLog.dayId);
+    try { return savedStamp(JSON.parse(now)) > state.workoutSaved; } catch (e) { return false; }
+  }
+
+  // Runs when this copy is looked at or touched. True = it is opening afresh,
+  // and the tap that got here must do nothing: it was aimed at an old screen.
+  function takeNewer(e) {
+    if (Disk.native) return false;   // the store app is only ever open once
+    const stop = () => { if (e && e.type !== 'focus' && e.type !== 'pageshow') { e.preventDefault(); e.stopImmediatePropagation(); } return true; };
+    if (state.reopening) return stop();
+    if (Sandbox.frozen || state.needsQuiz || document.getElementById('quiz-overlay')) return false;
+    if (!workoutMovedOn() && !Store.changed('settings')) {
+      if (Store.changed('activeWorkout')) persistWorkoutState();   // an older version was written over this one
+      return false;
+    }
+    state.reopening = Sandbox.frozen = true;   // nothing writes on the way out
+    location.reload();
+    return stop();
+  }
+  window.addEventListener('focus', takeNewer);
+  window.addEventListener('pageshow', takeNewer);
+  document.addEventListener('pointerdown', takeNewer, true);
+  document.addEventListener('click', takeNewer, true);
+
   function persistWorkoutState() {
+    if (workoutMovedOn()) return;
     // A finished workout (the FORGED screen) is already saved to the log, so it
     // is no longer in progress even before Done is tapped.
-    if (!state.workoutActive || state.workoutPhase === 'complete') {
+    if (!liveWorkout()) {
+      if (!Store.seen.activeWorkout) return;   // this copy has none, so there is none to clear
+      let start = null;
+      try { start = JSON.parse(Store.seen.activeWorkout).workoutStartTime; } catch (e) {}
       Store.saveActiveWorkout(null);
+      if (start && !Disk.native) Store.write('endedWorkout', start);   // so another copy that has it lets go of it too
       return;
     }
-    Store.saveActiveWorkout({
+    const w = {
       dayId: state.activeWorkoutLog ? state.activeWorkoutLog.dayId : null,
       workoutPhase: state.workoutPhase,
       currentExerciseIndex: state.currentExerciseIndex,
       currentSetIndex: state.currentSetIndex,
       activeWorkoutLog: state.activeWorkoutLog,
-      workoutStartTime: state.workoutStartTime
-    });
+      workoutStartTime: state.workoutStartTime,
+      saved: state.workoutSaved
+    };
+    // Nothing new to save: leave the mark alone, or the other copy would take
+    // this for a newer version.
+    if (!Store.unsaved.has('activeWorkout') && JSON.stringify(w) === Store.raw('activeWorkout')) return;
+    w.saved = state.workoutSaved = Math.max(Date.now(), state.workoutSaved + 1);
+    Store.saveActiveWorkout(w);
   }
 
   // The strike's own clock ends the splash (v0.69.1): it used to be 2 s after the
@@ -1670,7 +1763,7 @@
               ${SMALL_PLATES[wUnit()].map(v => pickBtn(smallestPlate() === v, `FORGE.setSmallestPlate(${v})`, `${v} ${wUnit()}`)).join('')}
             </span>
           </div>
-          <div class="settings-help" id="units-plate-help">${COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), wUnit())}</div>`;
+          <div class="settings-help" id="units-plate-help">${COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), wUnit(), PLATE_SETS[wUnit()].bar, addStep())}</div>`;
   }
 
   function setUnits(kind, val) {
@@ -1829,6 +1922,11 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.69.3', items: [
+      ['Workouts are safer', 'With FORGE open twice on one phone, like the app and a browser tab, one could erase the workout in the other. Fixed. Undo last restore now goes away once you finish a workout, so it can\u2019t take that workout with it.'],
+      ['Fairer coaching', 'After time off, FORGE waits for one session at your old weight before it suggests more. The plateau pop-up stays quiet while every set is in range, and never suggests a big drop.'],
+      ['Light bars', 'A barbell move lighter than the bar itself goes up 5 lb (2.5 kg) at a time. It used to jump straight to 45 lb.'],
+    ] },
     ...(feedbackTo() ? [{ id: 'v0.69.2', items: [
       ['Your phone, by its right name', 'The feedback email at the end of a workout could call an iPhone an iPad. Fixed.'],
     ] }] : []),
@@ -2133,7 +2231,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.69.2';
+  const APP_VERSION = 'v0.69.3';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -4122,7 +4220,7 @@
   function showCoach(ex, prog) {
     const kind = offerKind(prog), s = prog[kind];
     const from = coachW(ex, prog.work), to = coachW(ex, s.to);
-    state.coachOffer = { kind: kind, key: currentKey(), id: ex.id, w: s.to, reps: s.reps, hi: s.hi, bwReps: !!s.bwReps, aim: s.aim, work: prog.work };
+    state.coachOffer = { kind: kind, key: currentKey(), id: ex.id, w: s.to, reps: s.reps, hi: s.hi, bwReps: !!s.bwReps, aim: s.aim, fewer: !!s.next, work: prog.work };
     let body;
     if (kind === 'up') {
       const T = COACH_TEXT.up;
@@ -4176,15 +4274,16 @@
       <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
     } else {
       const T = COACH_TEXT.deload;
+      const few = s.next ? T.fewer : null;   // same weight, fewer reps (v0.69.3)
       const less = `${fmtLoad(Math.round((shownW(prog.work) - shownW(s.to)) * 10) / 10)} ${wUnit()}`;
       body = `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
       <p class="quiz-sub coach-body">${T.body(ex.name, from, s.totals, s.sets)}</p>
-      ${coachWhy(T.why(from))}
-      <p class="coach-note" id="coach-note">${T.note(less)}</p>
-      <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yes(to)} <i class="ti ti-check"></i></button>
-      <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.no(from)}</button>`;
+      ${coachWhy(few ? few.why : T.why(from))}
+      <p class="coach-note" id="coach-note">${few ? few.note(coachW(ex, s.next), s.reps) : T.note(less)}</p>
+      <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${few ? few.yes(s.reps) : T.yes(to)} <i class="ti ti-check"></i></button>
+      <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${few ? few.no(s.lo, s.hi) : T.no(from)}</button>`;
     }
     coachOverlay('coach-overlay', body);
   }
@@ -4220,7 +4319,7 @@
     const more = take === 'reps' && !!o.aim;
     keepNo(o, take && !more);
     log.coach = more ? { kind: 'reps', take: true, w: o.work, reps: o.aim, hi: o.hi, bwReps: true }
-      : { kind: o.kind === 'steady' ? 'up' : o.kind, take: !!take, w: o.w, reps: o.reps, hi: o.hi, bwReps: o.bwReps };
+      : { kind: o.kind === 'steady' ? 'up' : o.fewer ? 'fewer' : o.kind, take: !!take, w: o.w, reps: o.reps, hi: o.hi, bwReps: o.bwReps || o.fewer };
     if (state.workoutPhase === 'exercise' && currentKey() === o.key) renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
   }
@@ -4248,7 +4347,9 @@
     const set = log.sets[log.sets.length - 1];
     if (working.length !== 2 || working[1] !== set) return;
     const repsOf = x => parseInt(x.reps) || 0;
-    const short = x => repsOf(x) > 0 && range.lo - repsOf(x) >= EASE_SHORT
+    // v0.69.3: a rebuild on fewer reps is weighed against those.
+    const goal = planReps < range.lo ? { lo: planReps, hi: planReps } : range;
+    const short = x => repsOf(x) > 0 && goal.lo - repsOf(x) >= EASE_SHORT
       && (wantW === null || loadOf(x) <= wantW + 0.25)
       && angleOf(x) === (prog.angle || '');   // v0.57.2: only weighed against a plan on the same angle
     if (!working.every(short)) return;
@@ -4272,7 +4373,7 @@
     coachOverlay('coach-down-overlay', `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-down-overlay-title">${T.title}</h2>
-      <p class="quiz-sub coach-body">${T.body(repsOf(working[0]), repsOf(set), range.lo, range.hi, showW, kind === 'bar')}</p>
+      <p class="quiz-sub coach-body">${T.body(repsOf(working[0]), repsOf(set), goal.lo, goal.hi, showW, kind === 'bar')}</p>
       <div class="quiz-opts">
         ${toW !== null ? opt('lighter', T.lighter(coachW(ex, toW)), T.lighterSub(planReps, kind)) : ''}
         ${fewer ? opt('reps', T.fewerReps(range.lo), T.fewerRepsSub(showW)) : ''}
@@ -4285,7 +4386,7 @@
   // Lighter than planned by at least one loadable step (10 lb on a barbell
   // with 5 lb plates, 5 lb on dumbbells and added weight), in lb.
   function warmUpLighter(ex, gotLb, wantLb, added) {
-    const step = added ? addStep() : loadGrid(ex).step;
+    const step = added ? addStep() : loadGrid(ex, shownW(wantLb)).step;
     return shownW(wantLb) - shownW(gotLb) >= step - 0.05;
   }
 
@@ -4733,7 +4834,7 @@
     stopTimer();
     stopStopwatch();
     state.editingSetIndex = null;
-    const before = ['logs', 'completedDays'].map(k => [k, Store.get(k)]);
+    const before = ['logs', 'completedDays'].concat(Disk.native ? 'preRestore' : []).map(k => [k, Store.get(k)]);
     let saved = false;
     try { saved = saveWorkoutToStorage(at); } catch (e) { saved = false; }
     if (!saved || !Disk.native || Sandbox.on) { finishSaved(saved); return; }
@@ -5309,7 +5410,8 @@
       // v0.66: so is the key; the saved order is the order it was done in.
       exercises: live.exercises.map(({ key, skipped, moreSets, fewerSets, coach, coachDown, ...rest }) =>
         // v0.60: only an accepted new weight is kept, so the next opening weight can follow it.
-        (coach && coach.take && !coach.bwReps && rest.sets && rest.sets.length ? { ...rest, coached: { kind: coach.kind, w: coach.w } }
+        // v0.69.3: and a rebuild on fewer reps, so it isn't read as a third drop.
+        (coach && coach.take && (!coach.bwReps || coach.kind === 'fewer') && rest.sets && rest.sets.length ? { ...rest, coached: { kind: coach.kind, w: coach.w } }
           // v0.61.3: skipped on purpose, so the recap doesn't call the workout ended early.
           : !rest.sets.length && skipped ? { ...rest, skipped: true } : rest)),
       completedAt: completedAt,
@@ -5324,10 +5426,15 @@
     if (state.workoutStartTime) logEntry.startedAt = state.workoutStartTime;
     const list = logs[state.activeWorkoutLog.dayId] || [];
     const dup = logEntry.startedAt ? list.find(l => l && l.startedAt === logEntry.startedAt) : null;
-    if (dup) { state.recapEntry = dup; return true; }
+    if (dup) {
+      if (addLaterSets(dup, logEntry.exercises) && !Store.saveLogs(logs)) return false;
+      state.recapEntry = dup;
+      return true;
+    }
     logs[state.activeWorkoutLog.dayId] = list.concat([logEntry]);
     if (!Store.saveLogs(logs)) return false;
     state.recapEntry = logEntry;   // the recap reads this (v0.35)
+    if (!(Store.get('preRestore') || {}).unfinished) Store.remove('preRestore');   // undoableRestore()
 
     // Save completed day for calendar. Keyed by timestamp, not date, so a
     // second session the same day sits alongside the first instead of over it.
@@ -5344,6 +5451,28 @@
     completed.sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
     Store.set('completedDays', completed);
     return true;
+  }
+
+  // v0.69.3: a finished workout that was open again, with sets done since. They
+  // used to be dropped without a word; now they join the workout in the log.
+  // Only sets from after it was finished: anything older was changed or deleted
+  // before then. Returns how many were added.
+  function addLaterSets(entry, exercises) {
+    const done = Date.parse(entry.completedAt) || 0, taken = [];
+    let n = 0;
+    exercises.forEach(x => {
+      let to = entry.exercises.find(y => y && y.id === x.id && !taken.includes(y));
+      if (to) taken.push(to);
+      const have = to ? to.sets : [];
+      const later = x.sets.filter(y => y.timestamp > done && !have.some(z => z && z.timestamp === y.timestamp));
+      if (!later.length) return;
+      n += later.length;
+      if (!to) { to = { ...x, sets: [] }; taken.push(to); entry.exercises.push(to); }
+      to.sets = to.sets.concat(later);
+      delete to.skipped;
+      if (x.completed) to.completed = true;
+    });
+    return n;
   }
 
   // ===== PR TRACKING =====
@@ -5885,6 +6014,7 @@
     upSessions: 2,                   // v0.55: ACSM 2009, two sessions in a row
     bwAddMaxReps: 8,                 // v0.55: dips and pull-ups at body weight on a power day add weight when the range tops out here or lower, else one more rep
     stallSessions: 3, deload: 0.9,   // v0.53
+    bigDrop: 0.15, fewer: 0.7,       // v0.69.3: a rebuild more than 15% lighter is fewer reps at the same weight instead
     easy: 0.9, easyDays: 28,         // v0.68.1: 10% or more lighter than a session up to 4 weeks before it is an easy day
     noSessions: 3                    // v0.61.1: a No to a step up or a deload holds this many workouts of the move
   };
@@ -5914,7 +6044,7 @@
         b.setAttribute('aria-pressed', String(on));
       });
       const help = document.getElementById('units-plate-help');
-      if (help) help.textContent = COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), u);
+      if (help) help.textContent = COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), u, PLATE_SETS[u].bar, addStep());
     } else if (state.currentTab === 'settings') renderTab('settings');
     paintLines();
   }
@@ -5924,36 +6054,39 @@
     const m = ex && typeof MOVES !== 'undefined' ? MOVES[ex.id] : null;
     return !!(m && Array.isArray(m.equip) && m.equip.indexOf('barbell') >= 0 && ex.weightMode === 'free' && !isPaired(ex));
   }
-  // The grid a move loads on, in the shown unit: base + k * step.
-  function loadGrid(ex) {
-    if (isBarbell(ex)) return { base: PLATE_SETS[wUnit()].bar, step: 2 * smallestPlate() };
+  // The grid a move loads on, in the shown unit: base + k * step. v: the weight
+  // it is on now. v0.69.3: a barbell move under the bar's own weight is on a
+  // lighter or a fixed bar, and moves 5 lb (2.5 kg) like everything else. It
+  // used to go straight to the bar, so a 20 lb wrist curl was told to try 45.
+  function loadGrid(ex, v) {
+    const bar = PLATE_SETS[wUnit()].bar;
+    if (isBarbell(ex) && !(v < bar - 1e-9)) return { base: bar, step: 2 * smallestPlate() };
     return { base: 0, step: isKg() ? PROGRESSION.stepKg : PROGRESSION.stepLb };
   }
   const r2 = v => Math.round(v * 100) / 100;
   // The first loadable weight above v (shown unit).
   function loadUp(ex, v) {
-    const g = loadGrid(ex);
-    if (v < g.base - 1e-9) return g.base;
+    const g = loadGrid(ex, v);
     return r2(g.base + (Math.floor((v - g.base) / g.step + 1e-9) + 1) * g.step);
   }
   // The last loadable weight below v, or null (the empty bar, or nothing above 0).
   function loadDown(ex, v) {
-    const g = loadGrid(ex);
+    const g = loadGrid(ex, v);
     const k = Math.ceil((v - g.base) / g.step - 1e-9) - 1;
     const to = r2(g.base + k * g.step);
     return k >= 0 && to > 0 && to < v - 1e-9 ? to : null;
   }
   // The loadable weight at or below v, for a worked-out start (never under the bar).
   function loadFloor(ex, v) {
-    const g = loadGrid(ex);
+    const g = loadGrid(ex);   // under the bar isn't asked about here, so no weight is passed
     const k = Math.floor((v - g.base) / g.step + 1e-9);
     if (k < 0) return Math.round(v * 2) / 2;   // under the bar: never rounds up (v0.55, Neon review)
     const to = r2(g.base + k * g.step);
     return to > 0 ? to : Math.round(v * 2) / 2;
   }
-  // The loadable weight nearest v, for a deload.
-  function loadNearest(ex, v) {
-    const g = loadGrid(ex);
+  // The loadable weight nearest v, for a deload from the weight `from`.
+  function loadNearest(ex, v, from) {
+    const g = loadGrid(ex, from);
     const k = Math.max(0, Math.round((v - g.base) / g.step));
     return r2(g.base + k * g.step);
   }
@@ -6117,7 +6250,9 @@
   //   signed   lb of added weight on dips and pull-ups, or null
   //   reps, note
   //   up       { to, reps } a 2-for-2 step up to offer, or null
-  //   deload   { to, reps, totals, sets } a stall deload to offer, or null
+  //   deload   { to, reps, totals, sets, next } a stall deload to offer, or null.
+  //            next: the weight below, when it is too far down and the offer is
+  //            the same weight for fewer reps (v0.69.3); else null
   //   steady   { to, reps, aim, everySet, last } a nudge up to offer, or null
   //   back     { to, reps, hi } the weight from before an easy day, or null (v0.68.1)
   //   work     the weight set 1 opens on (lb, signed on dips and pull-ups):
@@ -6168,7 +6303,8 @@
     const repClimb = atBw && !strength;
     // Climbing reps past the range (accepted "one more rep") isn't clamped back down.
     const openReps = (r, climb) => climb ? Math.max(range.lo, r) : clamp(r);
-    plan.reps = openReps(firstReps, repClimb);
+    // After a rebuild on fewer reps it opens on those, to climb back from (v0.69.3).
+    plan.reps = (exLog.coached || {}).kind === 'fewer' ? Math.min(range.hi, firstReps) : openReps(firstReps, repClimb);
     // The same weight keeps last time's exact stored number, so kg rounding can't drift it.
     if (!bwLoad && !added && top > 0) plan.weight = top;
     // Opening on another weight than the Last time card shows says why (v0.60).
@@ -6178,7 +6314,12 @@
     if (bwLoad || angle || (!added && !(top > 0))) return plan;
 
     const need = repClimb ? Math.max(range.hi, plan.reps) : range.hi;
-    const up = upReady(ex, range, load, top, need, added);
+    // v0.69.3: on the first time back after WELCOME_DAYS or more without a
+    // workout, nothing asks for more. Welcome back says "start there", so one
+    // session at the old weight comes first.
+    const newest = moveSessions(ex.id).pop();
+    const firstBack = !!newest && awaySince(newest.at);
+    const up = !firstBack && upReady(ex, range, load, top, need, added);
     if (up) {
       if (repClimb) {
         // Dips and pull-ups at body weight: one more rep, not added weight (approved copy).
@@ -6193,8 +6334,8 @@
     } else if (!added) {
       const three = lastThree(ex, range, load, top, !!varied);
       const d = three && stallDeload(ex, range, top, shown, three);
-      const n = three && !d && steadyNudge(range, three);
-      if (d) plan.deload = { to: storedW(d.to), reps: range.lo, hi: range.hi, lo: range.lo, totals: d.totals, sets: d.sets };
+      const n = three && !d && !firstBack && steadyNudge(range, three);
+      if (d) plan.deload = { to: d.fewer ? top : storedW(d.to), reps: d.fewer || range.lo, hi: range.hi, lo: range.lo, totals: d.totals, sets: d.sets, next: d.fewer ? storedW(d.to) : null };
       else if (n) plan.steady = Object.assign({ to: storedW(loadUp(ex, shown(top))), reps: range.lo, hi: range.hi, lo: range.lo }, n);
     }
     if (!plan.up && !plan.deload && !plan.steady) {
@@ -6280,6 +6421,7 @@
   function lastThree(ex, range, load, top, varied) {
     const n = PROGRESSION.stallSessions, last = moveSessions(ex.id).slice(-n);
     if (last.length < n || last.some(x => x.rest !== restPreset())) return null;
+    if (last.slice(1).some(x => (x.exLog.coached || {}).kind === 'fewer')) return null;   // a rebuild on fewer reps starts the count again (v0.69.3)
     const reps = [];
     for (const x of last) {
       if (varied) {
@@ -6298,6 +6440,11 @@
   }
 
   // Rule 4: a stall, and where it would drop to (to, in the shown unit), or null.
+  // v0.69.3 (Jonny, Dec 28, "all 5"): and only once a set has come in under the
+  // range. 39, 38, 37 reps with every set in range is an ordinary week.
+  // fewer: the reps to aim for at the same weight instead, when `to` is more
+  // than PROGRESSION.bigDrop lighter (10 lb dumbbells have only 5 below them):
+  // what the shortest set got, but never under 70% of the bottom of the range.
   // v0.66.2 (Jonny, Dec 28): only when the reps drop two sessions in a row. It
   // used to fire on steady ones too, three good sessions included.
   // v0.59: on Short rest the first working set, the one rest doesn't touch, can
@@ -6306,11 +6453,13 @@
     const t = three.totals, first = three.reps.map(r => r[0]), end = t.length - 1;
     if (t.some((x, i) => i > 0 && x >= t[i - 1])) return null;
     if (restPreset() === 'short' && (first[end] >= range.hi || first[end] > first[0])) return null;
-    if (three.reps[end].every(r => r >= range.hi)) return null;   // all at the top is no plateau (v0.55, Neon review)
+    if (three.reps[end].every(r => r >= range.lo)) return null;
     const now = shown(top);
-    let to = loadNearest(ex, now * PROGRESSION.deload);
+    let to = loadNearest(ex, now * PROGRESSION.deload, now);
     if (to >= now - 1e-9) to = loadDown(ex, now);   // the loadable weight just below
-    return to && to > 0 ? { to: to, totals: t, sets: three.sets } : null;
+    if (!(to > 0)) return null;
+    const aim = Math.min(range.lo - 1, Math.max(Math.min(...three.reps[end]), Math.ceil(range.lo * PROGRESSION.fewer)));
+    return { to: to, totals: t, sets: three.sets, fewer: (now - to) / now > PROGRESSION.bigDrop && aim > 0 ? aim : null };
   }
 
   // v0.66.2: three steady sessions are a reason to ask for more, not less.
@@ -8320,7 +8469,7 @@
           </summary>
           <div class="set-body settings-field">${body}</div>
         </details>`;
-    const b = backupInfo();
+    const b = backupInfo(), undo = undoableRestore();
     const last = b.last ? 'Last backup: ' + agoText(b.days) : 'Never backed up';
 
     el.innerHTML = `
@@ -8347,10 +8496,10 @@
           ${Disk.native ? `<button class="action-btn" id="moving-open" onclick="FORGE.openMoving()"><i class="ti ti-info-circle"></i> Changing phones?</button>
           ` : ''}<button class="action-btn" onclick="document.getElementById('import-file').click()"><i class="ti ti-upload"></i> Restore from backup</button>
           <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)">
-          ${Store.get('preRestore') ? `<button class="action-btn" id="undo-restore" onclick="FORGE.undoRestore()">
+          ${undo ? `<button class="action-btn" id="undo-restore" onclick="FORGE.undoRestore()">
             <i class="ti ti-rotate-2"></i> Undo last restore
           </button>
-          <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(Store.get('preRestore').takenAt))}.</div>` : ''}
+          <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(undo.takenAt))}.${undo.unfinished ? '' : ' It goes away once you finish a workout.'}</div>` : ''}
           <details class="set-more"${state.setMore ? ' open' : ''} ontoggle="FORGE.setMore(this.open)">
             <summary>What's in a backup <i class="ti ti-chevron-down"></i></summary>
             <div class="settings-help">Your workouts and sets, a workout in progress, records, calendar, exercise notes, the order of your workouts, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
@@ -8761,7 +8910,7 @@
 
         askFirst({
           title: 'Restore from backup?', ok: 'Restore',
-          body: `${data.logs ? `This phone: ${countLine(countWorkouts(Store.getLogs()))}.\nThe file: ${countLine(countWorkouts(data.logs))}.\n\n` : ''}This will replace your current: ${parts.join(', ')}.${data.activeWorkout && state.workoutActive ? ' The workout in progress on this phone stays.' : ''}\n\nWhat's on the phone now is kept, and Undo last restore in Settings brings it back.`,
+          body: `${data.logs ? `This phone: ${countLine(countWorkouts(Store.getLogs()))}.\nThe file: ${countLine(countWorkouts(data.logs))}.\n\n` : ''}This will replace your current: ${parts.join(', ')}.${data.activeWorkout && state.workoutActive ? ' The workout in progress on this phone stays.' : ''}\n\nWhat's on the phone now is kept until you finish a workout. Undo last restore in Settings brings it back.`,
           yes: () => {
             try { restoreFrom(data); }
             catch (err) { tell('Could not read that file', 'Pick a FORGE backup (.txt or .json).'); }
@@ -8847,7 +8996,7 @@
     Store.remove('preRestore');   // frees the room the put-back needs; before is still in memory
     dropBroughtLive(data.activeWorkout && (data.activeWorkout.workoutStartTime || true));
     const back = putBack(before);
-    if (!back) Store.set('preRestore', before);
+    if (!back) Store.set('preRestore', Object.assign(before, { unfinished: true }));   // now the only whole copy
     tell('The restore didn\u2019t finish', back ? 'FORGE put back what was on the phone.'
       : 'The phone is too full to put everything back. Free up some space, then tap Undo last restore in Settings.');
     if (!state.needsQuiz) renderTab('settings');
@@ -8936,15 +9085,38 @@
     return all;
   }
 
+  // v0.69.3: the copy Undo last restore would put back, or null. It is from
+  // before the restore, so every workout finished since would go with it: once
+  // there is one, there is no undo, and saving that workout drops the copy.
+  // After a restore that broke halfway it is the only whole copy of the
+  // history, so it stays, and undoRestore() keeps the newer workouts.
+  function undoableRestore() {
+    const snap = Store.get('preRestore');
+    return snap && (snap.unfinished || !(lastWorkoutAt() > Date.parse(snap.takenAt))) ? snap : null;
+  }
+
   // Settings, Your data: put back what was on the phone before the last restore.
   function undoRestore() {
-    const snap = Store.get('preRestore');
-    if (!snap) return;
+    if (!undoableRestore()) { renderTab('settings'); return; }
     askFirst({
       title: 'Undo last restore?', body: 'This puts back what was on the phone before the last restore. What the restore brought in goes.', ok: 'Put it back',
       yes: () => {
+        const snap = undoableRestore();   // another copy of FORGE may have finished a workout
+        if (!snap) { renderTab('settings'); return; }
+        const since = [];
+        if (snap.unfinished) {
+          const logs = Store.getLogs(), taken = Date.parse(snap.takenAt);
+          snap.logs = snap.logs || {};
+          Object.keys(logs).forEach(d => {
+            const later = [].concat(logs[d] || []).filter(l => l && Date.parse(l.completedAt) > taken);
+            if (!later.length) return;
+            snap.logs[d] = [].concat(snap.logs[d] || [], later);
+            later.forEach(l => (l.exercises || []).forEach(x => since.push(x.id)));
+          });
+        }
         dropBroughtLive(snap.broughtLive);
         if (!putBack(snap)) { tell('The phone is too full to put everything back', 'Free up some space and try again.'); renderTab('settings'); return; }
+        if (since.length) { migrateCompletedDays(); rebuildRecords(since, true); refreshCycle(); }
         Store.remove('preRestore');
         tell('Done', 'FORGE is back to how it was before the restore.');
         renderTab('home');
@@ -9018,7 +9190,9 @@
       title: 'Erase everything and start over?', body: 'This deletes all your workouts, records, exercise notes and settings.', ok: 'Erase everything',
       first: { label: 'Back up first', run: exportData },   // v0.67: saves a backup and erases nothing
       yes: () => askFirst({ title: 'Really?', body: 'This cannot be undone.', ok: 'Yes, delete it all', yes: () => {
+        const open = liveWorkout() && state.workoutStartTime;
         Store.clearAll();   // in the sandbox, this wipes only the copy
+        if (open) Store.write('endedWorkout', open);   // v0.69.3: or another open copy would put it back
         Store.set('seenRelease', RELEASE.id);   // a fresh start has nothing "new" to read
         // v0.61.3 (ledger 44): what's on screen goes back too, not after a restart.
         const fresh = Store.getSettings();
