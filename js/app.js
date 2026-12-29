@@ -1746,9 +1746,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
-    { id: 'v0.69.2', items: [
+    ...(feedbackTo() ? [{ id: 'v0.69.2', items: [
       ['Your phone, by its right name', 'The feedback email at the end of a workout could call an iPhone an iPad. Fixed.'],
-    ] },
+    ] }] : []),
     { id: 'v0.69.1', items: [
       ['Better on iPhone', 'On the home screen, the tabs sit at the bottom instead of floating above it. The opening logo no longer rushes.'],
       ['Low Power Mode', 'The figure in Tips starts when you open it. If your phone still holds it back, TAP TO PLAY is easier to see.'],
