@@ -39,7 +39,7 @@ Each file starts with one readable line: the format number, a save number, when,
 - "Changing phones?" in Settings, under Your data.
 - The two screens for data that can't be opened (rules 3 and 4).
 
-They reuse the app's own parts and have not been looked at in a browser in all four looks yet (`claude/STYLE_RULES.md`).
+They reuse the app's own parts, and were looked at in all four looks on Dec 28 (`claude/STYLE_RULES.md`). `tests/storage-looks.spec.js` checks their sizes.
 
 ## Left for the Capacitor wrap
 
@@ -47,7 +47,7 @@ They reuse the app's own parts and have not been looked at in a browser in all f
 - **Android:** back up only the folder `forge/` (domain `file`), in both rule files (`dataExtractionRules` for Android 12 and up, `fullBackupContent` below it), so browser leftovers don't count toward the size limit. Set `restoreAnyVersion`, which rule 3 makes safe.
 - **Privacy page:** the lines on where data lives, where the app loads from and how to delete it describe the web version. They have to change in the same release, and mention the copy in the person's own Google or iCloud account.
 - **The web version needs this too:** the backup file with its date, number and open workout is made in the web version, so this has to ship there before people move over.
-- Bump `CACHE_VERSION` and `?v=` again if another release took v97 first.
+- Bump `CACHE_VERSION` and `?v=` again if another release took v98 first.
 
 ## What only a real phone can prove
 
