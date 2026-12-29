@@ -110,7 +110,7 @@
       try { return (Sandbox.on ? Sandbox.data[key] : Disk.get(key)) || null; }
       catch (e) { return this.seen[key] || null; }   // unreadable just now: nothing new to say
     },
-    look() { ['activeWorkout', 'settings'].forEach(k => { this.seen[k] = this.raw(k); }); },
+    look() { ['activeWorkout', 'settings', 'swaps', 'todaySwaps'].forEach(k => { this.seen[k] = this.raw(k); }); },
     changed(key) { return key in this.seen && this.raw(key) !== this.seen[key]; },
     get(key) {
       let raw;
@@ -188,6 +188,9 @@
     getNotes() { const n = this.get('notes'); return n && typeof n === 'object' && !Array.isArray(n) ? n : {}; },
     // v0.66: the lifter's own order for a workout, { day id: [slot keys] }.
     getDayOrder() { const o = this.get('dayOrder'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; },
+    // v0.70: moves swapped from now on, { day id: { slot key: { id, from } } }.
+    // from = the move the program has there; id null = taken off the plan.
+    getSwaps() { const s = this.get('swaps'); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; },
     getActiveWorkout() { return this.get('activeWorkout'); },
     saveActiveWorkout(data) {
       if (data) this.set('activeWorkout', data);
@@ -274,21 +277,35 @@
     });
   }
 
-  // Every slot of a day in the lifter's own order: [{ key, ex }]. A slot the
-  // saved order doesn't know (new in an update) goes after the one it follows
-  // in the program; a key the day no longer has is passed over.
-  function dayPlan(workout) {
+  // Every slot of a day in the lifter's own order: [{ key, base, ex }]. base is
+  // the program's move, ex the one the lifter has there (v0.70: the same object
+  // unless it was swapped, null when it was taken off). A slot the saved order
+  // doesn't know (new in an update) goes after the one it follows in the
+  // program; a key the day no longer has is passed over.
+  function daySlots(workout) {
     const list = (workout && workout.exercises) || [];
     const keys = slotKeys(list), mine = workout ? Store.getDayOrder()[workout.id] : null;
     const order = Array.isArray(mine) ? mine.filter((k, i) => keys.includes(k) && mine.indexOf(k) === i) : [];
     keys.forEach((k, i) => { if (!order.includes(k)) order.splice(i ? order.indexOf(keys[i - 1]) + 1 : 0, 0, k); });
-    return order.map(k => ({ key: k, ex: list[keys.indexOf(k)] }));
+    return order.map(k => { const base = list[keys.indexOf(k)]; return { key: k, base: base, ex: slotNow(workout.id, k, base) }; });
   }
 
   // The same for one size, the way Home lists it and Start runs it.
+  // v0.70: never empty, and a move is in it once. If an update, or a longer size,
+  // brings a move that already stands in for another one, that swap waits.
   function planFor(workout, size) {
-    const inSize = exercisesFor(workout, size);
-    return dayPlan(workout).filter(x => inSize.includes(x.ex));
+    const inSize = exercisesFor(workout, size), all = daySlots(workout).filter(x => inSize.includes(x.base));
+    let plan = all.filter(x => x.ex);
+    if (!plan.length) plan = all.map(x => Object.assign({}, x, { ex: x.base }));
+    const twice = () => plan.find((x, i) => x.ex !== x.base && plan.some((y, j) => j !== i && y.ex.id === x.ex.id && (y.ex === y.base || j < i)));
+    for (let x = twice(); x; x = twice()) x.ex = x.base;
+    return plan;
+  }
+  // Minutes for the moves that are left once some were taken off (v0.70).
+  function minutesNow(workout, size) {
+    const all = exercisesFor(workout, size), left = planFor(workout, size), m = minutesFor(workout, size);
+    const sets = list => list.reduce((n, x) => n + x.sets, 0);
+    return left.length < all.length ? Math.round(m * sets(left.map(x => x.ex)) / sets(all)) : m;
   }
 
   // The exercise list the ACTIVE session is running, one for each entry of the
@@ -299,9 +316,10 @@
     const workout = FORGE_DATA.workouts[activeDay().id];
     const log = state.activeWorkoutLog;
     if (!log) return planFor(workout, state.workoutSize).map(x => x.ex);
-    const slots = dayPlan(workout);
+    const slots = baseSlots(workout);
     return log.exercises.map(x => {
       const e = x || {};
+      if (e.swap && exDef(e.id)) return swapEx(swapBase(slots, e), e.id, e.swap.sets);   // v0.70
       const slot = e.added ? null : slots.find(p => p.key === e.key) || slots.find(p => p.ex.id === e.id);
       return (slot && slot.ex) || exDef(e.id) || {
         // An id the app no longer knows still gets a row, built from the log.
@@ -510,7 +528,9 @@
     const log = state.activeWorkoutLog;
     const ex = exDef(id);
     if (!log || !ex || activeExercises().some(e => e.id === id)) return;
-    log.exercises.push({ key: ex.id, id: ex.id, name: ex.name, target: ex.reps, sets: [], completed: false, added: true });
+    let key = ex.id;
+    while (log.exercises.some(e => e.key === key)) key += '+';   // v0.70: the slot it was swapped out of still has that key
+    log.exercises.push({ key: key, id: ex.id, name: ex.name, target: ex.reps, sets: [], completed: false, added: true });
     persistWorkoutState();
     dismissPanel();
     state.workoutPhase = 'overview';
@@ -545,7 +565,7 @@
   function renderCardio(el, ex, log, day, typeClass, plan) {
     const editing = state.editingSetIndex !== null ? log.sets[state.editingSetIndex] : null;
     const done = log.sets.length >= ex.sets && !editing;
-    const lastLog = lastExLog(ex.id, day.id);
+    const lastLog = lastExLog(ex.id, day.id, ex);
     const lastSet = lastLog ? lastLog.sets[lastLog.sets.length - 1] : null;
     const draft = takeDraft();
     const pre = (draft && draft.cardio) || (editing && editing.cardio) || (lastSet && lastSet.cardio) || {};
@@ -1158,7 +1178,7 @@
     const stop = () => { if (e && e.type !== 'focus' && e.type !== 'pageshow') { e.preventDefault(); e.stopImmediatePropagation(); } return true; };
     if (state.reopening) return stop();
     if (Sandbox.frozen || state.needsQuiz || document.getElementById('quiz-overlay')) return false;
-    if (!workoutMovedOn() && !Store.changed('settings')) {
+    if (!workoutMovedOn() && !['settings', 'swaps', 'todaySwaps'].some(k => Store.changed(k))) {
       if (Store.changed('activeWorkout')) persistWorkoutState();   // an older version was written over this one
       return false;
     }
@@ -1922,6 +1942,11 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70', items: [
+      ['Swap a move', 'Machine taken, or a move you don\u2019t like? Tap Swap during a workout, or tap a move on Home, and pick one that trains the same muscles.'],
+      ['Today or for good', 'Keep a swap just for today or from now on. Undo it in Settings, under Plan.'],
+      ['Demo videos', 'The video for a move is now at the bottom of its Tips.'],
+    ] },
     { id: 'v0.69.4', items: [
       ['Colors that match', 'The check mark on your workout pick, Done in Change order and Save note now take the color of that workout.'],
       ['Small phones', 'The buttons under a long message are full size again.'],
@@ -2235,7 +2260,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.69.4';
+  const APP_VERSION = 'v0.70';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2385,6 +2410,7 @@
   // history entry; the gesture pops that instead and simply dismisses the sheet.
   // Every close routes through history.back() so the two paths cannot disagree.
   let panelPushed = false;
+  let panelLeaving = 0;        // when a close was asked for: the browser takes a moment to go back
 
   // day: the workout the sheet belongs to, for its color. Set on every open: one
   // sheet box serves them all, and it kept the last color it was given (v0.69.4).
@@ -2498,6 +2524,10 @@
 
   function dismissPanel() {
     if (panelPushed) {
+      // v0.70: a second tap before the first one has gone back went back twice,
+      // and out of the app.
+      if (Date.now() - panelLeaving < 500) return;
+      panelLeaving = Date.now();
       history.back();          // popstate below does the hiding
     } else {
       hidePanels();
@@ -2506,6 +2536,7 @@
 
   window.addEventListener('popstate', function() {
     askAnswer(false);          // a question over the sheet goes with it, as a No
+    panelLeaving = 0;
     if (panelPushed) {
       panelPushed = false;
       hidePanels();
@@ -2607,7 +2638,8 @@
     setAppTone(typeClass);
     setBackdrop('glow');
     const isAlt = !state.workoutActive && !!state.pickedDayId;
-    const exs = state.workoutActive ? activeExercises() : planFor(workout, state.workoutSize).map(x => x.ex);
+    const plan = state.workoutActive ? null : planFor(workout, state.workoutSize);
+    const exs = plan ? plan.map(x => x.ex) : activeExercises();
 
     // Anything already logged today, so a second session shows context
     const todayStr = todayLocal();
@@ -2624,14 +2656,14 @@
         <div class="ro-row">
           <h1 class="ro-name${day.name.length > 12 ? ' long' : ''}">${day.name}</h1>
         </div>
-        <div class="ro-meta">${day.label} · ${exs.length} movements · ~${minutesFor(workout, (state.activeWorkoutLog && state.activeWorkoutLog.size) || state.workoutSize)} min</div>
+        <div class="ro-meta">${day.label} · ${exs.length} movements · ~${minutesNow(workout, (state.activeWorkoutLog && state.activeWorkoutLog.size) || state.workoutSize)} min</div>
         ${doneLine}
       </section>
       ${renderBackupNudge()}
       ${renderWeekStrip(typeClass)}
       ${renderDayPicker(scheduled, day, typeClass)}
       ${renderSizePicker(workout, typeClass)}
-      ${renderMoveTable(exs, typeClass)}
+      ${renderMoveTable(exs, typeClass, plan && plan.map(x => x.key))}
     `;
     const dock = document.getElementById('home-dock');
     dock.innerHTML = buildActionArea(typeClass);
@@ -2796,19 +2828,21 @@
   }
 
   // Today's movements as a spec table. During a session, finished rows grey out.
-  function renderMoveTable(exs, typeClass) {
+  // keys: the slots, before a workout starts: a tap on a row swaps that move (v0.70).
+  function renderMoveTable(exs, typeClass, keys) {
     const log = state.workoutActive && state.activeWorkoutLog ? state.activeWorkoutLog.exercises : null;
     const rows = exs.map((ex, i) => {
       const done = log && log[i] && log[i].completed;
       return `
-        <div class="mt-row${done ? ' done' : ''}">
+        <div class="mt-row${done ? ' done' : ''}"${keys ? ` data-key="${keys[i]}" role="button" tabindex="0" onclick="FORGE.openSwap('${keys[i]}')" onkeydown="FORGE.rowKey(event)"` : ''}>
           <span class="mt-n">${String(i + 1).padStart(2, '0')}</span>
-          <span class="mt-name"><span class="mt-name-text">${ex.name}</span>${roleTag(ex)}</span>
+          <span class="mt-name"><span class="mt-name-text">${ex.name}</span>${ex.swapFor ? '<i class="ti ti-switch" role="img" aria-label="Swapped in"></i>' : ''}${roleTag(ex)}</span>
           <span class="mt-sr">${isCardio(ex) ? 'Cardio' : ex.sets + '×' + shortReps(ex)}</span>
           <span class="mt-rest">${isCardio(ex) ? '\u2014' : shortRest(restLabelOf(ex))}</span>
         </div>`;
     }).join('');
-    return `
+    return `${keys ? `
+      <div class="order-how swap-hint">${COACH_TEXT.swap.hint}</div>` : ''}
       <section class="move-table ${typeClass}">
         <div class="mt-head"><span>#</span><span>Movement</span><span>S×R</span><span>Rest</span></div>
         ${rows}
@@ -2854,8 +2888,8 @@
 
     const row = (d, sub) => {
       const w = FORGE_DATA.workouts[d.id];
-      const n = w ? exercisesFor(w, state.workoutSize).length : 0;
-      const m = w ? minutesFor(w, state.workoutSize) : 0;
+      const n = w ? planFor(w, state.workoutSize).length : 0;
+      const m = w ? minutesNow(w, state.workoutSize) : 0;
       const on = d.id === current.id;
       return `
         <button class="pick-row ${toneOf(d)} ${on ? 'selected' : ''}" data-day="${d.id}"
@@ -2964,7 +2998,7 @@
   function moveInDay(from, to) {
     const workout = FORGE_DATA.workouts[selectedDay().id];
     const shown = planFor(workout, state.workoutSize).map(x => x.key);
-    const all = dayPlan(workout).map(x => x.key);
+    const all = daySlots(workout).map(x => x.key);   // one taken off keeps its place too (v0.70)
     const key = shown.splice(from, 1)[0];
     all.splice(all.indexOf(key), 1);
     all.splice(to > from ? all.indexOf(shown[to - 1]) + 1 : all.indexOf(shown[to]), 0, key);
@@ -3024,7 +3058,7 @@
   // behind it, or null. A note, never a block (Jonny). Two main lifts may swap.
   function mainMovedDown(workout, rows) {
     const keys = slotKeys(workout.exercises);
-    const at = r => r.added ? keys.length : keys.indexOf(r.key);
+    const at = r => r.added ? keys.length : keys.indexOf(r.slot || r.key);
     const main = r => !r.added && r.ex.role === 'main';
     const low = rows.find((r, i) => main(r) && !r.started && rows.slice(0, i).some(x => !main(x) && at(x) > at(r)));
     return low ? low.key : null;
@@ -3189,7 +3223,7 @@
             <button class="size-btn ${on ? 'active ' + typeClass : ''}" onclick="${fn}('${sz}')">
               <span class="size-mark">${m.mark}</span>
               <span class="size-label">${m.label}</span>
-              <span class="size-detail">${exercisesFor(workout, sz).length} ex \u00b7 ~${minutesFor(workout, sz)}m</span>
+              <span class="size-detail">${planFor(workout, sz).length} ex \u00b7 ~${minutesNow(workout, sz)}m</span>
             </button>`;
         }).join('')}
       </div>
@@ -3443,7 +3477,8 @@
         name: ex.name,
         target: ex.reps,   // the rep range this session ran (v0.52), for next time's prefill
         sets: [],
-        completed: false
+        completed: false,
+        ...(ex.swapFor ? { swap: { slot: key, from: ex.swapFor } } : {})   // v0.70: stands in for that move
       }))
     };
     renderWorkoutView();
@@ -3490,7 +3525,7 @@
 
     const plan = activeExercises(), entries = state.activeWorkoutLog.exercises;
     // Only after a move made today: an order kept from Home was their choice already.
-    const low = state.movedToday ? mainMovedDown(workout, entries.map((e, i) => ({ key: e.key, added: e.added, started: e.sets.length > 0, ex: plan[i] }))) : null;
+    const low = state.movedToday ? mainMovedDown(workout, entries.map((e, i) => ({ key: e.key, slot: slotKeyOf(e), added: e.added, started: e.sets.length > 0, ex: plan[i] }))) : null;
     plan.forEach((ex, i) => {
       const log = entries[i];
       const done = log.completed;
@@ -3502,8 +3537,8 @@
         <div class="${itemCls}" data-key="${log.key}" onclick="FORGE.goToExercise(${i})">
           <div class="${numCls}">${done ? '<i class="ti ti-check" style="font-size:var(--t14)"></i>' : String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
-            <div class="wo-item-name">${ex.name}${log.added ? `<span class="primer-tag added-tag">Added</span>` : roleTag(ex)}</div>
-            <div class="wo-item-detail">${isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex)}\u00a0· ${keepWords('rest ' + shortRest(restLabelOf(ex)))}`}</div>
+            <div class="wo-item-name">${ex.name}${log.added ? `<span class="primer-tag added-tag">Added</span>` : (log.swap ? '<span class="primer-tag added-tag swap-tag">Swap</span>' : '') + roleTag(ex)}</div>
+            <div class="wo-item-detail">${log.cut ? COACH_TEXT.swap.cut(log.sets.length, slotCount(ex, log)) : isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex)}\u00a0· ${keepWords('rest ' + shortRest(restLabelOf(ex)))}`}</div>
             ${log.key === low ? mainNote() : ''}
           </div>
           ${removable && !state.sorting ? `<button class="wo-remove" onclick="event.stopPropagation();FORGE.removeAdded(${i})" aria-label="Remove ${ex.name}"><i class="ti ti-x"></i></button>` : ''}
@@ -3795,7 +3830,7 @@
     if (isCardio(ex)) { renderCardio(el, ex, log, day, typeClass, plan); return; }
 
     // Get previous data for this exercise
-    const prevData = getPreviousExerciseData(ex.id, day.id);
+    const prevData = getPreviousExerciseData(ex.id, day.id, ex);
     const prData = getPR(ex.id, prModeOf(ex));
     // One history across every workout day (v0.29), the same one the history sheet reads.
     const trendData = historyTrend(ex.id);
@@ -3983,6 +4018,7 @@
       <div class="${typeClass}">
         <h1 class="exercise-name">${ex.name}</h1>
         <div class="exercise-params">${[`${ex.sets} sets`, repsText(ex), ex.rpe !== '-' ? `RPE ${ex.rpe}` : '', `Rest ${restLabelOf(ex)}`].filter(Boolean).map(keepWords).join('\u00a0\u00b7 ')}</div>
+        ${swapLine(log)}
         <div id="ex-note-slot">${noteLine(ex)}</div>
       </div>
 
@@ -3990,8 +4026,8 @@
         <button class="action-btn" onclick="FORGE.showInfo()">
           <i class="ti ti-info-circle"></i> Tips
         </button>
-        <button class="action-btn" onclick="window.open('${ex.video}', '_blank')">
-          <i class="ti ti-player-play"></i> Demo
+        <button class="action-btn" id="swap-btn" onclick="FORGE.openSwap()">
+          <i class="ti ti-switch"></i> Swap
         </button>
         <button class="action-btn" id="note-btn" onclick="FORGE.openNote()">
           <i class="ti ti-pin"></i> Note
@@ -4006,8 +4042,8 @@
         ${isTimeMode ? `
         <div class="stat-card">
           <div class="stat-label">Last time</div>
-          <div class="stat-value">${(() => { const td = getTimePreviousData(ex.id, day.id); return td ? td.display : '—'; })()}</div>
-          <div class="stat-detail">${(() => { const td = getTimePreviousData(ex.id, day.id); return td ? td.detail : 'No data'; })()}</div>
+          <div class="stat-value">${(() => { const td = getTimePreviousData(ex.id, day.id, ex); return td ? td.display : '—'; })()}</div>
+          <div class="stat-detail">${(() => { const td = getTimePreviousData(ex.id, day.id, ex); return td ? td.detail : 'No data'; })()}</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Best time</div>
@@ -4452,7 +4488,7 @@
     let next = '';
     try {
       const d = nextDay();
-      if (d && !state.workoutActive) next = T.next(d.name, minutesFor(FORGE_DATA.workouts[d.id], state.workoutSize));
+      if (d && !state.workoutActive) next = T.next(d.name, minutesNow(FORGE_DATA.workouts[d.id], state.workoutSize));
     } catch (e) { next = ''; }
     const el = coachOverlay('welcome-overlay', `
       <div class="release-tag">${T.tag}</div>
@@ -4727,7 +4763,17 @@
       title: `Delete ${what} (${showSet(log.sets[idx], ex)})?`, ok: 'Delete',
       yes: () => {
         log.sets.splice(idx, 1);
-        if (log.sets.length < slotCount(ex, log)) log.completed = false;
+        // v0.70: swapped halfway, it stays closed; with no set left it was never done.
+        if (log.cut && !log.sets.length) {
+          const u = state.swapDone && state.swapDone.undo;
+          if (u && u.half === log.key) state.swapDone = null;   // nothing left to go back to
+          state.activeWorkoutLog.exercises.splice(state.currentExerciseIndex, 1);
+          rebuildRecords([ex.id]);
+          state.currentExerciseIndex = 0;
+          backToOverview();
+          return;
+        }
+        if (log.sets.length < slotCount(ex, log) && !log.cut) log.completed = false;
         if (!log.sets.length) { delete log.coachDown; delete log.fewerSets; }   // set 1 starts over
         state.editingSetIndex = null;
         state.currentSetIndex = log.sets.length;
@@ -4763,6 +4809,465 @@
     persistWorkoutState();
   }
 
+  // ===== SWAP A MOVE (v0.70, backlog 53 and 14) =====
+  // From the workout screen, from a row on Home, or after a move was skipped
+  // again: up to four moves that train the same thing (js/swaps.js), then Just
+  // today or From now on (Jonny, Dec 28: "Give them the choice when they make the
+  // swap"). The slot keeps its key and its sets, so the order, the size and
+  // everything logged stay as they were. Where a swap is kept:
+  //   a workout    on the log's own entry, swap: { slot, from, sets }. slot = the
+  //                slot's key, from = the program's move there, sets = how many are
+  //                left when it came in halfway. The half that was done stays on
+  //                the old move, closed, with cut: true.
+  //   from now on  forge_swaps (Store.getSwaps), id null = taken off the plan
+  //   just today,  forge_todaySwaps { date, days: { day id: { slot key: { id, from } } } },
+  //   from Home    until that workout is finished or the day is over
+  // If an update puts another move in a slot, `from` no longer fits and the swap ends.
+  const baseSlots = workout => { const l = (workout && workout.exercises) || [], k = slotKeys(l); return l.map((ex, i) => ({ key: k[i], ex: ex })); };
+  const slotKeyOf = e => e.swap ? e.swap.slot : e.key;
+  function swapBase(slots, e) {
+    const s = !e.added && slots.find(p => p.key === e.swap.slot && p.ex.id === e.swap.from);
+    return s ? s.ex : exDef(e.swap.from) || exDef(e.id);
+  }
+
+  // The new move in the old one's place: its own name, figure and logging, the
+  // plan's sets and effort, and the plan's reps where they make sense on it:
+  // not from or to a hold or a plain body weight move, and never a heavy 5 on
+  // something that isn't a barbell, a dip or a pull-up.
+  // sets: how many are left to do, when it comes in halfway.
+  function swapEx(base, id, sets) {
+    if (id === base.id) return sets ? Object.assign({}, base, { sets: sets }) : base;
+    const own = exDef(id);
+    if (!own) return null;
+    const b = repRange(base.reps), o = repRange(own.reps);
+    const other = x => x.trackMode === 'time' || !!x.timed || x.weightMode === 'bw';
+    const heavy = b && b.hi <= 6 && !(own.equip || []).includes('barbell') && own.weightMode !== 'bw-plus';
+    const mine = !b || !o || other(base) || other(own) || heavy;
+    const reps = !mine ? smallLiftReps(id, bareReps(base)) : o && o.hi <= 6 && !(b && b.hi <= 6) ? '8-12' : own.reps;
+    const rest = (mine ? own.rest : base.rest) || 60;
+    const ex = Object.assign({}, own, { sets: sets || base.sets, reps: reps, rest: rest, restLabel: rest + ' sec', rpe: base.rpe !== '-' ? base.rpe : own.rpe,
+      tier: base.tier, role: base.role, isPrimer: !!base.isPrimer, isFinisher: !!base.isFinisher, swapFor: base.id });
+    delete ex.finisherProgression;   // those words are about the other move
+    return ex;
+  }
+
+  function todaySwaps(dayId) {
+    const t = Store.get('todaySwaps');
+    const m = t && t.date === todayLocal() && t.days ? t.days[dayId] : null;
+    return m && typeof m === 'object' ? m : {};
+  }
+  function saveToday(dayId, map) {
+    const t = Store.get('todaySwaps'), days = t && t.date === todayLocal() && t.days && typeof t.days === 'object' ? t.days : {};
+    if (Object.keys(map).length) days[dayId] = map; else delete days[dayId];
+    if (Object.keys(days).length) Store.set('todaySwaps', { date: todayLocal(), days: days });
+    else if (t) Store.remove('todaySwaps');
+  }
+  const keptSwap = (dayId, key, base) => { const k = (Store.getSwaps()[dayId] || {})[key]; return k && k.from === base.id && (k.id === null || exDef(k.id)) ? k : null; };
+  // A slot as the lifter has it now: base itself, the move that stands in for
+  // it, or null when it was taken off.
+  function slotNow(dayId, key, base) {
+    const t = todaySwaps(dayId)[key];
+    if (t && t.from === base.id && exDef(t.id)) return swapEx(base, t.id);
+    const k = keptSwap(dayId, key, base);
+    return !k ? base : k.id === null ? null : swapEx(base, k.id);
+  }
+
+  // The workouts From now on covers: every one in the plan with this move in its
+  // place, today's first. Today's counts even when it isn't in the plan.
+  function daysWith(baseId) {
+    const now = swapDay().id, ids = FORGE_DATA.cycleDays.map(d => d.id);
+    return [now].concat(ids.filter(d => d !== now)).map(d => ({ id: d, name: dayById(d).name, slots: baseSlots(FORGE_DATA.workouts[d]).filter(s => s.ex.id === baseId) })).filter(d => d.slots.length);
+  }
+  // Does a workout have this move somewhere else, at any size? Then it stays as
+  // it is. A Just today doesn't count: tomorrow the plan's move is back.
+  function hasMove(dayId, id, baseId) {
+    return baseSlots(FORGE_DATA.workouts[dayId]).some(s => { const k = keptSwap(dayId, s.key, s.ex); return s.ex.id !== baseId && (k ? k.id : s.ex.id) === id; });
+  }
+  // Keeps a swap, or ends one (id = baseId). Hands back what was there, for Undo.
+  function keepSwap(baseId, id) {
+    const all = Store.getSwaps(), was = [], now = swapDay().id, today = todaySwaps(now);
+    daysWith(baseId).filter(d => !id || id === baseId || !hasMove(d.id, id, baseId)).forEach(d => d.slots.forEach(s => {
+      const day = all[d.id] = Object.assign({}, all[d.id]);
+      was.push({ day: d.id, key: s.key, had: day[s.key] || null });
+      if (id === baseId) delete day[s.key]; else day[s.key] = { id: id, from: baseId };
+      if (d.id === now) delete today[s.key];   // this comes after a Just today from Home
+      if (id === baseId) freeMove(all, d.id, baseId);
+    }));
+    saveSwaps(all);
+    saveToday(now, today);
+    return was;
+  }
+  // A move that is back in its own place ends a swap that had put it in another
+  // one that day: it can't be in a workout twice.
+  function freeMove(all, dayId, id) {
+    baseSlots(FORGE_DATA.workouts[dayId]).forEach(s => { const k = (all[dayId] || {})[s.key]; if (k && k.id === id) delete all[dayId][s.key]; });
+  }
+  function saveSwaps(all) {
+    Object.keys(all).forEach(d => { if (!Object.keys(all[d]).length) delete all[d]; });
+    return Store.set('swaps', all);
+  }
+
+  const listWords = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const swapDay = () => state.workoutActive ? activeDay() : selectedDay();
+  // The swap that is open: { live, i, entry, key, base, cur, day, on }. base is
+  // the program's move in the slot, cur the one in it now, on the ids today's
+  // workout already has.
+  let sw = null;
+  function setSwap(key) {
+    const live = liveWorkout(), day = swapDay(), workout = FORGE_DATA.workouts[day.id];
+    if (!live) {
+      const rows = planFor(workout, state.workoutSize), row = rows.find(x => x.key === key);
+      sw = row ? { live: false, i: -1, entry: null, key: key, base: row.base, cur: row.ex, day: day, on: rows.filter(x => x !== row).map(x => x.ex.id) } : null;
+      return;
+    }
+    const list = state.activeWorkoutLog.exercises, now = activeExercises();
+    let i = state.currentExerciseIndex;
+    // On a move that was already swapped halfway: the one that took over, if it hasn't started.
+    if (list[i].cut) { const j = list.findIndex(x => x.swap && !x.cut && !x.completed && !x.sets.length && slotKeyOf(x) === slotKeyOf(list[i])); if (j >= 0) i = j; }
+    const e = list[i], slot = slotKeyOf(e), cur = now[i];
+    const mine = x => x.cut && slotKeyOf(x) === slot;   // a half done here can be gone back to
+    sw = { live: true, i: i, entry: e, key: slot, cur: cur, day: day,
+           base: !e.swap ? cur : swapBase(baseSlots(workout), e),
+           on: list.filter((x, j) => j !== i && !(mine(x) && x.id !== cur.id)).map(x => x.id) };
+  }
+  // How many sets of the slot are left for the move that comes in, or null for all of them.
+  function setsLeft() {
+    const e = sw.entry;
+    if (!e) return null;
+    if (!e.sets.length) return (e.swap && e.swap.sets) || null;
+    const done = state.activeWorkoutLog.exercises.filter(x => slotKeyOf(x) === sw.key).reduce((n, x) => n + x.sets.length, 0);
+    return Math.max(1, e.cut ? sw.base.sets - done : slotCount(sw.cur, e) - e.sets.length);
+  }
+
+  function openSwap(key) {
+    setSwap(key);
+    if (sw) renderSwap();
+  }
+  function rowKey(e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    openSwap(e.currentTarget.dataset.key);
+  }
+  // What a sheet of these shows. The pictures are one file per look, from the
+  // figures' own cache (js/figplay.js); without it the box stays plain.
+  function swapSheet(html) {
+    const panel = document.getElementById('info-panel'), Figs = window.ForgeFigures;
+    if (Figs) Figs.stopAll();
+    document.getElementById('info-panel-content').innerHTML = `<div id="swap-sheet">${html}</div>`;
+    showPanel('info-panel', sw.day);
+    panel.scrollTop = 0;
+    if (Figs) Figs.pictures(figOpts(sw.day)).then(url => panel.style.setProperty('--swap-pics', `url("${url}")`), () => {});
+  }
+  const swapPic = id => { const i = SWAP_PICS.ids.indexOf(id), n = SWAP_PICS.across, rows = Math.ceil(SWAP_PICS.ids.length / n); return `<span class="swap-pic" ${i < 0 ? 'data-none' : `style="background-position:${(i % n) / (n - 1) * 100}% ${Math.floor(i / n) / (rows - 1) * 100}%"`} aria-hidden="true"></span>`; };
+
+  // Their own last time on a move, in the app's own words. Never the other move's number.
+  function swapLast(ex) {
+    if (ex.trackMode === 'time') { const t = getTimePreviousData(ex.id, sw.day.id, ex); return t ? COACH_TEXT.swap.last(t.display) : COACH_TEXT.swap.first; }
+    const p = getPreviousExerciseData(ex.id, sw.day.id, ex);
+    return p ? COACH_TEXT.swap.last(`${p.label || (isPaired(ex) ? '2\u00d7' : '') + fmtLoad(shownW(p.weight)) + ' ' + wUnit()}, ${p.detail}`) : COACH_TEXT.swap.first;
+  }
+  function swapRow(id, why, tag, last) {
+    const ex = swapEx(sw.base, id), taken = sw.on.includes(id);
+    return `
+        <button class="pick-row swap-row${taken ? ' taken' : ''}" data-id="${id}" ${taken ? 'disabled' : `onclick="FORGE.pickSwap('${id}')"`}>
+          ${swapPic(id)}
+          <span class="pick-body">
+            <span class="pick-name">${ex.name}${tag && !taken ? ` <span class="primer-tag added-tag">${tag}</span>` : ''}</span>
+            <span class="swap-why">${taken ? 'Already in today\u2019s workout' : why}</span>
+            ${last && !taken ? `<span class="swap-last">${swapLast(ex)}</span>` : ''}
+          </span>
+          <i class="ti ti-${taken ? 'check' : 'chevron-right'}"></i>
+        </button>`;
+  }
+  function renderSwap() {
+    const T = COACH_TEXT.swap, back = sw.cur.id !== sw.base.id;
+    const list = swapsFor(sw.base.id, MOVES, sw.on, sw.day.type === 'kettlebell').filter(x => x.id !== sw.cur.id && exDef(x.id));
+    const open = list.filter(x => !x.on).slice(0, 4), taken = list.filter(x => x.on && x.same).slice(0, 2);
+    swapSheet(`
+      <div class="info-panel-title">Swap this move</div>
+      <div class="sheet-section-label swap-from">${sw.cur.name}</div>
+      ${back ? swapRow(sw.base.id, T.yours, 'Go back', true) : ''}
+      <div class="order-how">${!open.length ? T.none : open.some(x => x.same) ? T.close : T.near}</div>
+      ${open.map((x, i) => swapRow(x.id, x.why, i === 0 && x.same ? 'Closest' : '', true)).join('')}
+      ${taken.map(x => swapRow(x.id, '')).join('')}
+      <button class="action-btn swap-all" id="swap-all" onclick="FORGE.swapAll()">All moves</button>
+      ${back || (sw.entry && sw.entry.added) ? '' : '<button class="action-btn" id="swap-off" onclick="FORGE.takeOff()">Take it off my plan</button>'}`);
+  }
+
+  // Every move, with Add exercise's search and muscle groups, opened on the same group.
+  function swapAll() {
+    const cat = catsOf(sw.base)[0], moves = allAddMoves().filter(e => !isCardio(e));
+    const opts = CAT_LABELS.map(([key, label]) => { const n = moves.filter(e => catsOf(e).includes(key)).length; return n ? `<option value="${key}"${key === cat ? ' selected' : ''}>${label} (${n})</option>` : ''; }).join('');
+    swapSheet(`
+      <button class="rc-back" onclick="FORGE.swapBack()"><i class="ti ti-chevron-left"></i> Closest moves</button>
+      <div class="info-panel-title">All moves</div>
+      <div class="add-head">
+        <input type="search" class="add-search" id="add-search" placeholder="Search moves" autocomplete="off" enterkeyhint="search" oninput="FORGE.swapFind()" aria-label="Search moves">
+        <div class="add-filters"><select class="add-select" id="add-cat" onchange="FORGE.swapFind()" aria-label="Filter by muscle group"><option value="">All muscle groups</option>${opts}</select></div>
+      </div>
+      <div id="swap-list"></div>
+      <div class="sheet-note" id="add-empty" hidden>Nothing matches.</div>`);
+    swapFind();
+  }
+  function swapFind() {
+    const q = document.getElementById('add-search').value.trim().toLowerCase(), cat = document.getElementById('add-cat').value;
+    const hit = allAddMoves().filter(e => !isCardio(e) && e.id !== sw.cur.id && (!cat || catsOf(e).includes(cat)) && e.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    document.getElementById('swap-list').innerHTML = hit.map(e => swapRow(e.id, (SWAP[e.id] || [])[1] || '')).join('');
+    document.getElementById('add-empty').hidden = hit.length > 0;
+  }
+  function swapBack() { renderSwap(); }
+
+  // One move, before it goes in: what today looks like on it, then how long it stays.
+  function pickSwap(id) {
+    const T = COACH_TEXT.swap, e = sw.entry, back = id === sw.base.id, tone = toneClass(sw.day);
+    const left = setsLeft(), ex = swapEx(sw.base, id, left), done = e ? e.sets.length : 0;
+    const facts = [['Today', `${ex.sets} ${ex.sets === 1 ? 'set' : 'sets'}, ${swapReps(ex)}`]];
+    const from = swapWeight(ex);
+    if (from) facts.push(['Weight', from]);
+    if (done) facts.push(['Already done', `${done} ${done === 1 ? 'set' : 'sets'}, kept under ${sw.cur.name}`]);
+    const days = e && e.added ? [] : daysWith(sw.base.id), has = back ? [] : days.filter(d => hasMove(d.id, id, sw.base.id));
+    // Not offered on a day that has it already: this swap would be left out of its own workout.
+    const keep = has.some(d => d.id === sw.day.id) ? [] : days.filter(d => !has.includes(d)).map(d => d.name), kept = days.some(d => d.slots.some(s => keptSwap(d.id, s.key, s.ex)));
+    swapSheet(`
+      <button class="rc-back" onclick="FORGE.swapBack()"><i class="ti ti-chevron-left"></i> Other moves</button>
+      <div class="info-panel-title swap-title">${ex.fullName || ex.name}</div>
+      <div class="swap-one">
+        <div class="swap-fig" id="swap-fig">${swapPic(id)}</div>
+        <dl class="swap-facts">${facts.map(f => `<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('')}</dl>
+      </div>
+      ${kindNote(ex) ? `<div class="order-how swap-kind">${kindNote(ex)}</div>` : ''}
+      <button class="save-set-btn ${tone}" id="swap-today" onclick="FORGE.doSwap('${id}', false)"><span>${!back ? 'Just today' : kept ? 'Go back just today' : 'Go back to it'}</span> <i class="ti ti-check"></i></button>
+      ${!keep.length || (back && !kept) ? '' : `<button class="action-btn swap-keep" id="swap-keep" onclick="FORGE.doSwap('${id}', true)">From now on</button>
+      <div class="sheet-note swap-note">${T.keep(listWords(keep))}${has.length ? ' ' + T.has(listWords(has.map(d => d.name)), has.length) : ''} ${T.where}</div>`}
+      <button class="action-btn swap-how" onclick="FORGE.swapHow('${id}')"><i class="ti ti-info-circle"></i> How to do it</button>`);
+    const Figs = window.ForgeFigures;
+    if (Figs && Figs.has(id)) Figs.mount(document.getElementById('swap-fig'), id, figOpts(sw.day, ex.name));
+  }
+  // "8-12 reps", "10 reps each leg", "20 to 40 seconds", "as many reps as you can".
+  function swapReps(ex) {
+    const s = bareReps(ex), each = eachOf(ex);
+    const n = /fail/i.test(s) ? 'as many reps as you can' : /max/i.test(s) ? 'as long as you can' : /^\d+(-\d+)?$/.test(s) ? s + ' reps' : s.replace(/^(\d+)-(\d+)s$/, '$1 to $2 seconds').replace(/^(\d+)s$/, '$1 seconds');
+    return n + (each ? ' each ' + each : '');
+  }
+  // What the weight box opens on, by the app's own rules on their own history.
+  function swapWeight(ex) {
+    const T = COACH_TEXT.swap;
+    if (ex.trackMode === 'time') return '';
+    const prev = getPreviousExerciseData(ex.id, sw.day.id, ex), plan = progressionPlan(ex, sw.day.id);
+    if (ex.weightMode === 'bw' && !(prev && prev.add)) return prev ? T.bodyLast(prev.detail) : 'Body weight';
+    if (!prev) return T.newWeight;
+    if (plan && plan.weight !== null) {
+      const w = `${isPaired(ex) ? '2\u00d7' : ''}${fmtLoad(shownW(plan.weight))} ${wUnit()}`;
+      return Math.abs(plan.weight - prev.weight) < 0.25 ? T.sameWeight(w) : T.workedOut(w);
+    }
+    return T.sameWeight(prev.label || (isPaired(ex) ? '2\u00d7' : '') + fmtLoad(shownW(prev.weight)) + ' ' + wUnit());
+  }
+  // What changes on the workout screen when the two are logged differently.
+  function kindNote(ex) {
+    const T = COACH_TEXT.swap, b = sw.base, hold = x => x.trackMode === 'time' || !!x.timed, each = eachOf(ex);
+    if (hold(ex) && !hold(b)) return T.timed;
+    if (!hold(ex) && hold(b)) return T.counted;
+    return each && !eachOf(b) ? T.oneSide(each) : !each && eachOf(b) ? T.bothSides : '';
+  }
+  function swapHow(id) {
+    const ex = exDef(id);
+    swapSheet(`
+      <button class="rc-back" onclick="FORGE.pickSwap('${id}')"><i class="ti ti-chevron-left"></i> Back</button>
+      <div class="info-panel-title">${ex.fullName || ex.name}</div>
+      <div id="info-figure"></div>${attachmentHTML(id)}${tipHtml(id)}`);
+    const slot = document.getElementById('info-figure'), Figs = window.ForgeFigures;
+    if (!(Figs && Figs.has(id) && Figs.mount(slot, id, figOpts(sw.day, ex.fullName || ex.name)))) slot.remove();
+  }
+
+  function doSwap(id, keep) {
+    if (!sw || sw.done) return;   // a double tap: the sheet is still on its way out
+    sw.done = true;
+    const T = COACH_TEXT.swap, back = id === sw.base.id, name = exDef(id).name;
+    const left = setsLeft(), was = keep ? keepSwap(sw.base.id, id) : null;
+    const words = back ? T.back(name) : keep ? T.inKept : T.inToday;
+    if (!sw.live) {
+      const map = todaySwaps(sw.day.id);
+      // Only what the plan doesn't already say needs keeping for today.
+      const k = keptSwap(sw.day.id, sw.key, sw.base), now = k ? k.id : sw.base.id;
+      if (id === now) delete map[sw.key]; else map[sw.key] = { id: id, from: sw.base.id };
+      saveToday(sw.day.id, map);
+      dismissPanel();
+      const main = document.getElementById('main-content'), top = main.scrollTop;
+      renderTab('home');
+      main.scrollTop = top;
+      const row = document.querySelector(`.mt-row[data-key="${sw.key}"]`);
+      if (row) row.classList.add('swapped-now');
+      say(`${name}. ${words}`);
+      return;
+    }
+    const list = state.activeWorkoutLog.exercises, e = sw.entry, i = list.indexOf(e);
+    const half = list.find(x => x.cut && x !== e && x.id === id && slotKeyOf(x) === sw.key);
+    let undo = null, now;
+    if (half) {   // back to a move left halfway: it opens again where it was, with the sets that are left
+      const n = half.sets.length + (left || 1), plan = (half.swap && half.swap.sets) || sw.base.sets;
+      if (e.sets.length) closeHalf(e); else list.splice(i, 1);
+      half.completed = false;
+      delete half.cut; delete half.moreSets; delete half.fewerSets;
+      if (n > plan) half.moreSets = n - plan;
+      if (n < plan) half.fewerSets = plan - n;
+      now = half;
+    } else {
+      const ex = swapEx(sw.base, id, left);
+      now = { key: e.sets.length || e.key.includes('>') ? `${sw.key}>${id}` : e.key, id: id, name: ex.name, target: ex.reps, sets: [], completed: false };
+      if (e.added) now.added = true;
+      if (!back || left) now.swap = Object.assign({ slot: sw.key, from: sw.base.id }, left ? { sets: left } : {});
+      while (list.some(x => x !== e && x.key === now.key)) now.key += '+';
+      undo = { key: now.key, was: e.sets.length ? null : e, half: e.sets.length ? e.key : null, kept: was };
+      if (e.sets.length) { closeHalf(e); list.splice(i + 1, 0, now); } else list[i] = now;
+    }
+    state.swapDone = { key: now.key, words: back ? words : T.inFor(words, sw.cur.name), undo: undo };
+    openEntry(now);
+    say(`${name}. ${words}`);
+  }
+  // The sets that were done stay on their move, and it is finished for today.
+  function closeHalf(e) { e.completed = e.cut = true; delete e.skipped; }
+  function openEntry(e) {
+    const list = state.activeWorkoutLog.exercises;
+    stopTimer();
+    stopStopwatch();
+    state.currentExerciseIndex = Math.max(0, list.indexOf(e));
+    state.currentSetIndex = list[state.currentExerciseIndex].sets.length;
+    state.editingSetIndex = null;
+    state.inputDraft = null;
+    state.workoutPhase = 'exercise';
+    persistWorkoutState();
+    dismissPanel();
+    renderWorkoutView();
+    document.getElementById('main-content').scrollTop = 0;
+    const day = activeDay();
+    saveDayFigures(day, FORGE_DATA.workouts[day.id], [e.id].concat(list.map(x => x.id)));
+  }
+  // Under the new move's name until its first set is saved.
+  function swapLine(log) {
+    const d = state.swapDone;
+    if (!d || d.key !== log.key || !d.undo || log.sets.length) return '';
+    return `<div class="swap-line" id="swap-line"><span>${d.words}</span><button class="skip-btn" id="swap-undo" onclick="FORGE.undoSwap()">Undo</button></div>`;
+  }
+  function undoSwap() {
+    const u = state.swapDone && state.swapDone.undo, list = state.activeWorkoutLog.exercises;
+    const i = u ? list.findIndex(x => x.key === u.key) : -1;
+    if (i < 0 || list[i].sets.length || (!u.was && !list.some(x => x.key === u.half))) return;
+    let e = u.was;
+    if (e) list[i] = e;
+    else {
+      list.splice(i, 1);
+      e = list.find(x => x.key === u.half);
+      if (e) { e.completed = false; delete e.cut; }
+    }
+    if (u.kept) {
+      const all = Store.getSwaps();
+      u.kept.forEach(k => { const day = all[k.day] = Object.assign({}, all[k.day]); if (k.had) day[k.key] = k.had; else delete day[k.key]; });
+      saveSwaps(all);
+    }
+    state.swapDone = null;
+    openEntry(e || list[0]);
+  }
+
+  // Off the plan from now on. Asked first, put back in Settings. A workout keeps
+  // at least one move at every size.
+  function takeOff() {
+    const T = COACH_TEXT.swap, base = sw.base, days = daysWith(base.id);
+    const empty = days.some(d => SIZE_ORDER.some(z => !exercisesFor(FORGE_DATA.workouts[d.id], z).some(b => b.id !== base.id && daySlots(FORGE_DATA.workouts[d.id]).some(s => s.base === b && s.ex))));
+    if (empty) { tell(T.lastTitle, T.lastBody); return; }
+    askFirst({
+      title: T.offTitle(base.name), body: T.offBody(listWords(days.map(d => d.name))), ok: 'Take it off', cancel: 'Keep it',
+      yes: () => {
+        keepSwap(base.id, null);
+        dismissPanel();
+        if (!sw.live) { renderTab('home'); return; }
+        const list = state.activeWorkoutLog.exercises, e = sw.entry;
+        stopTimer();
+        stopStopwatch();
+        if (e.sets.length) e.completed = true;
+        else if (list.length > 1) { list.splice(list.indexOf(e), 1); state.moves = state.moves.filter(m => m.key !== e.key); }
+        else e.skipped = true;
+        const next = list.findIndex(x => !x.completed && !x.skipped);
+        state.currentExerciseIndex = Math.max(0, next);
+        state.currentSetIndex = list[state.currentExerciseIndex].sets.length;
+        state.editingSetIndex = null;
+        state.workoutPhase = 'overview';
+        renderWorkoutView();
+        persistWorkoutState();
+      }
+    });
+  }
+
+  // ----- Skipped again (backlog 14) -----
+  // How many of this workout in a row went by without a set of the move, today's
+  // Skip included. Two skips on purpose are enough to ask; if one of them was
+  // only a workout that ended early, it takes three. Just skip it today keeps it
+  // quiet for the next 3 of this workout. 0 = don't ask.
+  const SKIP_QUIET = 3;
+  function missedInRow(id, dayId) {
+    const past = [].concat(Store.getLogs()[dayId] || []).slice().reverse().map(w => ((w && w.exercises) || []).find(x => x && x.id === id));
+    if (past.slice(0, SKIP_QUIET).some(e => e && e.asked)) return 0;
+    let n = 1, early = false;
+    for (const e of past) {
+      if (!e || !Array.isArray(e.sets) || e.sets.length) break;   // done, or not in that one: swapped, taken off, a shorter size
+      n++;
+      if (!e.skipped) early = true;
+    }
+    return n >= (early ? 3 : 2) ? n : 0;
+  }
+  function skipAsk() {
+    const log = state.activeWorkoutLog.exercises[state.currentExerciseIndex], day = activeDay(), T = COACH_TEXT.swap.skip;
+    if (log.sets.length || log.added || log.swap || log.skipped || log.asked) return false;
+    const n = missedInRow(log.id, day.id);
+    if (!n) return false;
+    coachOverlay('skip-overlay', `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="skip-overlay-title">${T.title}</h2>
+      <p class="quiz-sub coach-body">${T.body(log.name, n, day.name)}</p>
+      <button class="release-btn" id="skip-swap" onclick="FORGE.skipAnswer('swap')">${T.swap} <i class="ti ti-arrow-right"></i></button>
+      <button class="action-btn quiz-own" id="skip-off" onclick="FORGE.skipAnswer('off')">${T.off}</button>
+      <button class="action-btn quiz-own" id="skip-keep" onclick="FORGE.skipAnswer('keep')">${T.keep}</button>`);
+    return true;
+  }
+  function skipAnswer(a) {
+    closeCoach('skip-overlay');
+    const log = state.activeWorkoutLog && state.activeWorkoutLog.exercises[state.currentExerciseIndex];
+    if (!log) return;
+    if (a === 'keep') { log.asked = true; skipExercise(); return; }
+    setSwap();
+    if (a === 'off') takeOff(); else renderSwap();
+  }
+
+  // ----- Settings, Plan -----
+  function swapsList() {
+    const by = {}, own = FORGE_DATA.cycleDays.map(d => d.id), all = Store.getSwaps();
+    Object.keys(all).filter(dayById).forEach(d => baseSlots(FORGE_DATA.workouts[d]).forEach(s => {
+      const k = keptSwap(d, s.key, s.ex);
+      if (!k) return;
+      const row = by[k.from + '>' + k.id] = by[k.from + '>' + k.id] || { id: k.id, from: k.from, days: [] };
+      const name = dayById(d).name + (own.includes(d) || !planOfDay(d) ? '' : `, ${planOfDay(d)}`);
+      if (!row.days.includes(name)) row.days.push(name);
+    }));
+    const rows = Object.values(by), T = COACH_TEXT.swap;
+    return `<span class="settings-k" id="your-swaps">Your swaps</span>
+      ${rows.map(r => { const was = exDef(r.from).name; return `
+      <div class="swap-set"><div><div class="sheet-row-name">${r.id ? exDef(r.id).name : was}</div>
+        <div class="settings-help">${r.id ? `In for ${was}` : 'Taken off'}<br>${listWords(r.days)}</div></div>
+        <button class="skip-btn" onclick="FORGE.putBackSwap('${r.from}', ${r.id ? `'${r.id}'` : null})" aria-label="${r.id ? 'Undo the swap' : 'Put back'}: ${was}">${r.id ? 'Undo' : 'Put back'}</button></div>`; }).join('') || `<div class="settings-help">${T.noSwaps}</div>`}`;
+  }
+  function putBackSwap(from, id) {
+    const all = Store.getSwaps();
+    Object.keys(all).forEach(d => {
+      const mine = Object.keys(all[d]).filter(k => all[d][k].from === from && all[d][k].id === id);
+      mine.forEach(k => { delete all[d][k]; });
+      if (mine.length) freeMove(all, d, from);
+    });
+    saveSwaps(all);
+    const main = document.getElementById('main-content'), top = main.scrollTop;
+    renderTab('settings');
+    main.scrollTop = top;
+    say(COACH_TEXT.swap.back(exDef(from).name));
+  }
+
   // The next move still to do: after this one first, then any before it. A
   // skipped move isn't offered again by itself (v0.61.3: two skipped moves used
   // to send you back and forth between them). It stays on the list, open to tap.
@@ -4783,6 +5288,7 @@
   }
 
   function skipExercise() {
+    if (skipAsk()) return;
     state.activeWorkoutLog.exercises[state.currentExerciseIndex].skipped = true;
     stopTimer();
     stopStopwatch();
@@ -4846,7 +5352,7 @@
     stopTimer();
     stopStopwatch();
     state.editingSetIndex = null;
-    const before = ['logs', 'completedDays'].concat(Disk.native ? 'preRestore' : []).map(k => [k, Store.get(k)]);
+    const before = ['logs', 'completedDays'].concat(Disk.native ? ['preRestore', 'todaySwaps'] : []).map(k => [k, Store.get(k)]);
     let saved = false;
     try { saved = saveWorkoutToStorage(at); } catch (e) { saved = false; }
     if (!saved || !Disk.native || Sandbox.on) { finishSaved(saved); return; }
@@ -4976,7 +5482,7 @@
       sets += n;
       if (!n) { if (!exLog.added) { notDone.push(exLog.name); if (!exLog.skipped) missed++; } return; }
       const ex = exDef(exLog.id);
-      const row = { name: exLog.name, added: !!exLog.added, now: '', last: '', dir: '', delta: '', pr: false };
+      const row = { name: exLog.name, added: !!exLog.added, now: '', last: '', dir: '', delta: '', pr: false, swap: !!exLog.swap, cut: !!exLog.cut };
       rows.push(row);
       if (isCardio(ex)) { row.now = String(showSet(exLog.sets[0], ex) || ''); return; }
 
@@ -5018,8 +5524,12 @@
         if (!isPlainSet(cur.top.x)) row.now += ', ' + plain.now;
         prRows.push({ name: exLog.name, now: plain.now, gain: plain.gain });
       }
-      const prev = before.filter(x => x.dayId === entry.dayId).pop() || before[before.length - 1];
-      if (!prev) { row.last = 'first log'; return; }
+      // v0.70: a move left halfway for another isn't held against its last time,
+      // and next time isn't held against the half that was done.
+      if (row.cut) return;
+      const whole = metric === 'volume' ? before.filter(x => !x.cut) : before;
+      const prev = whole.filter(x => x.dayId === entry.dayId).pop() || whole[whole.length - 1];
+      if (!prev) { row.last = before.length ? '' : 'first log'; return; }
       row.last = 'last ' + histTopLabel(h.kind, prev);
       const d = histDelta(h, metric, prev, cur);
       row.dir = d.dir;
@@ -5294,7 +5804,7 @@
         <div class="rc-right">
           ${row.pr ? '<span class="rc-pr">PR</span>' : ''}
           ${row.dir ? `<span class="rc-delta ${row.dir}">${row.delta}</span>` : ''}
-          ${row.added && !row.dir ? '<span class="rc-added">Added</span>' : ''}
+          ${!row.dir && (row.added || row.swap || row.cut) ? `<span class="rc-added">${row.added ? 'Added' : row.cut ? 'Swapped' : 'Swap'}</span>` : ''}
         </div>
       </div>`).join('');
 
@@ -5387,6 +5897,7 @@
   }
 
   function resetWorkoutState() {
+    state.swapDone = null;
     state.pickedDayId = null;      // the swap applies to one session, not forever
     state.countsAsSlot = null;
     state.workoutActive = false;
@@ -5445,6 +5956,7 @@
     }
     logs[state.activeWorkoutLog.dayId] = list.concat([logEntry]);
     if (!Store.saveLogs(logs)) return false;
+    saveToday(state.activeWorkoutLog.dayId, {});   // v0.70: Just today is over
     state.recapEntry = logEntry;   // the recap reads this (v0.35)
     if (!(Store.get('preRestore') || {}).unfinished) Store.remove('preRestore');   // undoableRestore()
 
@@ -6274,7 +6786,7 @@
     if (!ex || isCardio(ex) || ex.trackMode === 'time' || ex.timed) return null;
     const range = repRange(ex.reps);
     if (!range) return null;
-    const exLog = lastExLog(ex.id, dayId);
+    const exLog = lastExLog(ex.id, dayId, ex);
     if (!exLog) return null;
     const added = isAddedMove(ex);
     const bwLoad = !added && (ex.weightMode === 'bw' || isBwMove(ex));
@@ -6493,10 +7005,12 @@
   // the weight from back then. With none at these reps, this day's own last
   // session, then the newest anywhere, so a move added from the list still
   // opens on what you did last (v0.32).
-  function lastExLog(exerciseId, dayId) {
+  // now: the move as it stands today. One that was swapped in has the reps of the
+  // slot it fills, not those of the place FORGE knows it from (v0.70).
+  function lastExLog(exerciseId, dayId, now) {
     const all = moveSessions(exerciseId);
     const onDay = FORGE_DATA.workouts[dayId];
-    const ex = ((onDay && onDay.exercises) || []).find(x => x.id === exerciseId) || exDef(exerciseId);
+    const ex = now && now.swapFor ? now : ((onDay && onDay.exercises) || []).find(x => x.id === exerciseId) || exDef(exerciseId);
     for (let i = all.length - 1; ex && i >= 0; i--) if (ranSameReps(ex, all[i].exLog)) return all[i].exLog;
     const dayLogs = Store.getLogs()[dayId] || [];
     const own = ((dayLogs.length && dayLogs[dayLogs.length - 1].exercises) || []).find(x => x && x.id === exerciseId);
@@ -6521,8 +7035,8 @@
   // sets used (the heavier on a tie), and counts only the sets at it. Lighter
   // sets after the first working set are drop sets, shown on a line of their
   // own, so a tired last set can't read as the weight you lifted.
-  function getPreviousExerciseData(exerciseId, dayId) {
-    const exLog = lastExLog(exerciseId, dayId);
+  function getPreviousExerciseData(exerciseId, dayId, now) {
+    const exLog = lastExLog(exerciseId, dayId, now);
     if (!exLog) return null;
     const loadOf = set => { const r = readSetLb(set); return r.form === 'signed' || r.form === 'bw' ? r.add : (Number(r.load) || 0); };
     let rep = exLog.sets.filter(x => x && !x.cardio && (parseInt(x.reps) || 0) > 0);
@@ -6577,8 +7091,8 @@
     if (ex.trackMode === 'time') return parseInt(editingSet.reps) || 0;
     return typeof editingSet.secs === 'number' ? editingSet.secs : '';
   }
-  function getTimePreviousData(exerciseId, dayId) {
-    const exLog = lastExLog(exerciseId, dayId);
+  function getTimePreviousData(exerciseId, dayId, now) {
+    const exLog = lastExLog(exerciseId, dayId, now);
     if (!exLog) return null;
     const bestTime = Math.max(...exLog.sets.map(s => parseInt(s.reps) || 0));
     return {
@@ -6721,7 +7235,7 @@
         const t = Date.parse(iso);
         if (!isFinite(t)) return;
         if (!ex && exLog.name) name = exLog.name;
-        raw.push({ t: t, iso: iso, dayId: entry.dayId || dayId, sets: sets });
+        raw.push({ t: t, iso: iso, dayId: entry.dayId || dayId, sets: sets, cut: !!exLog.cut });
       });
     });
     raw.sort((a, b) => a.t - b.t);
@@ -8509,7 +9023,7 @@
           <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(undo.takenAt))}.${undo.unfinished ? '' : ' It goes away once you finish a workout.'}</div>` : ''}
           <details class="set-more"${state.setMore ? ' open' : ''} ontoggle="FORGE.setMore(this.open)">
             <summary>What's in a backup <i class="ti ti-chevron-down"></i></summary>
-            <div class="settings-help">Your workouts and sets, a workout in progress, records, calendar, exercise notes, the order of your workouts, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
+            <div class="settings-help">Your workouts and sets, a workout in progress, records, calendar, exercise notes, the order of your workouts, exercises you swapped, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
           </details>
         </div>
         ${folder('you', `
@@ -8525,7 +9039,8 @@
         ${folder('plan', `
           ${preset ? `<span class="settings-k">Goal</span>
           <div class="settings-next">${repsLabel(p, c.goal)}</div>` : ''}
-          <button class="action-btn" onclick="FORGE.openProgramSheet()"><i class="ti ti-barbell"></i> Change program</button>`)}
+          <button class="action-btn" onclick="FORGE.openProgramSheet()"><i class="ti ti-barbell"></i> Change program</button>
+          ${swapsList()}`)}
         ${folder('look', `
           <span class="settings-k">View</span>
           <span class="fig-pick theme-pick" id="view-pick">${VIEWS.map(([k, name]) => pickBtn(viewSetting() === k, `FORGE.setView('${k}')`, name)).join('')}</span>
@@ -8709,7 +9224,8 @@
       settings: Store.getSettings(),
       completedDays: Store.getCompletedDays(),
       notes: Store.getNotes(),
-      dayOrder: Store.getDayOrder()
+      dayOrder: Store.getDayOrder(),
+      swaps: Store.getSwaps()
     };
     if (live && live.activeWorkoutLog) data.activeWorkout = live;   // the workout in progress moves too
     // v0.52: anything FORGE couldn't read and set aside goes along, untouched.
@@ -8914,6 +9430,7 @@
         if (data.completedDays) parts.push('calendar history');
         if (data.notes && (Object.keys(data.notes).length || Object.keys(Store.getNotes()).length)) parts.push('exercise notes');
         if (data.dayOrder && (Object.keys(data.dayOrder).length || Object.keys(Store.getDayOrder()).length)) parts.push('workout order');
+        if (data.swaps && (Object.keys(data.swaps).length || Object.keys(Store.getSwaps()).length)) parts.push('swapped exercises');
 
         askFirst({
           title: 'Restore from backup?', ok: 'Restore',
@@ -8951,6 +9468,8 @@
       ok.push(Store.set('notes', notes));
     }
     if (data.dayOrder) ok.push(Store.set('dayOrder', data.dayOrder));   // v0.66; an older backup has none, so this phone's stays
+    if (data.swaps) ok.push(Store.set('swaps', data.swaps));   // v0.70: the same
+    if (Store.get('todaySwaps')) Store.remove('todaySwaps');
     if (data.settings) {
       // A backup from before v0.43 has no program or figure: keep this phone's.
       const mine = Store.getSettings();
@@ -9059,13 +9578,14 @@
       const w = data.activeWorkout, log = isObj(w) && w.activeWorkoutLog;
       if (!isObj(log) || !Array.isArray(log.exercises) || log.exercises.some(x => !isObj(x) || !Array.isArray(x.sets))) return 'the workout in progress is damaged';
     }
+    if (data.swaps != null && (!isObj(data.swaps) || Object.values(data.swaps).some(d => !isObj(d) || Object.values(d).some(x => !isObj(x) || typeof x.from !== 'string' || (x.id !== null && typeof x.id !== 'string'))))) return 'the swapped exercises are damaged';
     if (data.completedDays != null) {
       if (!Array.isArray(data.completedDays) || data.completedDays.some(c => !isObj(c) || typeof c.date !== 'string')) return 'the calendar is damaged';
     }
     return '';
   }
 
-  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder'];
+  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder', 'swaps'];
   // The parts exactly as stored (null where the phone has none).
   function snapshotData() {
     const out = { takenAt: new Date().toISOString() };
@@ -9291,6 +9811,7 @@
     openLegal,
     openNote, saveNote,
     haveForge, openMoving, setPhoneBackup,   // store app only
+    openSwap, rowKey, pickSwap, doSwap, undoSwap, swapAll, swapFind, swapBack, swapHow, takeOff, skipAnswer, putBackSwap,
     clearData,
     clearToday,
     toggleFolder, paintLines, setMore: v => { state.setMore = v; },

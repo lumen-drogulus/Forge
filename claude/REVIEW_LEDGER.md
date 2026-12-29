@@ -201,3 +201,16 @@ Source: a read of the whole app by Fable 5.2, points 124 to 150, each checked ag
 | 130 | The plateau pop-up fires on one rep less a session with every set in range, and asks for half the weight on light moves (4) | Agree, reproduced | Wrong coaching | done (v0.69.3) | Dec 28: "all 5". Narrows 88. Fewer reps in place of a drop over 15% was on the page, not in the question |
 | 131 | A barbell move under 45 lb jumps straight to the bar (5) | Agree, reproduced | Wrong coaching | done (v0.69.3) | Dec 28: "all 5" |
 | 150 | Save settings in a second copy undoes a switch to kg (2) | Agree, reproduced | Small | done (v0.69.3) | Dec 28: "all 5" |
+
+## Neon review of v0.70, swap a move (Dec 29, 2026)
+
+Medium thinking, the diff with the brief and this ledger, $0.73. The answer was cut off in point 6: thinking used 37,000 of the 40,000 tokens, so there may have been a 7 and 8.
+
+| # | Point (short) | Claude's take | Weight | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 160 | Delete the only set of a half done move, then Undo the swap: both moves are gone | Agree, a real loss of a slot | Stuck workout | done (v0.70), test | not needed, a bug |
+| 161 | A move left halfway opens the next workout on that one set's weight | Disagree. It is the last time, the same as any workout that ended early, and when it was lighter "back up after an easy day" offers the old weight. A test holds it | Coaching | no change | |
+| 162 | An added move swapped halfway got its full sets, not the 2 the sheet had just said | Agree | Wrong count | done (v0.70), test | not needed, a bug |
+| 163 | On Light, From now on said today's workout stays as it is, then swapped it for today | Agree. From now on isn't offered on a day that has the move already | Mixed message | done (v0.70), test | not needed, a bug |
+| 164 | From now on looked at a Just today and could keep a move in two places | Agree. It reads the plan now, and a move that is put back ends a swap that held it elsewhere | Dead swap in the list | done (v0.70), test | not needed, a bug |
+| 165 | The weight line: "0 lb" on body weight moves, one hand's weight on a farmer carry | The first can't happen, those read "BW". The second was real | Wrong number | done (v0.70), test | not needed, a bug |

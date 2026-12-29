@@ -142,6 +142,46 @@ test('coming back to the app never opens it afresh, and nothing about other copi
   expect([count(p), openSets(p), 'endedWorkout' in p]).toEqual([3, 0, false]);
 });
 
+test('swapped moves live in the files: today\u2019s and the kept ones, and a finish that can\u2019t be saved brings today\u2019s back', async ({ page }) => {
+  const row = key => page.locator(`.mt-row[data-key="${key}"]`);
+  const swap = async (key, to, keep) => {
+    await row(key).click();
+    await page.locator(`.swap-row[data-id="${to}"]`).click();
+    await page.locator(keep ? '#swap-keep' : '#swap-today').click();
+    await expect(page.locator('#info-panel')).not.toHaveClass(/open/);
+  };
+  await fill(page, ME(2));
+  await open(page);
+  await page.evaluate(() => FORGE.pickDay('pull-a'));
+  await swap('bb-curls', 'db-curl', true);
+  await page.evaluate(() => FORGE.pickDay('push-a'));
+  await swap('bb-flat-bench', 'machine-chest-press');
+  await expect.poll(async () => { const p = await onPhone(page); return [!!p.swaps, !!p.todaySwaps]; }).toEqual([true, true]);
+  await open(page);
+  await page.evaluate(() => FORGE.pickDay('pull-a'));
+  await expect(row('bb-curls')).toContainText('Curl');
+  expect((await onPhone(page)).swaps['pull-a']['bb-curls'].id).toBe('db-curl');
+  await page.evaluate(() => FORGE.pickDay('push-a'));
+  await expect(row('bb-flat-bench')).toContainText('Machine Chest Press');
+  await page.locator('.start-btn').click();
+  await page.locator('.start-confirm').click();
+  await page.locator('.wo-item', { hasText: 'Machine Chest Press' }).click();
+  await set(page, 100);
+  await expect(page.locator('.set-indicator.done')).toHaveCount(1);
+  await setFault(page, { full: true });
+  await end(page);
+  expect(await sayOK(page)).toMatch(/couldn.t save this workout/i);
+  await setFault(page, {});
+  await page.locator('#full-retry').click();
+  await expect(page.locator('#full-warning')).toHaveCount(0);
+  expect((await onPhone(page)).todaySwaps.days['push-a']['bb-flat-bench'].id).toBe('machine-chest-press');
+  await page.locator('.ov-head .skip-btn', { hasText: 'End' }).click();
+  await sayYes(page);
+  await expect(page.locator('.recap')).toBeVisible();
+  const p = await onPhone(page);
+  expect([count(p), 'todaySwaps' in p, !!p.swaps]).toEqual([3, false, true]);
+});
+
 test('storage full: a set stays on screen with the warning, a finish keeps the workout open, and all of it saves once there is room', async ({ page }) => {
   await fill(page, ME(2));
   await open(page);

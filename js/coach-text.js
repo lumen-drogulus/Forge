@@ -16,6 +16,50 @@ const COACH_TEXT = {
     main: 'Main lift. It goes best early, while you\u2019re fresh.'
   },
 
+  // ----- Swap a move (v0.70). The line beside each move is in js/swaps.js. -----
+  swap: {
+    hint: 'Tap a move to swap it.',
+    close: 'These train the same muscles, closest first.',
+    near: 'Nothing in FORGE matches this one exactly. These come nearest.',
+    none: 'Nothing else in FORGE trains this the same way. Pick any move, or leave it as it is.',
+    yours: 'The one in your plan',
+    last: (what) => `Your last time: <span class="nb">${what}</span>`,
+    first: 'New to you',
+    // ----- one move, before it goes in -----
+    newWeight: 'Yours to set. It\u2019s your first time on this one',
+    sameWeight: (w) => `${w}, like your last time`,
+    workedOut: (w) => `${w}, worked out from your last time`,
+    bodyLast: (reps) => `Body weight. Last time ${reps}`,
+    timed: 'This one is timed, not counted.',
+    counted: 'This one counts reps, not time.',
+    oneSide: (each) => `One ${each} at a time. A set is both.`,
+    bothSides: 'Both sides at once.',
+    keep: (days) => `From now on means ${days}.`,
+    has: (days, n) => `${days} already ${n === 1 ? 'has it, so that one stays as it is' : 'have it, so those stay as they are'}.`,
+    where: 'You can undo it in Settings, under Plan.',
+    // ----- once it is in -----
+    inToday: 'In just for today',
+    inKept: 'In from now on',
+    inFor: (how, was) => `${how}, for ${was}`,
+    back: (name) => `${name} is back`,
+    cut: (done, of) => `${done} of ${of} sets, then swapped`,
+    // ----- off the plan -----
+    offTitle: (name) => `Take ${name} off?`,
+    offBody: (days) => `It leaves ${days}. Everything you logged on it stays, and you can put it back in Settings, under Plan.`,
+    lastTitle: 'This one has to stay',
+    lastBody: 'A workout needs at least one move at every length. Swap it for another one instead.',
+    noSwaps: 'None. A move you swap from now on shows up here.',
+    // ----- skipped again: n workouts in a row, today\u2019s included -----
+    skip: {
+      tag: 'Just an idea',
+      title: 'Want a different move here?',
+      body: (name, n, day) => `${name} has been skipped ${['', '', 'two', 'three', 'four', 'five'][n] || 'several'} ${day} workouts in a row. That\u2019s fine. Another move can train the same muscles.`,
+      swap: 'See other moves',
+      off: 'Take it off my plan',
+      keep: 'Just skip it today'
+    }
+  },
+
   // ----- 1. Welcome back: on opening the app after time away -----
   welcome: {
     tag: 'Welcome back',

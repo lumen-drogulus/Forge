@@ -64,7 +64,7 @@ test('every move and every warm-up has a figure, and nothing in the list is left
 });
 
 test('every figure has its files: him and her, dark and light, five day colors', () => {
-  const want = new Set(Object.keys(F).flatMap(filesOf)), have = new Set(fs.readdirSync(path.join(ROOT, 'figs')));
+  const want = new Set(Object.keys(F).flatMap(filesOf)), have = new Set(fs.readdirSync(path.join(ROOT, 'figs')).filter(f => !/^swap-/.test(f)));   // the swap list's sheets: tests/v070.spec.js
   expect([...want].filter(f => !have.has(f))).toEqual([]);
   expect([...have].filter(f => !want.has(f))).toEqual([]);
 });
@@ -75,7 +75,7 @@ test('the videos are the kind every phone plays, start without the whole file, h
   for (const f of fs.readdirSync(path.join(ROOT, 'figs'))) {
     const b = fs.readFileSync(path.join(ROOT, 'figs', f));
     total += b.length;
-    if (f.endsWith('.webp')) { if (b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WEBP' || b.length > 60e3) wrong.push(f); continue; }
+    if (f.endsWith('.webp')) { if (b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WEBP' || b.length > (/^swap-/.test(f) ? 350e3 : 60e3)) wrong.push(f); continue; }
     const moov = b.indexOf('moov'), mdat = b.indexOf('mdat');
     if (b.indexOf('avc1') < 0 || moov < 0 || moov > mdat || b.indexOf('mp4a') >= 0 || b.length > 700e3) wrong.push(f);
   }
@@ -257,7 +257,8 @@ test('starting a workout saves its figures, warm-up too, and they play with no s
   });
   const saved = () => page.evaluate(async () => (await (await caches.open('forge-figs')).keys()).map(r => r.url.split('/').pop()));
   await expect.poll(async () => { const h = await saved(); return want.filter(f => !h.includes(f)); }, { timeout: 30000 }).toEqual([]);
-  expect((await saved()).length).toBe(new Set(want).size);             // the day's, and only the day's
+  await expect.poll(saved, { timeout: 30000 }).toContain('swap-1-m-dark-power.webp');   // and the swap list's pictures (v0.70)
+  expect((await saved()).length).toBe(new Set(want).size + 1);         // the day's, and only the day's
   await context.setOffline(true);
   await tip(page, 'bb-flat-bench');
   await expect(box(page)).toHaveClass(/live/);
