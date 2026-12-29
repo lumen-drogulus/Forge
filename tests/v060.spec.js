@@ -196,8 +196,8 @@ test('a top set down two sessions in a row offers a rebuild; a second set there 
     await page.evaluate(() => { FORGE_DATA.workouts['push-a'].exercises.find(e => e.id === 'bb-flat-bench').reps = '5-8'; });
     await open(page, 'push-a', BENCH[1]);
   };
-  await run(bench([9, '5-8', day(7)], [6, '5-8', day(6)], [3, '5-8', day(5)]));
-  await expect(page.locator('#coach-overlay')).toContainText('Barbell Flat Bench Press at 185 lb: 7 reps, then 6, then 5.');
+  await run(bench([9, '5-8', day(7)], [6, '5-8', day(6)], [3, '5-8', day(4)]));   // under the range now (v0.69.3)
+  await expect(page.locator('#coach-overlay')).toContainText('Barbell Flat Bench Press at 185 lb: 7 reps, then 6, then 4.');
   await run(bench([9, '5-8', day(7)], [6, '5-8', day(6)], [3, '5-8', day(6, 5)]));
   await expect(page.locator('#weight-input')).toHaveValue('185');
   await expect(page.locator('#coach-overlay')).not.toContainText('Rebuild');

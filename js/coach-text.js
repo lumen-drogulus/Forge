@@ -89,7 +89,14 @@ const COACH_TEXT = {
     why: (weight) => `A short step back lets you recover, clean up your reps and come at ${weight} fresh. It\u2019s the standard way through a stall.`,
     note: (less) => `That\u2019s ${less} lighter. You climb back from there, one step at a time.`,
     yes: (to) => `Rebuild from ${to}`,
-    no: (from) => `Stay at ${from}`
+    no: (from) => `Stay at ${from}`,
+    // The next weight down is more than 15% lighter: same weight, fewer reps (v0.69.3).
+    fewer: {
+      why: 'A short step back lets you recover. It\u2019s the standard way through a stall.',
+      note: (next, reps) => `The next weight down is ${next}, too big a drop. Get ${reps} on every set, then climb back.`,
+      yes: (reps) => `Aim for ${reps} reps`,
+      no: (lo, hi) => `Keep ${hi > lo ? `${lo} to ${hi}` : lo} reps`
+    }
   },
 
   // ----- 5. Three steady sessions in range: suggest a little more (v0.66.2) -----
@@ -164,7 +171,7 @@ const COACH_TEXT = {
   // ----- Settings: smallest plate -----
   plates: {
     label: 'Smallest plate',
-    help: (pair, unit) => `The lightest plates you can load, in pairs. Barbell suggestions stay on weights you can make with them, so the smallest barbell jump is ${pair} ${unit}. Dumbbells and machines keep their usual steps, and a weight you type is kept as you typed it.`
+    help: (pair, unit, bar, step) => `The lightest plates you can load, in pairs. Barbell suggestions stay on weights you can make with them, so the smallest barbell jump is ${pair} ${unit}. Below the ${bar} ${unit} bar it\u2019s ${step} ${unit}. Dumbbells and machines keep their usual steps, and a weight you type is kept as you typed it.`
   }
 };
 

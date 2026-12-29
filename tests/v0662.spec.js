@@ -233,10 +233,10 @@ test('3: reps down two sessions in a row names the move, the numbers and the rea
   await expect(page.locator('#coach-note')).toContainText('That\u2019s 20 lb lighter.');
   await expect(up(page)).not.toContainText('%');
   await expect(page.locator('#coach-yes')).toContainText('Rebuild from 165 lb');
-  await seeded(page, curls([9, 25, [14, 14, 13]], [6, 25, [13, 13, 13]], [3, 25, [13, 12, 12]]));
+  await seeded(page, curls([9, 35, [14, 14, 13]], [6, 35, [13, 13, 13]], [3, 35, [13, 12, 11]]));   // under the range now (v0.69.3)
   await open(page, 'pull-b', HAMMER[0]);
-  await expect(page.locator('#coach-note')).toContainText('That\u2019s 5 lb lighter.');   // it said "about 10%" for this 20%
-  await expect(page.locator('#coach-yes')).toContainText('Rebuild from 20 lb');
+  await expect(page.locator('#coach-note')).toContainText('That\u2019s 5 lb lighter.');   // it said "about 10%" for this 14%
+  await expect(page.locator('#coach-yes')).toContainText('Rebuild from 30 lb');
 });
 
 test('3: a workout cut short is not a drop', async ({ page }) => {
