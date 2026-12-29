@@ -2282,3 +2282,50 @@ body.sandbox .header-date { display: none; }
 @media (prefers-reduced-motion: reduce) { .set-folder > summary > .ti, .set-more > summary > .ti { transition: none; } }
 .set-body > .settings-next + .action-btn { margin-top: 8px; }
 #settings-save-row { scroll-margin-bottom: 20px; }
+
+/* Swap a move (v0.70). Same rules for both views; sizes come from the list. */
+.swap-hint { margin: 2px 0 -2px; }
+.mt-row[data-key] { min-height: 44px; cursor: pointer; }   /* a thumb needs 44 */
+.mt-row[data-key]:focus-visible { outline: 2px solid var(--acc-line); outline-offset: -2px; }
+.mt-row .ti-switch { flex-shrink: 0; font-size: var(--i14); color: var(--acc-ink); }
+.mt-row.swapped-now { background: var(--acc-tint); }
+.swap-line { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; font-size: var(--t14_5); line-height: 1.3; color: var(--text-secondary); }
+.swap-line span { flex: 1; min-width: 0; }
+#swap-sheet .swap-from { margin-top: 0; }
+#swap-sheet .order-how { margin: 8px 0 4px; }
+#swap-sheet > .rc-back { margin-top: -4px; }
+.swap-row { min-height: 84px; gap: 12px; padding: 8px 0; }
+.swap-row .pick-body { gap: 2px; }
+.swap-row .pick-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; line-height: 1.2; }
+.swap-row .added-tag { margin-left: 0; white-space: nowrap; }
+.swap-last .nb { display: inline-block; }   /* the numbers go to a line of their own before one is left alone */
+.swap-row .ti { flex-shrink: 0; color: var(--text-muted); font-size: var(--i16); }
+.swap-row.taken { cursor: default; }
+.swap-row.taken .pick-name { color: var(--text-muted); }
+.swap-row.taken .swap-pic { opacity: .45; }
+.swap-why { font-size: var(--t14_5); line-height: 1.3; color: var(--text-secondary); }
+.swap-last { font-size: var(--t14); line-height: 1.3; color: var(--text-primary); }
+:is(.swap-pic, .swap-fig) { --plate: #111316; }   /* the figures' own panel: css/figures.css */
+:root[data-theme="light"] :is(.swap-pic, .swap-fig) { --plate: #E1E4E8; }
+.swap-pic { flex: none; display: block; width: 68px; height: 68px; border-radius: var(--radius); background: var(--plate) var(--swap-pics, none) 0 0 / 1200% 900% no-repeat; }
+.swap-pic[data-none] { background-image: none; }
+.swap-all { margin-top: 16px; }
+.swap-all + .action-btn, .swap-keep, .swap-how { margin-top: 8px; }
+.swap-title { margin-top: 2px; }
+.swap-one { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 14px; }
+/* The figure plays over its own still picture, without the words: they are too small here. */
+.swap-fig { position: relative; width: 132px; height: 132px; overflow: hidden; border-radius: var(--radius); background: var(--plate); }
+.swap-fig .swap-pic { width: 100%; height: 100%; border-radius: 0; }
+.swap-fig .ffig-wrap { position: absolute; inset: 0; margin: 0; }
+.swap-fig .ffig-box.ffig-box { width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.swap-fig :is(.ffig, .ffig-tempo) { display: none; }
+.swap-facts { margin: 0; display: grid; gap: 8px; }
+.swap-facts dt { font-size: var(--t13); line-height: 1.2; color: var(--text-muted); }
+.swap-facts dd { margin: 1px 0 0; font-size: var(--t15); line-height: 1.3; font-weight: 500; color: var(--text-primary); }
+#swap-sheet > .swap-kind { margin: 0 0 14px; }
+.swap-note { margin-top: 10px; }
+.swap-note + .swap-how { margin-top: 14px; }
+.set-body > .action-btn + #your-swaps { margin-top: 12px; }
+.swap-set { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: var(--line-w) solid var(--rule); }
+.swap-set > div { min-width: 0; }
+.swap-set .skip-btn { flex-shrink: 0; }

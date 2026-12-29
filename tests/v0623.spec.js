@@ -1,14 +1,15 @@
 // v0.62.3: Plates is the last button on a move. Where a move has none, Note is.
+// v0.70: Swap is where Demo was; the video is in Tips.
 const { test, expect } = require('./no-splash');
 
 const SETTINGS = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', sizeShift: 33, restPreset: 'short', program: { id: 'ph-ppl' } };
 
 const ROWS = {
-  'bb-flat-bench': ['Tips', 'Demo', 'Note', 'Plates'],
-  'farmer-carry': ['Tips', 'Demo', 'Note', 'Plates'],
-  'pushup': ['Tips', 'Demo', 'Note'],
-  'plank': ['Tips', 'Demo', 'Note'],
-  'kb-swings': ['Tips', 'Demo', 'Note'],
+  'bb-flat-bench': ['Tips', 'Swap', 'Note', 'Plates'],
+  'farmer-carry': ['Tips', 'Swap', 'Note', 'Plates'],
+  'pushup': ['Tips', 'Swap', 'Note'],
+  'plank': ['Tips', 'Swap', 'Note'],
+  'kb-swings': ['Tips', 'Swap', 'Note'],
   'cardio-treadmill': ['Note'],
 };
 

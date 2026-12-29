@@ -1,10 +1,10 @@
-# FORGE: current state (v0.69.4)
+# FORGE: current state (v0.70)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 29, 2026 (v0.69.4, cache v99). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 29, 2026 (v0.70, cache v100). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -89,7 +89,8 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `js/data.js` | `MOVES`, attachments, the library, cardio (shape below), about 1,000 lines |
 | `js/tips.js` | `MOVE_TIPS`, one tip per move, and `BREATHING`, the How to breathe page (v0.68) |
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
-| `js/app.js` | Everything the app does, about 4,850 lines |
+| `js/swaps.js` | Which moves stand in for which, the line beside each one, and the order of the swap list's pictures (v0.70) |
+| `js/app.js` | Everything the app does, about 9,300 lines |
 | `figs/` | The figures since v0.69: an mp4 and a webp of its first frame per move, body (m, f), theme (dark, light) and day color (power, hyper, cal, core, kb); holds are the webp alone |
 | `js/figplay.js` | The figure player (v0.69), `window.ForgeFigures`: `mount`, `stopAll`, `has`, `fetchDay` |
 | `js/figlist.js` | What to write around each figure. Built by `claude/figs-src/list.py` |
@@ -393,7 +394,7 @@ What's new card: a phone shows one card listing every release newer than its `se
 ## State shape (localStorage, forge_ prefix)
 
 ```
-logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name, sets, completed, added?, skipped? (v0.61.3) } ], completedAt, durationMin, extras? (until v0.65, read by nothing) } ] }
+logs           { [dayId]: [ { dayId, slotId, size, date, exercises: [ { id, name, sets, completed, added?, skipped? (v0.61.3), swap?: { slot, from, sets? }, cut?, asked? (v0.70) } ], completedAt, durationMin, extras? (until v0.65, read by nothing) } ] }
 prs            { [id]: { name, mode: 'weight', weight, entered, weightMode, reps, e1rm, date, prVersion: 3, perHand? }
                      | { name, mode: 'reps', bestReps, date, prVersion: 3 }
                      | { name, mode: 'time', bestTime, isTime, date, prVersion: 2 } }
@@ -404,6 +405,8 @@ activeWorkout  { dayId, workoutPhase, currentExerciseIndex, currentSetIndex, act
 endedWorkout   the start time of the last workout finished, ended or thrown away, so another open copy lets go of it (v0.69.3). Not in backups
 preRestore     what was on the phone before the last restore, for Undo; gone once a workout is finished (v0.69.3). unfinished: true after a restore that broke halfway
 dayOrder       { [dayId]: [slot key] }   the lifter's own order for a workout (v0.66). Only days that differ from the program
+swaps          { [dayId]: { [slot key]: { id, from } } }   moves swapped from now on (v0.70). from = the program's move there; id null = taken off the plan. In backups
+todaySwaps     { date, days: { [dayId]: { [slot key]: { id, from } } } }   Just today from Home, for that date only (v0.70). Not in backups
 lastBackup     ISO time of the last share or download
 seenRelease    "v0.43"   (v0.38.1, v0.38.2 and v0.42 had no card)
 ```
@@ -650,6 +653,23 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.70 (swap a move)
+
+Jonny opened the freeze for it on December 29. Rulings (December 28): Swap is where Demo was, the video stays in Tips; Just today or From now on is asked at every swap; the closest moves are suggested.
+
+- **The slot stays, the move changes.** A slot keeps its key, so the kept order, the size and the sets fit whatever stands in it. `daySlots(workout)` gives every slot as `{ key, base, ex }`: `base` is the program's move, `ex` the lifter's (the same object when nothing was swapped, null when it was taken off). `planFor()` never returns an empty workout, and never the same move twice: a swap that would double a move gives way to `base`.
+- **Where a swap is kept.** In a workout on the log's entry: `swap: { slot, from, sets? }`. From now on: `forge_swaps`. Just today from Home: `forge_todaySwaps`, cleared when that workout is saved. If `from` isn't what the program has in the slot any more (an update), the swap is over. Read a slot with `slotNow()`, write with `keepSwap()` and `saveToday()`; both read the storage first, so two open copies don't undo each other, and both keys are in `Store.look()`.
+- **Halfway.** The sets that were done stay on their move, which is closed with `cut: true`; the new entry comes right after it with `swap.sets` = what is left. Going back opens the old entry again. A cut entry isn't compared in the recap, and is passed over when a later full session looks for its last time by volume.
+- **`swapEx(base, id, sets)`** is the one place that says what the new move looks like in the slot: sets, effort, role, tier and tag from the plan; the plan's reps through `smallLiftReps()`, except the move's own when either is a hold or plain body weight, or when the plan has 6 or fewer and the new move isn't a barbell, dip or pull-up. It carries `swapFor`, which `lastExLog()` needs: without it a swapped move reads its last time at the reps of the first place FORGE knows it from.
+- **From now on** leaves out a day that has the new move already (`hasMove()`, which reads the plan and not a Just today), and isn't offered when that day is the one on screen. Putting a move back ends a swap that held it in another place (`freeMove()`).
+- **Closing a sheet twice** before the browser had gone back went back twice, out of the app. `dismissPanel()` waits for the first one (`panelLeaving`).
+- **A move is in a workout once.** History, records and the recap read one entry per move id in a workout. The sheet greys out what is already there, and `addExercise()` gives a second key when a slot still holds the old one.
+- **Skipped again (backlog 14).** `skipAsk()` before a skip: two on purpose in a row, three if one of them was a workout that ended early. `asked: true` on the entry keeps it quiet for the next 3 of that workout.
+- **Which moves.** `js/swaps.js`: `FAMILY`, `SWAP` (every move: its family and its line), `swapsFor()`. Muscle groups in data.js are too broad for this (arms holds biceps and triceps). A new move needs a line there and a picture: `claude/figs-src/thumbs.py`, which writes `figs/swap-1-*.webp`, one sheet per look. A changed sheet gets a new name.
+- **The store app (draft PR #84):** its list of saved keys in `js/disk.js` is typed by hand. `swaps` and `todaySwaps` must join it when that branch is brought up to date.
+- Not in it, on purpose: adding your own moves (139), an equipment list (122), holds (28a).
+- Tests: `tests/v070.spec.js`. The ones with "(browser)" in the title need a real browser.
 
 ### v0.69.4 (fix release, five small leftovers)
 

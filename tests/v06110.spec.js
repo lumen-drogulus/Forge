@@ -31,7 +31,7 @@ test('a clip is shared only by moves that are done the same way', () => {
   expect(Object.values(by).filter(l => l.length > 1)).toHaveLength(2);
 });
 
-test('the video buttons, on the move and on its Tips, open the move\'s clip', async ({ page }) => {
+test('the video button on the move\'s Tips opens its clip', async ({ page }) => {
   const t = Date.now() - 600000;
   await page.goto('/seed.html');
   await page.evaluate(r => {
@@ -47,11 +47,10 @@ test('the video buttons, on the move and on its Tips, open the move\'s clip', as
   await page.locator('.resume-card').click();
   await expect(page.locator('.exercise-name')).toHaveText('Barbell Flat Bench Press');
   await page.evaluate(() => { window.opened = []; window.open = u => { window.opened.push(u); }; });
-  await page.locator('.action-btn[onclick*="window.open"]').click();
   await page.evaluate(() => FORGE.showInfo());
   await page.locator('.info-panel-video-btn').click();
   const clip = 'https://www.youtube.com/watch?v=' + VIDEOS['bb-flat-bench'];
-  expect(await page.evaluate(() => window.opened)).toEqual([clip, clip]);
+  expect(await page.evaluate(() => window.opened)).toEqual([clip]);   // the one beside Tips became Swap in v0.70
 });
 
 // Read from the source: What's new shows the last five releases, and this one
