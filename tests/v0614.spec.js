@@ -40,13 +40,14 @@ async function openWith(page, raw) {
   await page.goto('/index.html');
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 10000 });
 }
-async function finish(page, { was = 200, ua, touch = 0 } = {}) {
+async function finish(page, { was = 200, ua, touch = 0, screen = [390, 844] } = {}) {
   await openWith(page, almostDone(was));
   if (await page.locator('#welcome-go').count()) await page.locator('#welcome-go').click();
-  if (ua) await page.evaluate(([u, n]) => {
+  if (ua) await page.evaluate(([u, n, s]) => {
     Object.defineProperty(navigator, 'userAgent', { value: u, configurable: true });
     Object.defineProperty(navigator, 'maxTouchPoints', { value: n, configurable: true });
-  }, [ua, touch]);
+    Object.defineProperty(window, 'screen', { value: { width: s[0], height: s[1] }, configurable: true });
+  }, [ua, touch, screen]);
   await page.locator('.resume-card').click();
   await page.locator('#main-content .save-set-btn', { hasText: 'Complete workout' }).click();
   await expect(page.locator('.recap')).toBeVisible();
@@ -87,7 +88,7 @@ test('the link stays short enough for any mail app, with the longest day name th
 test('it knows Android, iPad and an unknown phone, and always asks for the model', async ({ page }) => {
   const first = async o => { await finish(page, o); return (await mail(page)).body.split('\r\n').find(l => l.startsWith('1. ')); };
   expect(await first({ ua: UA.Android, touch: 5 })).toBe('1. FORGE detected that your phone is an Android. Is that correct, and which model is it?');
-  expect(await first({ ua: UA.Mac, touch: 5 })).toBe('1. FORGE detected that your phone is an iPad. Is that correct, and which model is it?');
+  expect(await first({ ua: UA.Mac, touch: 5, screen: [820, 1180] })).toBe('1. FORGE detected that your phone is an iPad. Is that correct, and which model is it?');
   expect(await first({ ua: UA.Mac, touch: 0 })).toBe('1. Which phone do you have, iPhone or Android, and which model is it?');
 });
 
