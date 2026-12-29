@@ -58,7 +58,7 @@ const ROLES = ["primer", "main", "secondary", "accessory", "core", "finisher"];
 const GOALS = {
   power: {
     type: "power", label: "Power", color: "amber",
-    summary: "Strength — heavy compounds, low reps, long rest",
+    summary: "Strength: heavy compounds, low reps, long rest",
     roles: {
       primer   : { sets: 2, reps: "to failure", rpe: "-", rest: 45 },
       main     : { sets: 4, reps: "5", rpe: "7-8", rest: 70 },
@@ -70,7 +70,7 @@ const GOALS = {
   },
   hypertrophy: {
     type: "hypertrophy", label: "Hypertrophy", color: "cyan",
-    summary: "Volume — moderate loads, higher reps, controlled tempos",
+    summary: "Volume: moderate loads, higher reps, controlled tempos",
     roles: {
       primer   : { sets: 2, reps: "to failure", rpe: "-", rest: 45 },
       main     : { sets: 4, reps: "10-12", rpe: "8-9", rest: 60 },
