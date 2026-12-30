@@ -52,7 +52,7 @@ They reuse the app's own parts, and were looked at in all four looks on Dec 28 (
 - **Privacy page:** the lines on where data lives, where the app loads from and how to delete it describe the web version. They have to change in the same release, and mention the copy in the person's own Google or iCloud account.
 - **What's new:** "Quicker updates" (v0.70.4) is about the web version. The store app never looks for a release itself (`registerSW()` returns first), so leave that note out there.
 - **The web version needs this too:** the backup file with its date, number and open workout is made in the web version, so this has to ship there before people move over.
-- Bump `CACHE_VERSION` and `?v=` again if another release took v107 first.
+- Bump `CACHE_VERSION` and `?v=` again if another release took v108 first.
 
 ## What only a real phone can prove
 
