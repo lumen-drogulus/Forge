@@ -2,6 +2,7 @@
 // FORGE looks for one, and opens it when nothing at all is going on.
 // These run the app against a made-up service worker, so every bad moment can be
 // set up. The real one, on a real server, is the last test in v0611-sw.spec.js.
+// The tests from v0.70.8 are at the end.
 const { test, expect } = require('./no-splash');
 const { sayYes } = require('./ask');
 const fs = require('fs');
@@ -145,7 +146,7 @@ test('slow to arrive: it waits for the next time instead of opening under a thum
   await start(page);
   await set(page, { server: NOW + 1, slow: 300 });
   await leaveAndReturn(page);
-  await page.evaluate(() => window.later(6000));   // six seconds pass before it lands
+  await page.evaluate(() => window.later(16000));   // sixteen seconds pass before it lands
   await stays(page, 1);
   expect((await phone(page)).active).toBe(NOW + 1);
   await leaveAndReturn(page);
@@ -163,6 +164,7 @@ test('touched since coming back: it waits', async ({ page }) => {
 
 // Every place where opening again would cost something. Each one stays put, and
 // FORGE is let through once it is over (`after`), so the rule isn't just "never".
+const tab = (page, t) => page.locator(`.nav-item[data-tab="${t}"]`).click();
 const homeTab = page => page.locator('.nav-item[data-tab="home"]').click();
 const PLACES = {
   'a workout open, on the set screen': {
@@ -203,8 +205,18 @@ const PLACES = {
     after: async page => { await homeTab(page); }
   },
   'another day picked': { go: async page => { await page.evaluate(() => FORGE.pickDay('pull-a')); } },
-  'the Tracker': { go: async page => { await page.locator('.nav-item[data-tab="tracker"]').click(); }, after: homeTab },
-  'Settings, where a backup may be coming in': { go: async page => { await page.locator('.nav-item[data-tab="settings"]').click(); }, after: homeTab },
+  "the phone's file picker out for a backup": {
+    go: async page => {
+      await tab(page, 'settings');
+      await page.evaluate(() => { document.getElementById('import-file').click = () => {}; FORGE.pickBackup(); });
+    },
+    after: homeTab
+  },
+  'a body weight typed and not saved': {
+    go: async page => { await tab(page, 'settings'); await page.evaluate(() => { document.getElementById('settings-bw').value = '201'; }); },
+    check: async page => { await expect(page.locator('#settings-bw')).toHaveValue('201'); },
+    after: homeTab
+  },
   'a sheet open': {
     go: async page => { await page.evaluate(() => FORGE.openBreathing()); await expect(page.locator('#info-panel')).toHaveClass(/open/); },
     check: async page => { await expect(page.locator('#info-panel')).toHaveClass(/open/); }
@@ -308,4 +320,81 @@ test('everything saved is still there after it opens again', async ({ page }) =>
   await opensAgain(page, 2);
   await ready(page);
   expect(await all()).toEqual(before);
+});
+
+// v0.70.8: his phone had v0.70.7 saved and stayed on v0.70.5. It only ever opened
+// a new release on Home, with no card up, within 5 seconds of coming back.
+for (const t of ['settings', 'tracker', 'prs']) {
+  test(`left on ${t}: it opens the new release there, on the same tab`, async ({ page }) => {
+    await start(page);
+    await tab(page, t);
+    await set(page, { server: NOW + 1 });
+    await leaveAndReturn(page, 61000);
+    await opensAgain(page, 2);
+    await ready(page);
+    await expect(page.locator('.nav-item.active')).toHaveAttribute('data-tab', t);
+    await page.reload();   // only that once: opened by hand, it starts on Home
+    await ready(page);
+    await expect(page.locator('.nav-item.active')).toHaveAttribute('data-tab', 'home');
+  });
+}
+
+test('a quick look at another app never costs you your place on another tab', async ({ page }) => {
+  await start(page);
+  await tab(page, 'tracker');
+  await set(page, { server: NOW + 1, active: NOW + 1 });
+  await leaveAndReturn(page, 30000);
+  await stays(page, 1);
+  await leaveAndReturn(page, 61000);
+  await opensAgain(page, 2);
+});
+
+test("What's new never tapped away: the new release opens, and it is still there to read", async ({ page }) => {
+  await start(page, { seenRelease: 'v0.70.2' });
+  await expect(page.locator('#release-overlay')).toBeVisible();
+  await set(page, { server: NOW + 1 });
+  await leaveAndReturn(page);
+  await opensAgain(page, 2);
+  await ready(page);
+  await expect(page.locator('#release-overlay')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('forge_seenRelease')))).toBe('v0.70.2');
+});
+
+test("What's new asking for a view: it waits for the pick", async ({ page }) => {
+  await start(page, { seenRelease: 'v0.64' });
+  await expect(page.locator('#view-slider')).toBeVisible();
+  await set(page, { server: NOW + 1 });
+  await leaveAndReturn(page);
+  await stays(page, 1);
+});
+
+test('back after two weeks, Welcome back on screen: the new release still opens', async ({ page }) => {
+  const at = new Date(Date.now() - 14 * 864e5).toISOString();
+  await start(page, { logs: { 'push-a': [{ dayId: 'push-a', slotId: 'push-a', size: 'normal', date: at, completedAt: at, durationMin: 50, exercises: [{ id: 'bb-flat-bench', name: 'Bench', completed: true, target: '5', sets: [{ weight: 135, entered: 135, reps: 5, repsDisplay: '5', display: '135 x 5', timestamp: 1 }] }] }] } });
+  await expect(page.locator('#welcome-overlay')).toBeVisible();
+  await set(page, { server: NOW + 1 });
+  await leaveAndReturn(page);
+  await opensAgain(page, 2);
+  await ready(page);
+  await expect(page.locator('#welcome-overlay')).toBeVisible();
+});
+
+test('a weak signal: it lands ten seconds after coming back and opens', async ({ page }) => {
+  await start(page);
+  await set(page, { server: NOW + 1, slow: 300 });
+  await leaveAndReturn(page);
+  await page.evaluate(() => window.later(10400));
+  await opensAgain(page, 2);
+});
+
+test('the file picker cancelled: new releases open again', async ({ page }) => {
+  await start(page);
+  await tab(page, 'settings');
+  await page.evaluate(() => { const f = document.getElementById('import-file'); f.click = () => {}; FORGE.pickBackup(); });
+  await set(page, { server: NOW + 1 });
+  await leaveAndReturn(page);
+  await stays(page, 1);
+  await page.evaluate(() => document.getElementById('import-file').dispatchEvent(new Event('cancel')));
+  await leaveAndReturn(page);
+  await opensAgain(page, 2);
 });

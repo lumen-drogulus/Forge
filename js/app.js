@@ -998,7 +998,7 @@
     restoreActiveWorkout();
     if (healed.length) rebuildRecords(healed, true);
     Store.look();   // v0.69.3: from here on, anything else in there is another copy's
-    renderTab('home');
+    renderTab(tabToOpen());
     hideSplash();
     registerSW();
   }
@@ -1880,6 +1880,12 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.8', items: [
+      ['Quicker updates', 'FORGE now opens the newest version when you come back to any tab, not only Home.'],
+    ] },
+    { id: 'v0.70.7', items: [
+      ['Fairer ups and downs', 'More weight for a rep or two less no longer shows as a drop. Neither does an easy day.'],
+    ] },
     { id: 'v0.70.6', items: [
       ['Late workouts', 'A workout that runs past midnight now counts on the day you started it.'],
       ['Plates', 'Shows only on moves you load with plates.'],
@@ -2219,7 +2225,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.70.6';
+  const APP_VERSION = 'v0.70.8';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2295,9 +2301,17 @@
   // the opening logo (atRest), before anything is touched, and once for each
   // release, so it can't go round in circles. Every other time it waits for
   // the next time FORGE is opened or comes back.
+  //
+  // v0.70.8: that was Home only, with no card up, within 5 seconds. A phone left
+  // on Settings, or with What's new never tapped away, had the release saved and
+  // sat on the old one every time it came back. Now any tab will do, after a
+  // minute away, and it opens on that same tab. What's new and Welcome back
+  // are not in the way: both show again until their button is tapped.
   const LOOK_EVERY = 60 * 1000;    // coming back again within a minute doesn't look again
-  const JUST_BACK = 5 * 1000;      // a release that lands later than this waits
-  let swReg = null, lookedAt = 0, backAt = 0, handedOff = false;   // handedOff: the phone's share menu has a backup
+  const JUST_BACK = 15 * 1000;     // a release that lands later than this waits (a weak signal took 10 s)
+  const AWAY = 60 * 1000;          // a tab other than Home is only left after this long away
+  let swReg = null, lookedAt = 0, leftAt = 0, away = 0, backAt = 0;
+  let handedOff = false;   // the phone's share menu has a backup, or its file picker is out for one
   const pageRelease = () => Number((/[?&]v=(\d+)/.exec((document.querySelector('script[src*="js/app.js"]') || { src: '' }).src) || [])[1]) || 0;
   const letIn = w => { if (w && w.state === 'installed') w.postMessage({ type: 'SKIP_WAITING' }); };
 
@@ -2316,7 +2330,8 @@
     ['pointerdown', 'keydown', 'wheel'].forEach(k => document.addEventListener(k, () => { backAt = 0; }, { capture: true, passive: true }));
     document.addEventListener('visibilitychange', () => {
       backAt = document.visibilityState === 'visible' ? Date.now() : 0;
-      if (!backAt) return;
+      if (!backAt) { leftAt = Date.now(); return; }
+      away = Math.abs(backAt - leftAt);
       openNewer();
       lookForRelease();
     });
@@ -2329,14 +2344,15 @@
     swReg.update().catch(() => {});   // no signal: the next time
   }
 
-  // Home, with nothing open, typed, counting, half done or unsaved.
+  // Nothing open, typed, counting, half done or unsaved.
   function atRest() {
     return document.visibilityState === 'visible' && !state.reopening && !Sandbox.on && !Sandbox.frozen
-      && state.currentTab === 'home' && !state.needsQuiz && !state.pickedDayId
+      && (state.currentTab === 'home' || away >= AWAY) && !state.needsQuiz && !state.pickedDayId
       && !state.workoutActive && !Store.raw('activeWorkout') && !state.timerRunning
-      && !Store.unsaved.size && !handedOff
-      && !document.querySelector('#splash, .release-overlay, #pr-overlay.active, .info-panel.open')
-      && !(document.activeElement && document.activeElement.matches('input, textarea, select'));
+      && !Store.unsaved.size && !handedOff && !youTyped()
+      // The first What's new with the two views asks for a pick (#view-slider).
+      && !document.querySelector('#splash, .release-overlay:not(#release-overlay):not(#welcome-overlay), #view-slider, #pr-overlay.active, .info-panel.open')
+      && !(document.activeElement && document.activeElement.matches('input:not([type="range"]), textarea, select'));
   }
 
   async function openNewer() {
@@ -2351,9 +2367,17 @@
       const saved = { cacheName: 'forge-v' + theirs, ignoreSearch: true };
       if (!(await caches.match('index.html', saved)) || !(await caches.match('js/app.js', saved))) return;
       if (!ready() || Number(sessionStorage.getItem('forge_opened')) >= theirs) return;
+      sessionStorage.setItem('forge_tab', state.currentTab);
       sessionStorage.setItem('forge_opened', String(theirs));   // can't be written: no reload
       location.reload();
     } catch (e) {}   // not now: the next time FORGE is opened has it
+  }
+
+  // The tab FORGE was on when it opened itself again. Used once.
+  function tabToOpen() {
+    let tab = null;
+    try { tab = sessionStorage.getItem('forge_tab'); sessionStorage.removeItem('forge_tab'); } catch (e) {}
+    return ['tracker', 'prs', 'settings'].includes(tab) && !state.needsQuiz && !state.workoutActive ? tab : 'home';
   }
 
   // ===== SANDBOX: ENTER, EXIT, CHROME =====
@@ -2617,6 +2641,7 @@
     // a bottom tab. It used to stay "in progress" until Done was found.
     if (state.workoutActive && state.workoutPhase === 'complete') leaveRecap();
     if (state.currentTab !== 'settings') { state.setFolder = null; state.setMore = false; }   // Settings opens with every folder shut
+    if (state.currentTab === 'settings' && tab !== 'settings') backupPicked();
     state.currentTab = tab;
     document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
     const activeBtn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
@@ -3850,8 +3875,10 @@
     // Get previous data for this exercise
     const prevData = getPreviousExerciseData(ex.id, day.id, ex);
     const prData = getPR(ex.id, prModeOf(ex));
+    // v0.52: today's plan for this move (progressionPlan), shown on the first set.
+    const prog = progressionPlan(ex, day.id);
     // One history across every workout day (v0.29), the same one the history sheet reads.
-    const trendData = historyTrend(ex);
+    const trendData = historyTrend(ex, prog && prog.back ? prog.back.easyAt : null);
 
     // Determine number of sets (for 'to failure' exercises, use the defined sets count)
     const numSets = slotCount(ex, log);
@@ -3893,8 +3920,6 @@
     const prevEnteredOf = (p) => (p.add !== null && ((isBWMinus && p.add < 0) || (isBWPlus && p.add >= 0)))
       ? Math.abs(p.add) : enteredOf({ weight: p.weight }, ex);
     const editingSet = state.editingSetIndex !== null ? log.sets[state.editingSetIndex] : null;
-    // v0.52: today's plan for this move (progressionPlan), shown on the first set.
-    const prog = progressionPlan(ex, day.id);
     const firstSet = !editingSet && log.sets.length === 0;
     // v0.55: what the lifter chose on a coaching pop-up. taken = the step up
     // or deload they accepted for the first set; eased = the suggest-down
@@ -5527,6 +5552,7 @@
   // other day compares volume, so dropping the weight for more reps doesn't
   // read as going backwards. It is all worked out from the log, so nothing new
   // is stored.
+  const STEP_UP_ROOM = 0.2;
   function recapData(entry) {
     const day = dayById(entry.dayId) || nextDay();
     const curT = Date.parse(entry.completedAt);
@@ -5539,7 +5565,7 @@
     const rows = [], notDone = [], prRows = [];
     let missed = 0;   // v0.61.3: moves with no sets that weren't skipped on purpose
     let up = 0, level = 0, down = 0, prs = 0, sets = 0;
-    let loadNow = 0, loadCmpNow = 0, loadCmpThen = 0, loadAssumed = false;
+    let loadNow = 0, loadCmpNow = 0, loadCmpThen = 0, stepDrop = 0, loadAssumed = false;
 
     (entry.exercises || []).forEach(exLog => {
       const n = (exLog.sets || []).length;
@@ -5597,14 +5623,23 @@
       const prev = like.filter(x => x.dayId === entry.dayId).pop() || like[like.length - 1];
       if (!prev) { row.last = !before.length ? 'first log' : whole.length ? `first ${atReps(cur.ran)}` : ''; return; }
       row.last = 'last ' + histTopLabel(h.kind, prev);
-      const d = histDelta(h, metric, prev, cur);
+      let d = histDelta(h, metric, prev, cur), byVol = metric === 'volume';
+      // v0.70.7: more weight and a rep or two less is the step FORGE asks for, so
+      // it is never a red volume. Past this much less work it is a shorter workout.
+      if (byVol && weighted && d.dir === 'down' && cur.top.score > prev.top.score && cur.vol >= prev.vol * (1 - STEP_UP_ROOM)) {
+        d = histDelta(h, 'top', prev, cur);
+        byVol = false;
+        stepDrop += prev.vol - cur.vol;
+      }
       row.dir = d.dir;
-      row.delta = d.short + (metric === 'volume' && d.dir !== 'flat' ? ' vol' : '');
+      row.delta = d.short + (byVol && d.dir !== 'flat' ? ' vol' : '');
       if (d.dir === 'up') up++; else if (d.dir === 'down') down++; else level++;
       if (weighted) { loadCmpNow += cur.vol; loadCmpThen += prev.vol; }
     });
 
-    const loadPct = loadCmpThen > 0 ? Math.round((loadCmpNow - loadCmpThen) / loadCmpThen * 100) : null;
+    let loadPct = loadCmpThen > 0 ? Math.round((loadCmpNow - loadCmpThen) / loadCmpThen * 100) : null;
+    // v0.70.7: no red on Load moved either, when steps up are all that took it down.
+    if (loadPct < 0 && loadCmpNow + stepDrop >= loadCmpThen) loadPct = null;
     const planned = (entry.exercises || []).filter(e => !e.added || e.sets.length).length;
     return { day, metric, prevSame, rows, notDone, prRows, up, level, down, prs, sets,
              moves: rows.length, planned, early: missed > 0, loadNow, loadPct, loadAssumed };
@@ -6969,7 +7004,7 @@
     }
     if (!plan.up && !plan.deload && !plan.steady) {
       const b = backAfterEasy(ex, range, load, top, added);
-      if (b) plan.back = { to: b.w, reps: openReps(b.reps, added && Math.abs(b.w) < 0.01 && !strength), hi: range.hi };
+      if (b) plan.back = { easyAt: b.easyAt, to: b.w, reps: openReps(b.reps, added && Math.abs(b.w) < 0.01 && !strength), hi: range.hi };
     }
     return plan;
   }
@@ -7014,7 +7049,7 @@
       const g = r.lo + '-' + r.hi, had = goals[x.day];
       goals[x.day] = g;
       return !!had && had !== g;
-    }) ? null : { w: w, reps: reps };
+    }) ? null : { w: w, reps: reps, easyAt: last.at };
   }
 
   // v0.70.2: the sessions a step up is read from. A heavy day and a lighter,
@@ -7518,13 +7553,19 @@
   // The Trend card: change over this move's last three sessions at today's reps,
   // from any workout day (v0.29, same reps since v0.70.1). at: which reps, said
   // only once the move has been run at others too.
-  function historyTrend(ex) {
+  // easyAt: when the easy day was, if last time was one by the rule of the "Back
+  // to 185?" pop-up (backAfterEasy). One day, one answer (v0.70.7): the card stops
+  // before it, and a second light day in a row counts like any other.
+  function historyTrend(ex, easyAt) {
     const h = exerciseHistory(ex.id), ran = repsName(ex.reps);
-    const recent = h.sessions.filter(s => s.ran === ran).slice(-3);
+    const mine = h.sessions.filter(s => s.ran === ran);
+    const easy = easyAt > 0 && mine.length > 0 && mine[mine.length - 1].t === easyAt;
+    const recent = (easy ? mine.slice(0, -1) : mine).slice(-3);
     const at = mixedReps(h.sessions, ran) ? atReps(ran) : '';
+    if (recent.length < 2 && easy) return { has: true, t: { direction: 'flat', value: 'Easy day', detail: 'last time' }, at: at };
     if (recent.length < 2) return { has: h.sessions.length > 0 || h.inclineSessions.length > 0, t: null, at: at };
     const d = histDelta(h, 'load', recent[0], recent[recent.length - 1]);
-    return { has: true, t: { direction: d.dir, value: d.short, detail: `${recent.length} sessions` }, at: at };
+    return { has: true, t: { direction: d.dir, value: d.short, detail: easy ? '+ easy day' : `${recent.length} sessions` }, at: at };
   }
 
   // Tiny trend line for a PR row: the last 8 sessions' top values at one rep
@@ -9277,8 +9318,8 @@
           <div class="settings-row"><span class="set-name">Your data</span><span class="settings-help backup-status${b.overdue ? ' overdue' : ''}">${last}</span></div>
           <button class="start-btn" id="backup-btn" onclick="FORGE.exportData()"><i class="ti ti-share"></i> Back up data</button>
           <div class="settings-help">Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.</div>
-          <button class="action-btn" onclick="document.getElementById('import-file').click()"><i class="ti ti-upload"></i> Restore from backup</button>
-          <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)">
+          <button class="action-btn" onclick="FORGE.pickBackup()"><i class="ti ti-upload"></i> Restore from backup</button>
+          <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)" oncancel="FORGE.backupPicked()">
           ${undo ? `<button class="action-btn" id="undo-restore" onclick="FORGE.undoRestore()">
             <i class="ti ti-rotate-2"></i> Undo last restore
           </button>
@@ -9571,6 +9612,12 @@
       <i class="ti ti-alert-triangle"></i><span>${text}</span><span class="backup-nudge-go">Back up now</span>
     </button>`;
   }
+
+  // v0.70.8: the phone's file picker sends FORGE to the background. Coming back
+  // with a file must not open a new release over it, so none does until the
+  // picker is cancelled or Settings is left.
+  function pickBackup() { handedOff = true; document.getElementById('import-file').click(); }
+  function backupPicked() { handedOff = false; }
 
   function importData(input) {
     const file = input.files[0];
@@ -9951,7 +9998,7 @@
     toggleFolder, paintLines, setMore: v => { state.setMore = v; },
     askAnswer,
     toggleWorkoutDetail,
-    importData,
+    importData, pickBackup, backupPicked,
     undoRestore,
     resumeWorkout,
     openPlateCalc,
