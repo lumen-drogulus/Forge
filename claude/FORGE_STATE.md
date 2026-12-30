@@ -1,8 +1,8 @@
-# FORGE: current state (v0.70.1)
+# FORGE: current state (v0.70.2)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 29, 2026 (v0.70.1, cache v101). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 29, 2026 (v0.70.2, cache v102). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -654,6 +654,17 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.70.2 (fix release: a step up on mixed days)
+
+100 x 5 on every set twice with a 10-12 day in between never got "Time to add weight": `upReady()` read the move's last two sessions of any kind.
+
+- **`upSessionsOf(ex, dayId, range, load, added)`** picks the sessions a step up is read from: the last two at today's reps (`ranSameReps()`, the v0.70.1 rule, or a top set `readTopSet()` can read on a log with no target). Everything `upReady()` asks of those two is unchanged. Every offer made before is still made.
+- `firstBack`: one session at the old weight comes before a step up. 10 days or more without a workout since the last session at these reps (a light day back doesn't stand in for a heavy one); or, with only other reps since, more than `PROGRESSION.mixedDays` (28), or this workout day itself ran other reps last time (a goal switched and switched back).
+- The pop-up says "Your last two sessions at 5 reps, you hit..." when the move ran at other reps in between or since (`COACH_TEXT.up.lead`); "Two sessions in a row" otherwise.
+- A No still counts every workout of the move, light days included (`saidNo()`, unchanged).
+- Checked, no change: `lastThree()` (plateau and steady nudge) needs three sessions running at the same reps, so mixed days never cause a wrong one, and never get one either. `backAfterEasy()` already reads same-rep sessions only. The lighter offer after set 2 reads today's sets.
+- Tests: `tests/v0702.spec.js`.
+
 ### v0.70.1 (fix release: up and down compare like with like)
 
 Backlog 5 and 155b. The Trend card took a move's last three sessions from any day and compared top weights, so 75 x 5 then 65 x 10 read "down 10 lb".
@@ -665,7 +676,7 @@ Backlog 5 and 155b. The Trend card took a move's last three sessions from any da
 - Trend card: `historyTrend(ex)` takes the exercise as it is today, not its id. Its second line (`#trend-reps`, `atReps()`) says which reps, only when the move has been run at others too.
 - History sheet: up or down is about the reps of the session picked, and starts with them ("At 5 reps:") when the sheet holds more than one kind. From a workout it opens on the last session at today's reps (`state.hist.ran`). The chart draws one line for each rep range.
 - PR rows: the small line follows the record's reps while they are still being run, else the latest.
-- Checked, no change: mixed rep ranges can't cause a stall, a lighter offer or "back after an easy day", all of those read `readSession()`. They do hold back a step up: `upReady()` wants the move's last two sessions, of any kind, at today's reps.
+- Checked, no change: mixed rep ranges can't cause a stall, a lighter offer or "back after an easy day", all of those read `readSession()`. They do hold back a step up: `upReady()` wants the move's last two sessions, of any kind, at today's reps (fixed in v0.70.2).
 - Inside one built-in plan only pike push-ups and inverted rows run at two rep ranges. The mix comes from Change workout, swaps, added moves and a change of plan.
 - Swap sheet: a move left halfway today says "1 set done today", and its weight is the last set's (`halfDone()`).
 - The testers' question 2 also asks which workout app they used before.
