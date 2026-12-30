@@ -200,6 +200,8 @@ Source: a read of the whole app by Fable 5.2, points 124 to 150, each checked ag
 | 129 | "Time to add weight" on the first set back after weeks away (3) | Agree, reproduced | Wrong coaching | done (v0.69.3) | Dec 28: "all 5". No weight cut for time off still stands |
 | 130 | The plateau pop-up fires on one rep less a session with every set in range, and asks for half the weight on light moves (4) | Agree, reproduced | Wrong coaching | done (v0.69.3) | Dec 28: "all 5". Narrows 88. Fewer reps in place of a drop over 15% was on the page, not in the question |
 | 131 | A barbell move under 45 lb jumps straight to the bar (5) | Agree, reproduced | Wrong coaching | done (v0.69.3) | Dec 28: "all 5" |
+| 140 | An installed app that stays open never looks for a release (12) | Agree. It looks on coming back, and opens it on Home with nothing going on. No button | Testers see fixed bugs | done (v0.70.4) | Dec 29: "YES" |
+| 146 | An update could save one old file for the whole release (23) | Agree, shown by running sw.js with an old app.js. Every code file is now asked for by release, and app.js must say which it is | Small chance, bad when it happens | done (v0.70.4) | Dec 29: "YES" |
 | 150 | Save settings in a second copy undoes a switch to kg (2) | Agree, reproduced | Small | done (v0.69.3) | Dec 28: "all 5" |
 
 ## Neon review of v0.70, swap a move (Dec 29, 2026)

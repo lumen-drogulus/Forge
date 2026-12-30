@@ -182,6 +182,22 @@ test('swapped moves live in the files: today\u2019s and the kept ones, and a fin
   expect([count(p), 'todaySwaps' in p, !!p.swaps]).toEqual([3, false, true]);
 });
 
+// v0.70.4 has the web version look for releases and open them. The store app gets
+// its updates from the store: no worker, and coming back to Home looks for nothing.
+test('the store app never looks for a release by itself', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__asked = [];
+    const sw = { controller: {}, addEventListener: t => window.__asked.push(t), register: f => { window.__asked.push(f); return new Promise(() => {}); } };
+    Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true });
+  });
+  await fill(page, ME(2));
+  await open(page);
+  await expect(page.locator('.start-btn')).toBeVisible();
+  await page.evaluate(() => { window.__same = true; document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => [window.__same, window.__asked])).toEqual([true, []]);
+});
+
 // v0.70.3: answers to a suggestion go in the history file. On the web a full phone
 // drops one without a word; here it waits with the rest of that file.
 test('answers to suggestions live in the files, and one given on a full phone is saved once there is room', async ({ page }) => {

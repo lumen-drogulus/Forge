@@ -50,8 +50,9 @@ They reuse the app's own parts, and were looked at in all four looks on Dec 28 (
 - **Packages, each to be approved by Jonny first:** `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, `@capacitor/ios`, `@capacitor/filesystem`, `@capacitor/share`. No bundler is needed: the app calls them through `Capacitor.Plugins`.
 - **Android:** back up only the folder `forge/` (domain `file`), in both rule files (`dataExtractionRules` for Android 12 and up, `fullBackupContent` below it), so browser leftovers don't count toward the size limit. Set `restoreAnyVersion`, which rule 3 makes safe.
 - **Privacy page:** the lines on where data lives, where the app loads from and how to delete it describe the web version. They have to change in the same release, and mention the copy in the person's own Google or iCloud account.
+- **What's new:** "Quicker updates" (v0.70.4) is about the web version. The store app never looks for a release itself (`registerSW()` returns first), so leave that note out there.
 - **The web version needs this too:** the backup file with its date, number and open workout is made in the web version, so this has to ship there before people move over.
-- Bump `CACHE_VERSION` and `?v=` again if another release took v104 first.
+- Bump `CACHE_VERSION` and `?v=` again if another release took v105 first.
 
 ## What only a real phone can prove
 
