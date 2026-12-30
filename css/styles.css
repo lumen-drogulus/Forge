@@ -2331,3 +2331,49 @@ body.sandbox .header-date { display: none; }
 .swap-set { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: var(--line-w) solid var(--rule); }
 .swap-set > div { min-width: 0; }
 .swap-set .skip-btn { flex-shrink: 0; }
+
+/* ===== Your own moves (backlog 139): sizes from the size list, colors from the day ===== */
+.own-start { min-height: 60px; gap: 12px; }
+#swap-sheet .own-start { margin-top: 10px; }
+.own-start .wo-num { color: var(--acc-ink); border-color: var(--acc-line); }
+.own-sub { font-size: var(--t14); line-height: 1.3; color: var(--text-secondary); }
+.own-start .ti-chevron-right, .own-row .ti { color: var(--text-muted); font-size: var(--i16); }
+:is(.pick-name, .info-panel-title, .exercise-name, .wo-item-name, .mt-name-text, .sheet-row-name, .rc-name, .pr-item-name, .up-next-name, .detail-exercise-name, .day-stat-ex-name, #pr-lift, #ask-overlay-title) { overflow-wrap: anywhere; }   /* a name can be one long word now */
+.own-line { display: flex; align-items: center; gap: 8px; border-bottom: var(--line-w) solid var(--rule); }
+.own-line .pick-row { flex: 1; min-width: 0; width: auto; border-bottom: none; }
+.own-edit { flex: none; width: auto; min-width: 58px; height: 44px; padding: 0 12px; justify-content: center; }
+.own-go { flex: none; font-family: var(--font-display); font-weight: 600; font-size: var(--d15); color: var(--acc-ink); }
+.own-none { margin: 12px 0 0; font-size: var(--t16); font-weight: 600; overflow-wrap: anywhere; }
+#own-gone { margin-top: 10px; }
+.own-main { margin-top: 18px; }
+.info-panel .own-second { margin-top: 8px; }
+.info-panel .own-lead { margin-top: 14px; }
+.own-name { margin: 6px 0 0; }
+.own-dup .action-btn { margin-top: 10px; height: auto; min-height: 44px; padding: 6px 12px; line-height: 1.2; letter-spacing: calc(1px * var(--track)); }
+.own-dup .action-btn:disabled { opacity: 0.6; }
+.own-row { min-height: 56px; }
+.own-row:disabled { cursor: default; }
+.own-eg { flex: none; max-width: 60%; text-align: right; font-family: var(--font-mono); font-size: var(--t14); font-weight: 700; line-height: 1.3; color: var(--acc-ink); }
+.own-body { padding: 4px 0 14px; border-bottom: var(--line-w) solid var(--rule); }
+.own-body .own-way { min-height: 52px; padding: 6px 8px; }
+.own-body .own-way:last-child { border-bottom: none; }
+.own-way.selected { box-shadow: inset 3px 0 0 var(--acc-line); }
+.own-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.own-grid .vib-toggle { width: 100%; min-width: 0; height: auto; min-height: 44px; padding: 4px 6px; white-space: normal; line-height: 1.15; letter-spacing: calc(1px * var(--track)); }
+.own-grid .vib-toggle.on { color: var(--acc-ink); border-color: var(--acc-line); background: var(--acc-tint); }
+.own-help, .own-lock { margin-top: 8px; font-size: var(--t14_5); line-height: 1.4; color: var(--text-secondary); }
+.own-lock { margin: 0; padding: 8px 4px 10px; border-bottom: var(--line-w) solid var(--rule); }
+.own-copy { display: block; min-height: 44px; padding: 4px 0; background: none; border: none; text-align: left; font-weight: 600; color: var(--acc-ink); cursor: pointer; }
+.own-step { display: flex; align-items: center; gap: 10px; min-height: 54px; }
+.own-step .settings-k { flex: 1; }
+.own-step b { width: 52px; text-align: center; font-family: var(--font-mono); font-size: var(--t16); }
+.own-plate { --plate: #111316; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 190px; padding: 22px 18px; background: var(--plate); border: 1px solid var(--rule); border-radius: var(--radius); text-align: center; overflow: hidden; }
+:root[data-theme="light"] .own-plate { --plate: #E1E4E8; }
+.own-plate i { position: absolute; width: 12px; height: 12px; border: 0 solid var(--border-light); }
+.own-plate .c1 { top: 10px; left: 10px; border-width: 1px 0 0 1px; } .own-plate .c2 { top: 10px; right: 10px; border-width: 1px 1px 0 0; }
+.own-plate .c3 { bottom: 10px; left: 10px; border-width: 0 0 1px 1px; } .own-plate .c4 { bottom: 10px; right: 10px; border-width: 0 1px 1px 0; }
+.own-big { font-family: var(--font-display); font-weight: 700; font-size: var(--d46); line-height: 1.05; color: var(--acc-ink); }
+.own-big.long { font-size: var(--d34); }
+.own-cap { font-family: var(--font-mono); font-size: var(--t14); letter-spacing: calc(0.4px * var(--track)); text-transform: var(--caps); color: var(--text-secondary); }
+.stat-value.wraps { white-space: normal; line-height: 1.25; }
+.stat-value.wraps .nowrap { display: block; }   /* "180 lb" over "40 yd" */

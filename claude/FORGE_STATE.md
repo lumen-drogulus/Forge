@@ -90,6 +90,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `js/tips.js` | `MOVE_TIPS`, one tip per move, and `BREATHING`, the How to breathe page (v0.68) |
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/swaps.js` | Which moves stand in for which, the line beside each one, and the order of the swap list's pictures (v0.70) |
+| `js/own.js` | Your own moves (backlog 139): what a saved one holds, how it becomes a move like the ones in `data.js`, what FORGE fills in from a name, which of its moves are the same one, and distances |
 | `js/app.js` | Everything the app does, about 9,300 lines |
 | `figs/` | The figures since v0.69: an mp4 and a webp of its first frame per move, body (m, f), theme (dark, light) and day color (power, hyper, cal, core, kb); holds are the webp alone |
 | `js/figplay.js` | The figure player (v0.69), `window.ForgeFigures`: `mount`, `stopAll`, `has`, `fetchDay` |
@@ -243,6 +244,19 @@ Workout options: the ten cycle and alternate days, Back & Core, Kettlebell Full 
 Rows show what an added copy starts with (`exDef()`, the first day's numbers), not the filtered workout's numbers (lateral raises read 3 sets under Push B though Push B runs 4).
 
 Declined: an equipment filter (Jonny, December 15).
+
+## Your own moves (backlog 139)
+
+A move FORGE doesn't have, added by name, no limit. Rules in `js/own.js`, screens in `js/app.js` under YOUR OWN MOVES, words in `COACH_TEXT.own`.
+
+- `ownRegister()` puts every saved one into `MOVES` and the library, so anything that looks a move up by id works on it. A program change builds a new library, so call `useProgram()`, never `applyProgram()`, from the app.
+- Always read them through `ownAll()`, which checks each one. A name or a link from a file is printed inside markup, and `ownTidy()` is what keeps it harmless.
+- Nine ways to log. The way is locked once there are sets, so a number never changes meaning. Two dumbbells is locked the same way, because its sets count double.
+- From now on is `days` on the move itself, not a swap: `dayMoves(workout)` is the program's moves and then these. Every workout size shows them.
+- Distance sets carry `far` (meters), `long` and maybe `secs`; `display` is stored in yards or miles, as weights are in pounds. The number box keeps the exact value behind the rounded one. A distance record is `{ mode: 'far', weight, entered, far, long, secs?, perHand?, date, prVersion: 3 }`: heavier first, then farther, then faster.
+- Removing one that was ever logged only hides it (`off`). Its swaps go, the plan's own moves come back, and Add exercise and Settings can bring it back.
+- `ownHeal()` makes a move again from its logged sets when only the sets are there: an older backup, or a phone that ran an older FORGE. An older FORGE shows such a move by the name in the log and leaves its sets alone.
+- Not there: a figure, form steps, a swap match, going-up advice for time and distance, records for cardio, photos (they wait for the store app).
 
 ## Sheets and the phone keyboard (v0.38.2)
 
@@ -407,6 +421,7 @@ preRestore     what was on the phone before the last restore, for Undo; gone onc
 dayOrder       { [dayId]: [slot key] }   the lifter's own order for a workout (v0.66). Only days that differ from the program
 swaps          { [dayId]: { [slot key]: { id, from } } }   moves swapped from now on (v0.70). from = the program's move there; id null = taken off the plan. In backups
 todaySwaps     { date, days: { [dayId]: { [slot key]: { id, from } } } }   Just today from Home, for that date only (v0.70). Not in backups
+ownMoves       { [own-id]: { id, name, way, cat, load, each, big, sets, lo, hi, far (METERS), long, boxes, video, days: [dayId], off? } }   moves the lifter added; days = the workouts each comes up in every time; off = removed, its history kept. In backups
 lastBackup     ISO time of the last share or download
 seenRelease    "v0.43"   (v0.38.1, v0.38.2 and v0.42 had no card)
 ```

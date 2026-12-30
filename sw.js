@@ -14,7 +14,7 @@
 //     cache, and a page asks for its css and js by version (?v=102), so a page
 //     caught loading during a takeover still gets the version it started with.
 //     That is why the cache before this one is kept.
-const CACHE_VERSION = 'v102';
+const CACHE_VERSION = 'v139';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -40,6 +40,7 @@ const ASSETS = [
   './js/tips.js',
   './js/programs.js',
   './js/swaps.js',
+  './js/own.js',
   './js/coach-text.js',
   './js/figlist.js',
   './js/figplay.js',

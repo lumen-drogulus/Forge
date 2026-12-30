@@ -104,7 +104,7 @@
       try { return (Sandbox.on ? Sandbox.data[key] : localStorage.getItem('forge_' + key)) || null; }
       catch (e) { return this.seen[key] || null; }   // unreadable just now: nothing new to say
     },
-    look() { ['activeWorkout', 'settings', 'swaps', 'todaySwaps'].forEach(k => { this.seen[k] = this.raw(k); }); },
+    look() { ['activeWorkout', 'settings', 'swaps', 'todaySwaps', 'ownMoves'].forEach(k => { this.seen[k] = this.raw(k); }); },
     changed(key) { return key in this.seen && this.raw(key) !== this.seen[key]; },
     get(key) {
       let raw;
@@ -181,6 +181,8 @@
     // v0.70: moves swapped from now on, { day id: { slot key: { id, from } } }.
     // from = the move the program has there; id null = taken off the plan.
     getSwaps() { const s = this.get('swaps'); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; },
+    // Moves the lifter added, { id: move }, as saved. ownAll() has them checked (js/own.js).
+    getOwnMoves() { const o = this.get('ownMoves'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; },
     getActiveWorkout() { return this.get('activeWorkout'); },
     saveActiveWorkout(data) {
       if (data) this.set('activeWorkout', data);
@@ -272,7 +274,7 @@
   // doesn't know (new in an update) goes after the one it follows in the
   // program; a key the day no longer has is passed over.
   function daySlots(workout) {
-    const list = (workout && workout.exercises) || [];
+    const list = dayMoves(workout);
     const keys = slotKeys(list), mine = workout ? Store.getDayOrder()[workout.id] : null;
     const order = Array.isArray(mine) ? mine.filter((k, i) => keys.includes(k) && mine.indexOf(k) === i) : [];
     keys.forEach((k, i) => { if (!order.includes(k)) order.splice(i ? order.indexOf(keys[i - 1]) + 1 : 0, 0, k); });
@@ -283,18 +285,19 @@
   // v0.70: never empty, and a move is in it once. If an update, or a longer size,
   // brings a move that already stands in for another one, that swap waits.
   function planFor(workout, size) {
-    const inSize = exercisesFor(workout, size), all = daySlots(workout).filter(x => inSize.includes(x.base));
+    const inSize = exercisesFor(workout, size), all = daySlots(workout).filter(x => inSize.includes(x.base) || isOwn(x.base.id));
     let plan = all.filter(x => x.ex);
     if (!plan.length) plan = all.map(x => Object.assign({}, x, { ex: x.base }));
     const twice = () => plan.find((x, i) => x.ex !== x.base && plan.some((y, j) => j !== i && y.ex.id === x.ex.id && (y.ex === y.base || j < i)));
     for (let x = twice(); x; x = twice()) x.ex = x.base;
     return plan;
   }
-  // Minutes for the moves that are left once some were taken off (v0.70).
+  // Minutes for the moves that are left once some were taken off (v0.70), or with
+  // the lifter's own ones on top.
   function minutesNow(workout, size) {
     const all = exercisesFor(workout, size), left = planFor(workout, size), m = minutesFor(workout, size);
     const sets = list => list.reduce((n, x) => n + x.sets, 0);
-    return left.length < all.length ? Math.round(m * sets(left.map(x => x.ex)) / sets(all)) : m;
+    return left.length < all.length || left.some(x => isOwn(x.base.id)) ? Math.round(m * sets(left.map(x => x.ex)) / sets(all)) : m;
   }
 
   // The exercise list the ACTIVE session is running, one for each entry of the
@@ -357,6 +360,9 @@
     const cardio = FORGE_DATA.cardio || [];
     if (cardio.length) groups.push({ label: 'Cardio', items: cardio });
     cardio.forEach(e => { seen[e.id] = true; });
+    Object.keys(ownAll()).forEach(id => { seen[id] = true; });
+    const mine = ownShown().map(o => exDef(o.id)).filter(Boolean);
+    if (mine.length) groups.unshift({ label: 'Your moves', items: mine });
     FORGE_DATA.cycleDays.concat(Object.values(FORGE_DATA.alternates || {})).forEach(d => {
       const w = FORGE_DATA.workouts[d.id];
       if (!w) return;
@@ -396,7 +402,8 @@
     const out = [];
     const take = e => { if (e && !seen[e.id]) { seen[e.id] = true; out.push(e); } };
     (FORGE_DATA.cardio || []).forEach(take);
-    allMoveDefs().forEach(e => take(exDef(e.id)));
+    const mine = ownAll();
+    allMoveDefs().forEach(e => { if (!(mine[e.id] && mine[e.id].off)) take(exDef(e.id)); });
     return out;
   }
 
@@ -408,7 +415,8 @@
       const w = FORGE_DATA.workouts[d.id];
       return { id: d.id, name: d.name, ids: w ? uniq(w.exercises.map(e => e.id)) : [] };
     }).filter(d => d.ids.length);
-    const lib = uniq((FORGE_DATA.library || []).map(e => e.id));
+    if (ownShown().length) days.unshift({ id: 'own-moves', name: 'Your moves', ids: ownShown().map(o => o.id) });
+    const lib = uniq((FORGE_DATA.library || []).map(e => e.id)).filter(id => !isOwn(id));
     if (lib.length) days.push({ id: LIBRARY_DAY, name: 'More moves', ids: lib });
     return days;
   }
@@ -416,6 +424,7 @@
   const addEsc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
   function addRowHtml(ex, inPlan) {
+    if (isOwn(ex.id)) return ownRow(ex, inPlan);
     const taken = inPlan[ex.id];
     const sub = isCardio(ex) ? 'Time · distance · level' : `${ex.sets} × ${shortReps(ex)}`;
     return `
@@ -463,9 +472,7 @@
         html += `<div class="add-group"><div class="sheet-section-label">${g.label}</div>${items.map(ex => addRowHtml(ex, inPlan)).join('')}</div>`;
       });
     }
-    box.innerHTML = html;
-    const empty = document.getElementById('add-empty');
-    if (empty) empty.hidden = any;
+    box.innerHTML = ownAround(html, any);
   }
 
   function openAddSheet() {
@@ -492,7 +499,6 @@
         </div>
       </div>
       <div id="add-list"></div>
-      <div class="sheet-note" id="add-empty" hidden>Nothing matches.</div>
     `;
     renderAddList();
     showPanel('info-panel', activeDay());
@@ -547,6 +553,8 @@
     const d = shown ? distOf(ex) : { unit: (ex && ex.dist && ex.dist.unit) || 'mi', f: 1 };
     if (c.min) parts.push(cardioNum(c.min) + ' min');
     if (c.dist) parts.push(distNum(c.dist * d.f, d.unit) + ' ' + d.unit);
+    if (c.incline) parts.push(cardioNum(c.incline) + '%');   // incline and speed: the lifter's own machines
+    if (c.speed) parts.push(cardioNum(shown && kmOn() ? c.speed * KM_PER_MI : c.speed) + (shown && kmOn() ? ' km/h' : ' mph'));
     if (c.level) parts.push(ex.level && ex.level.unit === '%' ? cardioNum(c.level) + '%' : 'L' + cardioNum(c.level));
     return parts.join(' \u00b7 ');
   }
@@ -601,6 +609,7 @@
 
       <div class="exercise-actions">
         <button class="action-btn" id="note-btn" onclick="FORGE.openNote()"><i class="ti ti-pin"></i> Note</button>
+        ${ex.own ? `<button class="action-btn" id="own-tips" onclick="FORGE.showInfo()"><i class="ti ti-info-circle"></i> Tips</button>` : ''}
       </div>
 
       ${done ? `
@@ -617,11 +626,13 @@
       ` : `
         <div class="load-block cardio-block ${typeClass}">
           ${box('cardio-min', 'Time', 'min', pre.min, 'decimal')}
-          ${box('cardio-dist', dist.label, dist.unit, pre.dist ? distNum(pre.dist * dist.f, dist.unit) : pre.dist, 'decimal')}
-          ${box('cardio-level', level.label, level.unit, pre.level, 'decimal')}
+          ${ex.own && !ex.dist ? '' : box('cardio-dist', dist.label, dist.unit, pre.dist ? distNum(pre.dist * dist.f, dist.unit) : pre.dist, 'decimal')}
+          ${ex.own && ex.boxes.incline ? box('cardio-incline', 'Incline', '%', pre.incline, 'decimal') : ''}
+          ${ex.own && ex.boxes.speed ? box('cardio-speed', 'Speed', kmOn() ? 'km/h' : 'mph', pre.speed && cardioNum(kmOn() ? pre.speed * KM_PER_MI : pre.speed), 'decimal') : ''}
+          ${ex.own && !ex.level ? '' : box('cardio-level', level.label, level.unit, pre.level, 'decimal')}
         </div>
         <button class="save-set-btn ${typeClass}" onclick="${editing ? 'FORGE.updateSet()' : 'FORGE.saveSet()'}">
-          ${editing ? 'Update' : 'Save'} ${ex.name.toLowerCase()}
+          ${editing ? 'Update' : 'Save'} ${ex.own ? 'entry' : ex.name.toLowerCase()}
         </button>
         ${editing ? `<div class="edit-row"><button class="skip-btn" onclick="FORGE.cancelEdit()">Cancel edit</button><button class="skip-btn delete-set-btn" id="delete-set" onclick="FORGE.deleteSet()"><i class="ti ti-trash"></i> Delete</button></div>` : ''}
       `}
@@ -637,6 +648,10 @@
       return isFinite(v) && v > 0 ? cardioNum(v) : 0;
     };
     const c = { min: read('cardio-min'), dist: read('cardio-dist'), level: read('cardio-level') };
+    if (ex.own) {
+      c.incline = read('cardio-incline');
+      c.speed = read('cardio-speed') / (kmOn() ? KM_PER_MI : 1);   // stored in mph, unrounded
+    }
     // Typed in km or yards: store the machine's unit, unrounded, so it reads
     // back as typed.
     const df = distOf(ex).f;
@@ -971,6 +986,8 @@
     state.workoutSize = settings.workoutSize || 'normal';
     state.weightUnit = settings.weightUnit || 'lbs';
     state.distUnit = settings.distUnit === 'km' ? 'km' : 'mi';
+    ownRegister();   // the lifter's own moves, before anything looks a move up
+    ownHeal();
     applyTheme();
     setupSandboxChrome();
     requestPersist();
@@ -1113,7 +1130,7 @@
     const stop = () => { if (e && e.type !== 'focus' && e.type !== 'pageshow') { e.preventDefault(); e.stopImmediatePropagation(); } return true; };
     if (state.reopening) return stop();
     if (Sandbox.frozen || state.needsQuiz || document.getElementById('quiz-overlay')) return false;
-    if (!workoutMovedOn() && !['settings', 'swaps', 'todaySwaps'].some(k => Store.changed(k))) {
+    if (!workoutMovedOn() && !['settings', 'swaps', 'todaySwaps', 'ownMoves'].some(k => Store.changed(k))) {
       if (Store.changed('activeWorkout')) persistWorkoutState();   // an older version was written over this one
       return false;
     }
@@ -1555,7 +1572,7 @@
     settings.program = choice;
     if (figure) settings.figure = figure;
     Store.saveSettings(settings);
-    applyProgram(choice);
+    useProgram(choice);
     applyBwModes();   // v0.61.3: the rebuilt program forgot which moves run weighted
     state.pickedDayId = null;
     state.countsAsSlot = null;
@@ -1724,6 +1741,7 @@
     } else {
       state.distUnit = val === 'km' ? 'km' : 'mi';
       settings.distUnit = state.distUnit;
+      ownChanged();   // a goal in yards reads in meters
     }
     Store.saveSettings(settings);
     if (state.currentTab === 'settings') redrawSettingsInPlace(kind !== 'weight');
@@ -2741,7 +2759,7 @@
   function shortReps(ex) {
     const s = bareReps(ex), each = eachOf(ex);
     const n = /fail/i.test(s) ? 'F' : /max/i.test(s) ? 'MAX'
-      : s.replace(/\s*reps?/i, '').replace(/ dir x /i, 'D×').replace(/\s+/g, '');
+      : ex.far ? s.replace(' ', '\u00a0') : s.replace(/\s*reps?/i, '').replace(/ dir x /i, 'D×').replace(/\s+/g, '');
     return each ? `${n} <span class="each">each ${each}</span>` : n;
   }
   function shortRest(label) {
@@ -2889,7 +2907,7 @@
           <div class="wo-num">${String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
             <div class="wo-item-name">${ex.name}${roleTag(ex)}</div>
-            <div class="wo-item-detail">${ex.sets} \u00d7 ${shortReps(ex)}</div>
+            <div class="wo-item-detail">${isCardio(ex) ? 'Cardio' : `${ex.sets} \u00d7 ${shortReps(ex)}`}</div>
             ${key === low ? mainNote() : ''}
           </div>
           ${gripHtml(ex, key, i, rows.length)}
@@ -2909,7 +2927,7 @@
 
   function saveDayOrder(workout, keys) {
     const all = Store.getDayOrder();
-    if (keys && keys.join() !== slotKeys(workout.exercises).join()) all[workout.id] = keys;
+    if (keys && keys.join() !== slotKeys(dayMoves(workout)).join()) all[workout.id] = keys;
     else delete all[workout.id];   // the program's own order: nothing to keep
     Store.set('dayOrder', all);
     renderHome(document.getElementById('main-content'));
@@ -2990,7 +3008,7 @@
   // behind it, or null. A note, never a block (Jonny). Two main lifts may swap.
   function mainMovedDown(workout, rows) {
     const keys = slotKeys(workout.exercises);
-    const at = r => r.added ? keys.length : keys.indexOf(r.slot || r.key);
+    const at = r => { const i = r.added ? -1 : keys.indexOf(r.slot || r.key); return i < 0 ? keys.length : i; };   // added, or the lifter's own: after the program's
     const main = r => !r.added && r.ex.role === 'main';
     const low = rows.find((r, i) => main(r) && !r.started && rows.slice(0, i).some(x => !main(x) && at(x) > at(r)));
     return low ? low.key : null;
@@ -3313,7 +3331,7 @@
       if (c.manual) meta.push('added by hand');
       const lines = log ? log.exercises.filter(e => e.sets.length).map(e => `
             <div class="day-stat-ex">
-              <span class="day-stat-ex-name">${e.name}</span>
+              <span class="day-stat-ex-name">${nameNow(e)}</span>
               <span class="day-stat-ex-sets">${e.sets.map(x => showSet(x, exDef(e.id))).join(', ')}</span>
             </div>`).join('') : '';
       return `
@@ -3470,7 +3488,7 @@
           <div class="${numCls}">${done ? '<i class="ti ti-check" style="font-size:var(--t14)"></i>' : String(i + 1).padStart(2, '0')}</div>
           <div class="wo-item-info">
             <div class="wo-item-name">${ex.name}${log.added ? `<span class="primer-tag added-tag">Added</span>` : (log.swap ? '<span class="primer-tag added-tag swap-tag">Swap</span>' : '') + roleTag(ex)}</div>
-            <div class="wo-item-detail">${log.cut ? COACH_TEXT.swap.cut(log.sets.length, slotCount(ex, log)) : isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : 'Time · distance · level') : `${ex.sets} × ${shortReps(ex)}\u00a0· ${keepWords('rest ' + shortRest(restLabelOf(ex)))}`}</div>
+            <div class="wo-item-detail">${log.cut ? COACH_TEXT.swap.cut(log.sets.length, slotCount(ex, log)) : isCardio(ex) ? (log.sets.length ? showSet(log.sets[log.sets.length - 1], ex) : cardioWhat(ex)) : `${ex.sets} × ${shortReps(ex)}\u00a0· ${keepWords('rest ' + shortRest(restLabelOf(ex)))}`}</div>
             ${log.key === low ? mainNote() : ''}
           </div>
           ${removable && !state.sorting ? `<button class="wo-remove" onclick="event.stopPropagation();FORGE.removeAdded(${i})" aria-label="Remove ${ex.name}"><i class="ti ti-x"></i></button>` : ''}
@@ -3605,13 +3623,15 @@
       const dist = num('cardio-dist');
       const exact = carriedValue('cardio-dist');
       d.cardio = { min: num('cardio-min') || 0, dist: exact !== null ? exact : dist ? dist / distOf(ex).f : 0, level: num('cardio-level') || 0 };
+      if (ex.own) { d.cardio.incline = num('cardio-incline') || 0; d.cardio.speed = (num('cardio-speed') || 0) / (kmOn() ? KM_PER_MI : 1); }
     } else {
       const w = num('weight-input');
       d.w = w === null ? null : typedW();
       d.reps = num('reps-input');
       d.secs = num('seconds-input');
+      if (num('far-input') !== null) d.far = farTyped(ex);
       if (isBwMove(ex) && state.bw) { d.bw = Object.assign({}, state.bw); if (d.w !== null) d.w = Math.abs(d.w); }
-      if (d.w === null && d.reps === null && d.secs === null) return;
+      if (d.w === null && d.reps === null && d.secs === null && !d.far) return;
     }
     state.inputDraft = d;
   }
@@ -3647,6 +3667,7 @@
       if (distOf(ex).f === 1) return set.display;
       return cardioDisplay(ex, set.cardio, true);
     }
+    if (set.far) return farLabel(set);
     return isKg() || angleOf(set) ? readSet(set).label : set.display;
   }
 
@@ -3786,7 +3807,7 @@
       setIndicators += `
         <div class="${cls}${isEditing ? ' editing' : ''}" ${loggedSet ? `onclick="FORGE.editSet(${s})" style="cursor:pointer;"` : ''}>
           <div class="si-label">${loggedSet ? (isEditing ? `Set ${s+1} ✎` : `Set ${s+1} ✓`) : s === currentSet ? `Set ${s+1} · now` : `Set ${s+1}`}</div>
-          <div class="si-data">${loggedSet ? `${showSet(loggedSet, ex)}` : '—'}</div>
+          <div class="si-data">${loggedSet ? (loggedSet.far ? farLabel(loggedSet, true) : showSet(loggedSet, ex)) : '—'}</div>
         </div>
       `;
     }
@@ -3880,6 +3901,7 @@
     const isTimeMode = ex.trackMode === 'time';
     // A carry (v0.48) logs weight and time: the weight box plus the stopwatch.
     const isCarry = !!ex.timed && !isTimeMode;
+    const isFar = !!ex.far;   // one of the lifter's own, logged by distance
     // Every new set opens on the program's rep target (v0.36), so a short set
     // doesn't hide what you were aiming for. "To failure" and "max" moves have
     // no target, so they carry the last set's count instead.
@@ -3894,7 +3916,7 @@
       : prog ? prog.reps
       : getDefaultReps(ex.reps);
     // v0.62.2: '' until the stopwatch has run, so a time nobody did is never there to log.
-    const secsValue = isTimeMode || isCarry ? secondsShown(ex, editingSet, draft) : '';
+    const secsValue = isTimeMode || (isCarry && (!isFar || ex.far === 'disttime')) ? secondsShown(ex, editingSet, draft) : '';
     const swTime = !state.stopwatchRunning && secsValue !== '';
     const allSetsDone = currentSet >= numSets;
     // The stopwatch: dead hangs and planks alone, carries under the weight. The
@@ -3972,7 +3994,7 @@
       </div>
 
       <div class="stats-row ${typeClass}">
-        ${isTimeMode ? `
+        ${isFar ? farStats(ex) + trendCell(trendData) : isTimeMode ? `
         <div class="stat-card">
           <div class="stat-label">Last time</div>
           <div class="stat-value">${(() => { const td = getTimePreviousData(ex.id, day.id, ex); return td ? td.display : '—'; })()}</div>
@@ -4010,7 +4032,7 @@
       ` : `
         <div class="load-block ${typeClass}">
           ${prog && prog.note && firstSet ? `<div class="prog-note" id="prog-note">${taken ? (taken.bwReps ? COACH_TEXT.note.repTaken(taken.reps) : taken.kind === 'back' ? COACH_TEXT.note.backTaken(coachW(ex, taken.w), taken.reps) : taken.kind === 'up' ? COACH_TEXT.note.upTaken(coachW(ex, taken.w), taken.reps, taken.hi) : COACH_TEXT.note.deloadTaken(coachW(ex, taken.w))) : prog.note}</div>` : ''}
-          ${isTimeMode ? timeRows : `
+          ${isTimeMode ? timeRows : isFar && ex.far !== 'weightdist' ? farRow(ex, log, editingSet, draft) + (ex.far === 'disttime' ? timeRows : '') : `
             <div class="load-row">
               ${bwMove ? `
                 <button class="load-adj" onclick="FORGE.adjWeight(-1)" aria-label="Minus ${wStep()}: less added weight or more assistance">−${wStep()}</button>
@@ -4045,7 +4067,7 @@
               <div class="angle-pick" id="angle-pick" role="group" aria-label="Push-up angle">${angleButtons(ang)}</div>
               <div class="angle-help" id="angle-help">${angleHelp(ang)}</div>
             </div>` : ''}
-            ${isCarry ? timeRows : `
+            ${isFar ? farRow(ex, log, editingSet, draft) : isCarry ? timeRows : `
             <div class="reps-row">
               <button class="reps-adj" onclick="FORGE.adjReps(-1)" aria-label="Minus 1 rep">−1</button>
               <label class="load-label" for="reps-input">Reps</label>
@@ -4489,7 +4511,7 @@
     const none = v => v === '' || !(parseFloat(v) >= 0);
     return ask('weight-input', 'load-need', none, v => v === '' ? 'Enter the weight. No weight? Type 0.' : 'The weight can\u2019t be below 0.')
         || ask('reps-input', 'reps-need', none, () => 'Enter your reps.')
-        || askTime(ask);
+        || farMissing() || askTime(ask);
   }
   // v0.62.2: a timed set needs a time. Before the stopwatch has run there is no
   // box to type in, so the line says how, also for someone who forgot to start it.
@@ -4517,13 +4539,20 @@
     if (needsNumber()) return;
     const isBW = ex.weightMode === 'bw';
 
-   let weight, reps, display, entered = null, secs = null;
+   let weight, reps, display, entered = null, secs = null, far = null;
 
     if (ex.trackMode === 'time') {
       weight = state.bodyWeight;
       const seconds = parseInt(document.getElementById('seconds-input').value) || 0;
       reps = String(seconds);
       display = `BW · ${seconds}s`;
+    } else if (ex.far) {
+      entered = ex.far === 'weightdist' ? typedW() : null;
+      weight = entered || 0;
+      secs = ex.far === 'disttime' ? parseInt(document.getElementById('seconds-input').value) || 0 : null;
+      reps = '';
+      far = { far: farTyped(ex), long: !!ex.long };
+      display = farStored({ entered: entered, perHand: isPaired(ex), secs: secs, ...far });
     } else if (ex.timed) {
       // A carry (v0.48): the weight and how long you walked, no reps.
       entered = typedW();
@@ -4564,6 +4593,7 @@
       display: display,
       timestamp: Date.now(),
       ...(secs !== null ? { secs: secs } : {}),
+      ...(far || {}),
       ...(isPaired(ex) ? { perHand: true } : {}),
       ...(angle ? { [angle]: true } : {})
     });
@@ -4586,6 +4616,9 @@
         const isPR = checkAndUpdateTimePR(ex.id, ex.name, seconds);
         if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
       }
+    } else if (ex.far) {
+      const isPR = checkFarPR(ex, log.sets[log.sets.length - 1]);
+      if (isPR) { celebrated = true; showPRCelebration(ex, isPR); }
     } else if (secs !== null) {
       if (secs > 0 && weight > 0) {
         const isPR = checkAndUpdatePR(ex.id, ex.name, weight, 0, entered, ex, secs);
@@ -4621,13 +4654,20 @@
     if (needsNumber()) return;
     const isBW = ex.weightMode === 'bw';
 
-    let weight, reps, display, entered = null, secs = null;
+    let weight, reps, display, entered = null, secs = null, far = null;
 
     if (ex.trackMode === 'time') {
       weight = state.bodyWeight;
       const seconds = parseInt(document.getElementById('seconds-input').value) || 0;
       reps = String(seconds);
       display = `BW · ${seconds}s`;
+    } else if (ex.far) {
+      entered = ex.far === 'weightdist' ? typedW() : null;
+      weight = entered || 0;
+      secs = ex.far === 'disttime' ? parseInt(document.getElementById('seconds-input').value) || 0 : null;
+      reps = '';
+      far = { far: farTyped(ex), long: !!ex.long };
+      display = farStored({ entered: entered, perHand: isPaired(ex), secs: secs, ...far });
     } else if (ex.timed) {
       // A carry (v0.48): the weight and how long you walked, no reps.
       entered = typedW();
@@ -4667,6 +4707,7 @@
       display: display,
       timestamp: Date.now(),
       ...(secs !== null ? { secs: secs } : {}),
+      ...(far || {}),
       ...(isPaired(ex) ? { perHand: true } : {}),
       ...(angle ? { [angle]: true } : {})
     };
@@ -4745,6 +4786,529 @@
     persistWorkoutState();
   }
 
+  // ===== YOUR OWN MOVES (backlog 139) =====
+  // A move FORGE doesn't have, added by name and logged like any other, with no
+  // limit. What is saved and what FORGE fills in: js/own.js. The words that say
+  // what FORGE can and can't do for one: COACH_TEXT.own.
+  // They join MOVES and the library right after the program is built, so
+  // everything that goes by move id finds them. A program change builds a new
+  // library, which is why it goes through useProgram().
+  // One that has been logged is never deleted, only hidden (off), and how it is
+  // logged can't be changed, so 40 lb never turns into 40 seconds.
+  const kmOn = () => state.distUnit === 'km';
+  const farText = (m, long) => farWords(m, long, kmOn());
+  const secsText = s => (s < 100 ? s + 's' : formatTime(s));
+  const wBox = lb => fmtLoad(shownW(lb));
+  function ownAll() {
+    const raw = Store.getOwnMoves(), out = {};
+    Object.keys(raw).forEach(id => { const o = ownTidy(raw[id], id); if (o) out[id] = o; });
+    return out;
+  }
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const ownShown = () => Object.values(ownAll()).filter(o => !o.off).sort(byName);
+  const ownGone = () => Object.values(ownAll()).filter(o => o.off).sort(byName);
+  // Keeps anything a newer FORGE saved on it.
+  function ownPut(o) {
+    const all = Store.getOwnMoves();
+    all[o.id] = Object.assign({}, all[o.id], o);
+    if (!o.off) delete all[o.id].off;
+    return Store.set('ownMoves', all);
+  }
+  function ownRegister() {
+    Object.keys(MOVES).filter(isOwn).forEach(id => { delete MOVES[id]; REST_COMPOUND.delete(id); });
+    FORGE_DATA.library = (FORGE_DATA.library || []).filter(e => !isOwn(e.id)).concat(Object.values(ownAll()).map(o => {
+      MOVES[o.id] = ownDef(o);
+      if (o.big) REST_COMPOUND.add(o.id);
+      return ownEntry(o, kmOn());
+    }));
+  }
+  function ownChanged() { ownRegister(); applyBwModes(); }
+  function useProgram(choice) { applyProgram(choice); ownRegister(); }
+  // Sets of an own move whose move is gone: a backup from before it was in there,
+  // or a phone that ran an older FORGE. The sets say enough to make it again.
+  function ownHeal() {
+    const have = ownAll(), lost = {}, live = Store.getActiveWorkout(), logs = Store.getLogs();
+    const read = w => ((w && w.exercises) || []).forEach(e => { if (e && isOwn(e.id) && !have[e.id] && Array.isArray(e.sets)) (lost[e.id] = lost[e.id] || []).push(e); });
+    Object.keys(logs).flatMap(d => [].concat(logs[d] || [])).filter(Boolean).sort((a, b) => (Date.parse(a.completedAt) || 0) - (Date.parse(b.completedAt) || 0)).forEach(read);
+    read(live && live.activeWorkoutLog);
+    const found = Object.keys(lost).map(id => ownFromLog(id, lost[id])).filter(Boolean);
+    if (!found.length) return;
+    const all = Store.getOwnMoves();
+    found.forEach(o => { all[o.id] = o; });
+    Store.write('ownMoves', all);
+    ownRegister();
+  }
+  // The name a logged move goes by now: a new name reaches old workouts too.
+  function nameNow(e) { const o = isOwn(e.id) ? exDef(e.id) : null; return o ? o.name : e.name; }
+
+  // The own moves that come up in a workout every time (From now on). They sit
+  // after the program's moves, until the lifter moves them.
+  function dayMoves(workout) {
+    const list = (workout && workout.exercises) || [];
+    return !workout ? list : list.concat(Object.values(ownAll()).filter(o => !o.off && o.days.includes(workout.id)).map(o => exDef(o.id)).filter(Boolean));
+  }
+  function ownDay(id, dayId, on) {
+    const o = ownAll()[id];
+    if (!o) return;
+    o.days = o.days.filter(d => d !== dayId).concat(on ? [dayId] : []);
+    ownPut(o);
+  }
+
+  // ----- Every way to log. eg: one set, as it will read. use: moves people know -----
+  const OWN_WAYS = [
+    { k: 'weight', name: 'Weight and reps', eg: o => (o.load === 'dumbbells' ? '2\u00d7' + wBox(45) : wBox(135)) + ' \u00d7 8', use: 'Most lifts' },
+    { k: 'reps', name: 'Reps only', eg: () => 'BW \u00d7 12', use: 'Push-ups, crunches' },
+    { k: 'added', name: 'Added weight or assisted', eg: () => 'BW+' + wBox(25) + ' \u00d7 8', use: 'Dips, pull-ups' },
+    { k: 'time', name: 'Time', eg: () => '45s', use: 'Planks, hangs' },
+    { k: 'weighttime', name: 'Weight and time', eg: o => (o.load === 'dumbbells' ? '2\u00d7' : '') + wBox(70) + ' \u00b7 40s', use: 'Carries, loaded holds' },
+    { k: 'dist', name: 'Distance', eg: o => ownFarEg(o.long), use: 'Crawls, laps' },
+    { k: 'disttime', name: 'Distance and time', eg: o => ownFarEg(o.long) + ' \u00b7 ' + (o.long ? '8:30' : '9s'), use: 'Sprints, intervals' },
+    { k: 'weightdist', name: 'Weight and distance', eg: o => (o.load === 'dumbbells' ? '2\u00d7' + wBox(70) : wBox(180)) + ' \u00b7 ' + ownFarEg(false), use: 'Sled, long carries' },
+    { k: 'cardio', name: 'Cardio machine', eg: o => cardioDisplay(ownDef(o), { min: 20, dist: o.boxes.dist ? 1.5 : 0, incline: o.boxes.incline ? 6 : 0, speed: o.boxes.speed ? 4 : 0, level: o.boxes.level ? 8 : 0 }, true), use: 'One entry, not sets' }
+  ];
+  const ownFarEg = long => farText((long ? 1 : 40) * farUnit(long, kmOn()).m, long);
+  const OWN_LOADS = [['barbell', 'Barbell', 'Suggested weights use the bar and your plates.'], ['dumbbells', 'Two dumbbells', 'Type one hand\u2019s weight. FORGE counts both.'], ['dumbbell', 'One dumbbell', 'Type its weight.'],
+    ['kettlebell', 'Kettlebell', 'Type its weight. No plate calculator.'], ['machine', 'Machine or cable', 'Type what the stack says.'], ['other', 'Something else', 'Type whatever you lift, all of it.']];
+  const OWN_EACH = [['', 'Both at once'], ['leg', 'Each leg'], ['side', 'Each side']];
+  const OWN_BOXES = [['dist', 'Distance'], ['incline', 'Incline'], ['speed', 'Speed'], ['level', 'Level']];
+  const catName = k => (CAT_LABELS.find(c => c[0] === k) || [])[1] || '';
+  // What a cardio entry holds, for the lists.
+  const cardioWhat = ex => (ex.boxes ? ['Time'].concat(OWN_BOXES.filter(b => ex.boxes[b[0]]).map(b => b[1].toLowerCase())).join(' \u00b7 ') : 'Time \u00b7 distance \u00b7 level');
+  const ownGoal = o => { const ex = exDef(o.id); return o.way === 'cardio' ? cardioWhat(ex) : `${ex.sets} \u00d7 ${shortReps(ex)}`; };
+
+  // ----- Sets with a distance -----
+  // How one reads. tile: the set boxes are narrow, so the unit stays off (it
+  // stands beside the number box above them).
+  function farLabel(set, tile) {
+    const load = typeof set.entered === 'number' ? `${set.perHand ? '2\u00d7' : ''}${wBox(set.entered)} \u00b7 ` : '';
+    return load + (tile ? farNum(set.far, set.long, kmOn()) : farText(set.far, set.long)) + (set.secs ? ' \u00b7 ' + secsText(set.secs) : '');
+  }
+  // The text a set is stored with: pounds, yards and miles, like every other set.
+  const farStored = s => (s.entered === null ? '' : `${s.perHand ? '2\u00d7' : ''}${lbText(s.entered)} \u00b7 `) + farWords(s.far, s.long, false) + (s.secs ? ` \u00b7 ${s.secs}s` : '');
+  // Heavier first, then farther. With no weight: farther first, then faster.
+  function farDelta(h, metric, a, b) {
+    const since = ' since ' + histDate(a.t), long = !!b.top.x.long, out = (dir, l, s) => ({ dir: dir, long: l, short: s });
+    const word = (d, what) => out(d > 0 ? 'up' : 'down', `${d > 0 ? '\u2191 +' : '\u2193 \u2212'}${what}`, `${d > 0 ? '\u2191' : '\u2193'} ${what}`);
+    const add = (r, more) => out(r.dir, r.long + more + since, r.short);
+    const level = out('flat', 'Level' + since, '\u2192 level');
+    if (metric === 'volume') {
+      const m = s => s.sets.reduce((t, x) => t + (x.far || 0), 0), d = m(b) - m(a);
+      return Math.abs(d) < 0.5 ? level : add(word(d, farText(Math.abs(d), long)), ' in all');
+    }
+    if (h.ex && h.ex.far === 'weightdist') {
+      const d = Math.round((b.top.score - a.top.score) * 10) / 10;
+      if (d) return add(word(d, `${fmtLoad(Math.abs(d))} ${wUnit()}`), ' top set');
+    }
+    const d = b.top.x.far - a.top.x.far, s = (a.top.x.secs || 0) - (b.top.x.secs || 0);
+    if (Math.abs(d) >= 0.5) return add(word(d, farText(Math.abs(d), long)), '');
+    if (!s || !a.top.x.secs || !b.top.x.secs) return level;
+    return out(s > 0 ? 'up' : 'down', `${s > 0 ? '\u2191' : '\u2193'} ${Math.abs(s)}s ${s > 0 ? 'faster' : 'slower'}${since}`, `${Math.abs(s)}s ${s > 0 ? 'less' : 'more'}`);
+  }
+  // A distance record: { mode: 'far', weight, entered, far, long, secs }.
+  function farRecord(set, ex) {
+    if (!(set.far > 0)) return null;
+    const rec = { name: ex.name, mode: 'far', weight: Number(set.weight) || 0, entered: typeof set.entered === 'number' ? set.entered : null, far: set.far, long: !!set.long,
+                  date: new Date(set.timestamp || Date.now()).toISOString(), prVersion: 3 };
+    if (set.secs > 0) rec.secs = set.secs;
+    if (set.perHand) rec.perHand = true;
+    return rec;
+  }
+  function farBetter(a, b) {
+    if (a.weight !== b.weight) return a.weight > b.weight;
+    if (Math.abs(a.far - b.far) >= 0.5) return a.far > b.far;
+    return a.secs > 0 && b.secs > 0 && a.secs < b.secs;
+  }
+  // Saves the set as the record if it is one. The first is saved quietly, as
+  // everywhere; a beaten record is handed back.
+  function checkFarPR(ex, set) {
+    const rec = farRecord(set, ex), prs = Store.getPRs(), was = recIn(prs[ex.id], 'far');
+    if (!rec || (was && !farBetter(rec, was))) return false;
+    prs[ex.id] = rec;
+    Store.savePRs(prs);
+    return was || false;
+  }
+  function farGain(cur, was) {
+    const d = shownW(cur.weight) - shownW(was.weight || 0), f = cur.far - (was.far || 0);
+    return d > 0 ? `+${fmtLoad(d)} ${wUnit()}` : f >= 0.5 ? `+${farText(f, cur.long)}` : `${(was.secs || 0) - (cur.secs || 0)}s faster`;
+  }
+  // The cards over a distance move. Weight, distance and time each get a line,
+  // so nothing is cut on a narrow phone and both views break in the same place.
+  function farStats(ex) {
+    const lines = text => text.split(' \u00b7 ').map((t, i) => `<span class="nowrap">${t}${!i && ex.far === 'weightdist' ? ' ' + wUnit() : ''}</span>`).join(' ');
+    const all = exerciseHistory(ex.id).sessions, last = all[all.length - 1], best = getPR(ex.id, 'far');
+    const card = (label, text, detail, cls) => `
+        <div class="stat-card">
+          <div class="stat-label">${label}</div>
+          <div class="stat-value${cls}">${text ? lines(text) : '\u2014'}</div>
+          <div class="stat-detail">${detail || 'No data'}</div>
+        </div>`;
+    return card('Last time', last && last.top.x.label, last && `${last.sets.length} set${last.sets.length === 1 ? '' : 's'}`, ' wraps') + card('Best set', best && best.display, best && best.detail, ' pr wraps');
+  }
+  // The number box for the distance: this set, the one before, last time, the goal.
+  function farRow(ex, log, editing, draft) {
+    const u = farUnit(ex.long, kmOn()), step = ex.long ? 0.25 : 5, by = ex.long ? '\u00bc' : 5, prev = editing || log.sets[log.sets.length - 1], all = exerciseHistory(ex.id).sessions, last = all[all.length - 1], goal = farGoal(ex.reps);
+    const m = draft && draft.far > 0 ? draft.far : prev && prev.far > 0 ? prev.far : last ? last.top.x.far : goal ? goal.m : 0;
+    const shown = m ? farNum(m, ex.long, kmOn()) : '';
+    state.carried['far-input'] = { shown: shown, v: m };   // 40 yards kept as 40 yards on a phone set to meters
+    return `
+            <div class="reps-row">
+              <button class="reps-adj" onclick="FORGE.adjFar(${-step})" aria-label="Minus ${step} ${u.name.toLowerCase()}">\u2212${by}</button>
+              <label class="load-label" for="far-input">${u.name}</label>
+              <input type="number" class="reps-input" id="far-input" value="${shown}" inputmode="decimal" enterkeyhint="done" placeholder="0" min="0" step="any" oninput="document.getElementById('far-need').hidden = true">
+              <button class="reps-adj" onclick="FORGE.adjFar(${step})" aria-label="Plus ${step} ${u.name.toLowerCase()}">+${by}</button>
+            </div>
+            <div class="load-need reps-need" id="far-need" aria-live="polite" hidden>Enter the distance.</div>`;
+  }
+  function adjFar(by) {
+    state.savedAt = null;
+    const el = document.getElementById('far-input');
+    if (!el) return;
+    el.value = Math.max(0, cardioNum((parseFloat(el.value) || 0) + by));
+    document.getElementById('far-need').hidden = true;
+  }
+  function farTyped(ex) {
+    const exact = carriedValue('far-input'), el = document.getElementById('far-input');
+    return exact !== null ? exact : (parseFloat(el && el.value) || 0) * farUnit(ex.long, kmOn()).m;
+  }
+  function farMissing() {
+    const el = document.getElementById('far-input');
+    if (!el || parseFloat(el.value) > 0) return false;
+    document.getElementById('far-need').hidden = false;
+    el.focus();
+    return true;
+  }
+
+  // ----- Add exercise: the way in -----
+  function ownRow(ex, inPlan) {
+    const o = ownAll()[ex.id], taken = inPlan[ex.id];
+    return `
+        <div class="own-line">
+          <button class="pick-row add-row${taken ? ' taken' : ''}" ${taken ? 'disabled' : `onclick="FORGE.ownPick('${ex.id}')"`}>
+            <span class="pick-body"><span class="pick-name">${ex.name}</span><span class="pick-sub">${taken ? 'Already in today\u2019s list' : ownGoal(o)}</span></span>
+            <i class="ti ti-${taken ? 'check' : 'plus'}"></i>
+          </button>
+          <button class="skip-btn own-edit" onclick="FORGE.ownEdit('${ex.id}')" aria-label="Edit ${ex.name}">Edit</button>
+        </div>`;
+  }
+  const ownStart = (name, sub, from) => `
+        <button class="pick-row own-start" id="own-start" onclick="FORGE.ownNew('${from || 'add'}')">
+          <span class="wo-num"><i class="ti ti-plus"></i></span>
+          <span class="pick-body"><span class="pick-name">${name}</span><span class="own-sub">${sub}</span></span>
+          <i class="ti ti-chevron-right"></i>
+        </button>`;
+  const ownGoneRows = list => (!list.length ? '' : `
+      <div class="add-group" id="own-gone"><div class="sheet-section-label">Removed by you</div>${list.map(o => `
+        <button class="pick-row" onclick="FORGE.ownBack('${o.id}')"><span class="pick-body"><span class="pick-name">${o.name}</span><span class="own-sub">Its sets are still in your history</span></span><span class="own-go">Bring back</span></button>`).join('')}</div>`);
+  const forgeMoves = () => allAddMoves().filter(e => !isOwn(e.id)).map(e => ({ id: e.id, name: e.name, fullName: e.fullName }));
+  // What goes round the list in Add exercise: a way in at the top, or after a
+  // search, and what to do when nothing matches. "DB hammer curl" finds nothing
+  // by letters, so the words are looked at too.
+  function ownAround(html, any) {
+    const q = ownClean(addFilter.q), inPlan = {};
+    activeExercises().forEach(e => { inPlan[e.id] = true; });
+    if (!q && (addFilter.cat || addFilter.day)) return (any ? html : '<div class="sheet-note">Nothing matches.</div>') + ownStart('Add your own move', 'Not on this list? Add it.');
+    if (!q) return ownStart('Add your own move', 'Anything FORGE doesn\u2019t have. No limit.') + html + ownGoneRows(ownGone());
+    const gone = ownGoneRows(ownGone().filter(o => o.name.toLowerCase().includes(q.toLowerCase()) || ownMatches(q, [o]).length));
+    if (any) return html + gone + ownStart(`Add \u201c${noteEsc(q)}\u201d as your own`, 'If none of these is it.');
+    const near = ownMatches(q, forgeMoves().concat(ownShown()));
+    return `<div class="own-none" id="own-none">${near.length ? 'Nothing by that name' : 'FORGE doesn\u2019t have that one'}.</div>${gone}` +
+      (near.length ? `<div class="add-group"><div class="sheet-section-label">Is it one of these?</div>${near.map(m => addRowHtml(exDef(m.id), inPlan)).join('')}</div>` : '') +
+      ownStart(`Add \u201c${noteEsc(q)}\u201d as your own`, 'You name it, FORGE sets up the logging.');
+  }
+  // One of yours, tapped in Add exercise: just today, or every time.
+  function ownPick(id) {
+    const o = ownAll()[id], T = COACH_TEXT.own, day = activeDay(), b = o.way === 'cardio' ? null : ownBest(id);
+    document.getElementById('info-panel-content').innerHTML = `
+      <button class="rc-back" onclick="FORGE.openAddSheet()"><i class="ti ti-chevron-left"></i> Add exercise</button>
+      <div class="info-panel-title">${o.name}</div>
+      <div class="order-how">${ownGoal(o)}${b ? `. Your best set: <span class="nowrap">${histTopLabel(exerciseHistory(id).kind, b)}</span>` : ''}</div>
+      ${ownAddButtons(day, `FORGE.ownAdd('${id}', false)`, `FORGE.ownAdd('${id}', true)`)}`;
+    showPanel('info-panel', day);
+    document.getElementById('info-panel').scrollTop = 0;
+  }
+  const ownAddButtons = (day, today, keep) => `
+      <button class="release-btn own-main" id="own-today" onclick="${today}">Just today <i class="ti ti-check"></i></button>
+      <button class="action-btn own-second" id="own-keep" onclick="${keep}">From now on</button>
+      <div class="sheet-note">${COACH_TEXT.own.keep(day.name)}</div>`;
+  function ownAdd(id, keep) {
+    const log = state.activeWorkoutLog;
+    if (!log || activeExercises().some(e => e.id === id)) return;
+    if (keep) ownDay(id, log.dayId, true);
+    addExercise(id);
+    const e = log.exercises.find(x => x.id === id);
+    if (keep && e) { delete e.added; persistWorkoutState(); renderWorkoutView(); }   // it's part of this workout now
+    const rows = document.querySelectorAll('.workout-overview-list .wo-item'), row = rows[rows.length - 1];
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center' });
+    say(`${exDef(id).name}. ${keep ? COACH_TEXT.swap.inKept : COACH_TEXT.swap.inToday}`);
+  }
+
+  // ----- The form: a name, and FORGE fills in the rest -----
+  // state.own = the move on the form. from: 'add' | 'swap' | 'edit'. touched: the
+  // parts the lifter set, so typing on doesn't change them back.
+  const ownTone = () => (state.own && state.own.from === 'swap' ? sw.day : state.workoutActive ? activeDay() : null);
+  function ownNew(from) {
+    const box = document.getElementById('add-search'), name = ownClean(box ? box.value : '');
+    state.own = { id: null, from: from, name: name, touched: {}, open: '', swapCat: from === 'swap' ? catsOf(sw.base)[0] : '', video: '', days: [] };
+    ownFill();
+    ownForm();
+    if (!name) document.getElementById('own-name').focus({ preventScroll: true });
+  }
+  // Fills in every part nobody has touched.
+  function ownFill() {
+    const o = state.own, g = ownGuess(o.name), put = (k, v) => { if (!o.touched[k]) o[k] = v; };
+    put('way', g.way === 'cardio' && o.from === 'swap' ? 'weight' : g.way);
+    put('cat', OWN_CATS.includes(g.cat) ? g.cat : OWN_CATS.includes(o.swapCat) ? o.swapCat : '');
+    put('load', g.load); put('each', g.each); put('long', false);
+    put('boxes', { dist: true, incline: false, speed: false, level: true });
+    o.big = g.big && o.way !== 'time' && o.way !== 'cardio';
+    if (!o.touched.aim) { Object.assign(o, ownAimFor(o.way, g.small, o.long)); if (kmOn() && ownHasFar(o.way)) o.far = o.long ? 1000 : 40; }
+  }
+  function ownLogged(id) {
+    const live = ((state.activeWorkoutLog && state.activeWorkoutLog.exercises) || []).filter(e => e.id === id && e.sets.length).length;
+    return live + moveSessions(id).length;
+  }
+  function ownEdit(id, open) {
+    const o = ownAll()[id];
+    if (!o) return;
+    captureDraft();   // a weight typed but not saved is there again after this
+    if (window.ForgeFigures) window.ForgeFigures.stopAll();
+    state.own = Object.assign({}, o, { from: 'edit', open: open || '', touched: { way: 1, cat: 1, load: 1, each: 1, aim: 1, long: 1, boxes: 1 }, logged: ownLogged(id) });
+    ownForm();
+  }
+  function ownForm() {
+    const o = state.own, edit = o.from === 'edit', day = ownTone(), panel = document.getElementById('info-panel');
+    document.getElementById('info-panel-content').innerHTML = `
+      ${edit ? '' : `<button class="rc-back" onclick="FORGE.${o.from === 'swap' ? 'swapBack' : 'openAddSheet'}()"><i class="ti ti-chevron-left"></i> ${o.from === 'swap' ? 'Other moves' : 'Add exercise'}</button>`}
+      <div class="info-panel-title">${edit ? 'Edit your move' : 'Your own move'}</div>
+      <label class="load-label" for="own-name">Name</label>
+      <input type="text" class="add-search own-name" id="own-name" maxlength="${OWN_MAX}" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Name it" oninput="FORGE.ownTyped(this.value)">
+      <div class="load-need" id="own-need" role="alert" hidden></div>
+      <div id="own-dup" aria-live="polite"></div>
+      <div class="sheet-section-label own-lead">${edit ? 'How it works' : 'FORGE filled in the rest'}</div>
+      <div id="own-rows"></div>
+      ${edit ? `<button class="release-btn own-main" id="own-save" onclick="FORGE.ownSave()">Save changes <i class="ti ti-check"></i></button>
+      <button class="action-btn danger own-second" id="own-remove" onclick="FORGE.ownRemove()"><i class="ti ti-trash"></i> Remove this move</button>`
+        : o.from === 'swap' ? '<button class="release-btn own-main" id="own-save" onclick="FORGE.ownSave()">Next <i class="ti ti-arrow-right"></i></button>'
+        : ownAddButtons(day, 'FORGE.ownSave(false)', 'FORGE.ownSave(true)')}`;
+    const box = document.getElementById('own-name');
+    box.value = o.name;
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); box.blur(); } });
+    ownPaint();
+    showPanel('info-panel', day);
+    panel.scrollTop = 0;
+  }
+  function ownTyped(v) {
+    state.own.name = ownClean(v);
+    document.getElementById('own-need').hidden = true;
+    if (!state.own.id) ownFill();
+    ownPaint();
+  }
+  function ownFocus(k) {
+    const el = document.getElementById('own-' + k);
+    if (!el) return;
+    if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    const b = el.querySelector('button:not([disabled])');
+    if (b) b.focus({ preventScroll: true });
+  }
+  function ownOpen(k) { state.own.open = state.own.open === k ? '' : k; ownPaint(); ownFocus(k); }
+  function ownSet(k, v) {
+    const o = state.own;
+    o.touched[k] = 1;
+    if (k === 'boxes') o.boxes = Object.assign({}, o.boxes, { [v]: !o.boxes[v] });
+    else if (k === 'days') o.days = o.days.includes(v) ? o.days.filter(d => d !== v) : o.days.concat(v);
+    else o[k] = v;
+    if (k === 'long') { delete o.touched.aim; ownFill(); }
+    if (k === 'way') { if (!ownHasLoad(v)) delete o.touched.load; delete o.touched.aim; o.long = false; ownFill(); }
+    if (k !== 'boxes' && k !== 'long' && k !== 'days') o.open = '';
+    ownPaint();
+    if (k === 'boxes' || k === 'long' || k === 'days') return;
+    ownFocus(k);
+  }
+  function ownStep(k, by) {
+    const o = state.own, km = kmOn();
+    o.touched.aim = 1;
+    if (k === 'far') { const step = o.long ? 0.25 : 5; o.far = Math.max(step, cardioNum(farNum(o.far, o.long, km) + by * step)) * farUnit(o.long, km).m; }
+    else {
+      const step = k !== 'sets' && (o.way === 'time' || o.way === 'weighttime') ? 5 : 1;
+      o[k] = Math.max(1, Math.min(k === 'sets' ? 10 : 999, o[k] + by * step));
+      if (k === 'lo' && o.lo > o.hi) o.hi = o.lo;
+      if (k === 'hi' && o.hi < o.lo) o.lo = o.hi;
+    }
+    ownPaint();
+  }
+  function ownPaint() {
+    const o = state.own, edit = !!o.id, swap = o.from === 'swap', way = OWN_WAYS.find(w => w.k === o.way), lock = edit && o.logged > 0, km = kmOn();
+    const had = document.activeElement && document.activeElement.closest('#own-rows') ? document.activeElement.getAttribute('onclick') : null;
+    // The same words as a move there is already?
+    const mine = Object.values(ownAll()).filter(x => x.id !== o.id), my = ownMatches(o.name, mine).find(m => m.same);
+    const theirs = edit ? [] : ownMatches(o.name, swap ? forgeMoves().filter(m => !isCardio(exDef(m.id))) : forgeMoves());
+    const hit = my ? null : theirs[0], def = hit && exDef(hit.id), gone = my && ownAll()[my.id].off, inPlan = hit && (swap ? sw.on.concat(sw.cur.id) : activeExercises().map(e => e.id)).includes(hit.id);
+    o.clash = my ? my.id : '';
+    document.getElementById('own-dup').innerHTML = my ? `
+      <div class="tip-note own-dup"><b>${gone ? 'You removed this one.' : 'You already have this one.'}</b> ${edit ? 'Pick another name.' : gone ? 'Bring it back and its history comes with it.' : 'Use it, or change the name.'}
+        ${edit ? '' : `<button class="action-btn" onclick="FORGE.${gone ? 'ownBack' : 'ownUse'}('${my.id}')">${gone ? 'Bring back' : 'Use'} ${my.name}</button>`}</div>`
+      : hit ? `
+      <div class="tip-note own-dup"><b>${hit.same ? 'FORGE has this one.' : 'FORGE has one like it.'}</b> ${isCardio(def) ? 'It\u2019s ready to log.' : 'It comes with a moving figure and form steps.'}
+        <button class="action-btn" ${inPlan ? 'disabled' : `onclick="FORGE.ownUse('${hit.id}')"`}>${inPlan ? def.name + ' is on today\u2019s list' : 'Use ' + def.name}</button></div>` : '';
+    const row = (k, label, value, eg, body, locked) => `
+      <div class="own-part" id="own-${k}">
+        <button class="pick-row own-row" ${locked ? 'disabled' : `aria-expanded="${o.open === k}" onclick="FORGE.ownOpen('${k}')"`}>
+          <span class="pick-body"><span class="pick-sub">${label}</span><span class="pick-name">${value}</span></span>
+          ${eg ? `<span class="own-eg">${eg}</span>` : ''}${locked ? '' : `<i class="ti ti-chevron-${o.open === k ? 'down' : 'right'}"></i>`}
+        </button>
+        ${!locked && o.open === k ? `<div class="own-body">${body()}</div>` : ''}
+      </div>`;
+    const chips = (k, list, on) => `<div class="own-grid">${list.map(([v, t]) => `<button class="action-btn vib-toggle${on(v) ? ' on' : ''}" aria-pressed="${!!on(v)}" onclick="FORGE.ownSet('${k}',${typeof v === 'string' ? `'${v}'` : v})">${t}</button>`).join('')}</div>`;
+    const steps = (k, label, val) => `<div class="own-step"><span class="settings-k">${label}</span><button class="reps-adj" onclick="FORGE.ownStep('${k}',-1)" aria-label="${label}, less">\u2212</button><b aria-live="polite">${val}</b><button class="reps-adj" onclick="FORGE.ownStep('${k}',1)" aria-label="${label}, more">+</button></div>`;
+    const help = t => `<div class="own-help">${t}</div>`;
+    const load = OWN_LOADS.find(l => l[0] === o.load), secs = o.way === 'time' || o.way === 'weighttime', reps = ownAim(o, km);
+    const days = FORGE_DATA.cycleDays.map(d => d.id).concat(o.days).filter((d, i, a) => dayById(d) && a.indexOf(d) === i).map(d => [d, dayById(d).name]);
+    document.getElementById('own-rows').innerHTML =
+      row('way', 'What you log', way.name, way.eg(o), () => OWN_WAYS.filter(w => !(swap && w.k === 'cardio')).map(w => `
+        <button class="pick-row own-way${w.k === o.way ? ' selected' : ''}" aria-pressed="${w.k === o.way}" onclick="FORGE.ownSet('way','${w.k}')"><span class="pick-body"><span class="pick-name">${w.name}</span><span class="own-sub">${w.use}</span></span><span class="own-eg">${w.eg(Object.assign({}, o, { long: false }))}</span></button>`).join(''), lock) +
+      (lock ? `<div class="own-lock">${COACH_TEXT.own.locked}${state.activeWorkoutLog ? ' <button class="own-copy" onclick="FORGE.ownCopy()">Log it another way as a new move</button>' : ''}</div>` : '') +
+      // Two dumbbells count double, so sets logged as one can't become the other.
+      (ownHasLoad(o.way) ? row('load', 'What you lift', load[1], '', () => chips('load', OWN_LOADS.filter(l => !lock || l[0] !== 'dumbbells'), v => v === o.load) + help(load[2]), lock && o.load === 'dumbbells') : '') +
+      (o.way === 'cardio' ? row('boxes', 'What the machine shows', cardioWhat(ownDef(o)).replace(/ \u00b7 /g, ', '), '', () => chips('boxes', OWN_BOXES, v => o.boxes[v]) + help('Time is always there. Pick as many as you want.'))
+        : row('cat', 'Main muscle', catName(o.cat) || 'Not set', '', () => chips('cat', OWN_CATS.map(k => [k, catName(k)]), v => v === o.cat)) +
+          row('each', 'Sides', OWN_EACH.find(e => e[0] === o.each)[1], '', () => chips('each', OWN_EACH, v => v === o.each) + help('One set is both sides, then you rest.')) +
+          row('aim', 'Goal', `${o.sets} \u00d7 ${reps}`, '', () => steps('sets', 'Sets', o.sets) + (ownHasFar(o.way)
+            ? steps('far', farUnit(o.long, km).name, farNum(o.far, o.long, km)) + (o.way === 'weightdist' || lock ? '' : chips('long', [false, true].map(l => [l, farUnit(l, km).name]), v => v === o.long))
+            : steps('lo', secs ? 'Seconds, from' : 'Reps, from', o.lo) + steps('hi', secs ? 'Seconds, up to' : 'Reps, up to', o.hi)))) +
+      (edit ? row('days', 'Comes up in', o.days.filter(dayById).map(d => dayById(d).name).filter((n, i, a) => a.indexOf(n) === i).join(', ') || 'Only when you add it', '', () => chips('days', days, v => o.days.includes(v)) + help('Every time you do that workout. It\u2019s last on the list until you change the order.')) +
+        row('video', 'Video link', o.video ? noteEsc(o.video.replace(/^https?:\/\/(www\.)?/, '')) : 'None', '', () => `<input type="url" class="add-search" id="own-video-in" aria-label="Video link" placeholder="Paste a link" value="${noteEsc(o.video)}" oninput="FORGE.ownVideo(this.value)">` + help('Tips opens it.')) : '');
+    if (had) { const b = [...document.querySelectorAll('#own-rows button')].find(x => x.getAttribute('onclick') === had); if (b) b.focus({ preventScroll: true }); }
+  }
+  function ownVideo(v) { state.own.video = ownLink(v); }
+  function ownNeed(text) {
+    const n = document.getElementById('own-need');
+    n.textContent = text;
+    n.hidden = false;
+    document.getElementById('own-name').focus();
+  }
+  // keep: From now on, on a new move from Add exercise.
+  function ownSave(keep) {
+    const s = state.own, name = ownClean(document.getElementById('own-name').value);
+    if (!name) { ownNeed('Give it a name first.'); return; }
+    if (s.clash) { ownNeed('You already have a move with this name.'); return; }
+    const id = s.id || 'own-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const o = ownTidy(Object.assign({}, s, { name: name, off: false }), id);
+    if (!ownPut(o)) { ownNeed('Not saved. This phone\u2019s storage is full. Free up some space, then try again.'); return; }
+    ownChanged();
+    if (s.from === 'edit') {
+      const ex = exDef(id);
+      ((state.activeWorkoutLog && state.activeWorkoutLog.exercises) || []).forEach(e => { if (e.id === id) { e.name = name; if (!e.sets.length && !e.swap) e.target = ex.reps; } });
+      if (state.workoutActive) persistWorkoutState();
+      ownDone();
+      say(`${name} saved`);
+    } else if (s.from === 'swap') pickSwap(id);
+    else ownAdd(id, keep);
+  }
+  // Back to the screen under the sheet, drawn again.
+  function ownDone() {
+    dismissPanel();
+    if (state.workoutActive && document.querySelector('.ov-head, .exercise-header')) { renderWorkoutView(); return; }
+    const main = document.getElementById('main-content'), top = main.scrollTop;
+    if (state.currentTab === 'settings') redrawSettingsInPlace(); else renderTab(state.currentTab);
+    main.scrollTop = top;
+  }
+  // A move that is there already, in place of the one on the form.
+  function ownUse(id) {
+    if (state.own.from === 'swap') { pickSwap(id); return; }
+    if (activeExercises().some(e => e.id === id)) { tell('It\u2019s on today\u2019s list already'); return; }
+    if (isOwn(id)) ownPick(id); else addExercise(id);
+  }
+  function ownBack(id) {
+    const o = ownAll()[id];
+    delete o.off;
+    ownPut(o);
+    ownChanged();
+    if (!document.getElementById('info-panel').classList.contains('open')) { ownDone(); say(`${o.name} is back`); return; }   // from Settings
+    if (state.own && state.own.from === 'swap' && document.getElementById('own-name')) { pickSwap(id); return; }
+    if (activeExercises().some(e => e.id === id)) openAddSheet(); else ownPick(id);
+  }
+  function ownCopy() {
+    const o = state.own;
+    state.own = Object.assign({}, o, { id: null, from: 'add', logged: 0, open: 'way', days: [], name: ownClean(o.name.slice(0, OWN_MAX - 2) + ' 2') });
+    ownForm();
+  }
+
+  // ----- Remove -----
+  // Off every list and every workout to come. What was logged stays where it is,
+  // so the move is only hidden; one with no sets anywhere is really deleted.
+  function ownRemove() {
+    const id = state.own.id, T = COACH_TEXT.own, o = ownAll()[id];
+    askFirst({
+      title: T.removeTitle(o.name), ok: 'Remove', body: ownLogged(id) ? T.removeBody : T.removeNew,
+      yes: () => {
+        const live = (state.activeWorkoutLog && state.activeWorkoutLog.exercises) || [], cur = live[state.currentExerciseIndex];
+        // A move it stood in for is back, today and from now on.
+        const all = Store.getSwaps();
+        Object.keys(all).forEach(d => Object.keys(all[d]).forEach(k => { if (all[d][k].id === id) delete all[d][k]; }));
+        saveSwaps(all);
+        Object.keys((Store.get('todaySwaps') || {}).days || {}).forEach(d => { const m = todaySwaps(d); Object.keys(m).forEach(k => { if (m[k].id === id) delete m[k]; }); saveToday(d, m); });
+        for (let i = live.length - 1; i >= 0; i--) {
+          const e = live[i], was = e.id === id && !e.sets.length && e.swap && exDef(e.swap.from);
+          if (e.id !== id || e.sets.length) continue;
+          if (was && !live.some(x => x.id === was.id)) live[i] = { key: e.key, id: was.id, name: was.name, target: swapBase(baseSlots(FORGE_DATA.workouts[activeDay().id]), e).reps, sets: [], completed: false, ...(e.added ? { added: true } : {}) };
+          else if (live.length > 1) live.splice(i, 1);
+        }
+        if (ownLogged(id) || live.some(e => e.id === id)) ownPut(Object.assign(o, { off: true, days: [] }));
+        else {
+          const saved = Store.getOwnMoves(), notes = Store.getNotes();
+          delete saved[id];
+          Store.set('ownMoves', saved);
+          if (notes[id]) { delete notes[id]; Store.set('notes', notes); }
+        }
+        ownChanged();
+        if (live.length) {
+          state.swapDone = null;
+          state.currentExerciseIndex = live.indexOf(cur);
+          if (state.currentExerciseIndex < 0) { state.currentExerciseIndex = 0; state.workoutPhase = 'overview'; }
+          state.currentSetIndex = live[state.currentExerciseIndex].sets.length;
+          state.editingSetIndex = null;
+          persistWorkoutState();
+        }
+        ownDone();
+        say(`${o.name} removed`);
+      }
+    });
+  }
+
+  // ----- Its page, where FORGE's own moves have Tips -----
+  function ownBest(id) { return exerciseHistory(id).sessions.reduce((b, s) => (!b || histBetter(s.top, b.top) ? s : b), null); }
+  // how: from the swap sheet, before it goes in, so there is nothing to change yet.
+  function ownPage(id, how) {
+    const o = ownAll()[id], T = COACH_TEXT.own;
+    if (!o) return `<div class="info-panel-tip" id="tip-none">${T.none}</div>`;
+    const b = o.way === 'cardio' ? null : ownBest(id), top = b ? histTopLabel(exerciseHistory(id).kind, b) : '', note = noteOf(id), here = !how && state.workoutActive;
+    const way = OWN_WAYS.find(w => w.k === o.way), load = ownHasLoad(o.way) && o.load !== 'other' ? OWN_LOADS.find(l => l[0] === o.load)[1] : '';
+    return `
+      <div class="own-plate">
+        <i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>
+        <span class="own-cap">${[catName(o.cat), load].filter(Boolean).join(' \u00b7 ') || 'Your move'}</span>
+        <span class="own-big${top.length > 11 ? ' long' : ''}">${top || (o.way === 'cardio' ? 'Cardio' : 'No sets yet')}</span>
+        <span class="own-cap">${top ? 'Your best set \u00b7 ' + histDate(b.t) : way.name}</span>
+      </div>
+      <div class="tip-note" id="own-can"><b>${T.yours}</b> ${T.missing} ${o.way === 'cardio' ? T.cardio : ['weight', 'reps', 'added'].includes(o.way) ? T.coached : T.tracked}</div>
+      ${note && !here ? `<div class="tip-note"><b>Your note:</b> ${noteEsc(note)}</div>` : ''}
+      ${here ? `<button class="action-btn own-second" onclick="FORGE.openNote()"><i class="ti ti-pin"></i> ${note ? 'Change your note' : 'Add a note on form or setup'}</button>` : ''}
+      ${o.video ? `<button class="info-panel-video-btn own-second" onclick="FORGE.ownWatch('${id}')"><i class="ti ti-player-play"></i> Watch your video</button>` : here ? `<button class="action-btn own-second" onclick="FORGE.ownEdit('${id}','video')"><i class="ti ti-player-play"></i> Add a video link</button>` : ''}
+      ${here ? `<button class="action-btn own-second" id="own-edit" onclick="FORGE.ownEdit('${id}')">Edit or remove</button>` : ''}`;
+  }
+  function ownWatch(id) { const o = ownAll()[id]; if (o && o.video) window.open(o.video, '_blank', 'noopener'); }
+
+  // ----- Settings, Plan -----
+  function ownList() {
+    const list = ownShown(), gone = ownGone();
+    const row = (o, help, button) => `
+      <div class="swap-set"><div><div class="sheet-row-name">${o.name}</div><div class="settings-help">${help}</div></div>${button}</div>`;
+    return `<span class="settings-k" id="your-moves">Your own moves</span>
+      ${list.map(o => row(o, `${ownGoal(o)}${o.days.some(dayById) ? '<br>Every ' + listWords(o.days.filter(dayById).map(d => dayById(d).name).filter((n, i, a) => a.indexOf(n) === i)) : ''}`, `<button class="skip-btn" onclick="FORGE.ownEdit('${o.id}')" aria-label="Edit ${o.name}">Edit</button>`)).join('')}
+      ${gone.map(o => row(o, 'Removed. Its sets are still in your history', `<button class="skip-btn" onclick="FORGE.ownBack('${o.id}')" aria-label="Bring back ${o.name}">Bring back</button>`)).join('')}
+      ${list.length || gone.length ? '' : `<div class="settings-help">${COACH_TEXT.own.noMoves}</div>`}`;
+  }
+
   // ===== SWAP A MOVE (v0.70, backlog 53 and 14) =====
   // From the workout screen, from a row on Home, or after a move was skipped
   // again: up to four moves that train the same thing (js/swaps.js), then Just
@@ -4759,7 +5323,7 @@
   //   just today,  forge_todaySwaps { date, days: { day id: { slot key: { id, from } } } },
   //   from Home    until that workout is finished or the day is over
   // If an update puts another move in a slot, `from` no longer fits and the swap ends.
-  const baseSlots = workout => { const l = (workout && workout.exercises) || [], k = slotKeys(l); return l.map((ex, i) => ({ key: k[i], ex: ex })); };
+  const baseSlots = workout => { const l = dayMoves(workout), k = slotKeys(l); return l.map((ex, i) => ({ key: k[i], ex: ex })); };
   const slotKeyOf = e => e.swap ? e.swap.slot : e.key;
   function swapBase(slots, e) {
     const s = !e.added && slots.find(p => p.key === e.swap.slot && p.ex.id === e.swap.from);
@@ -4821,6 +5385,8 @@
   }
   // Keeps a swap, or ends one (id = baseId). Hands back what was there, for Undo.
   function keepSwap(baseId, id) {
+    // One of the lifter's own comes off by not coming up any more. Edit puts it back.
+    if (id === null && isOwn(baseId)) { daysWith(baseId).forEach(d => ownDay(baseId, d.id, false)); return []; }
     const all = Store.getSwaps(), was = [], now = swapDay().id, today = todaySwaps(now);
     daysWith(baseId).filter(d => !id || id === baseId || !hasMove(d.id, id, baseId)).forEach(d => d.slots.forEach(s => {
       const day = all[d.id] = Object.assign({}, all[d.id]);
@@ -4877,7 +5443,8 @@
 
   function openSwap(key) {
     setSwap(key);
-    if (sw) renderSwap();
+    if (sw && !sw.live && isCardio(sw.cur)) ownEdit(sw.cur.id);   // an own cardio move: nothing stands in for it
+    else if (sw) renderSwap();
   }
   function rowKey(e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -4907,6 +5474,7 @@
   function swapLast(ex) {
     const half = halfDone(ex.id);
     if (half) return COACH_TEXT.swap.today(half.n);
+    if (ex.far) { const b = ownBest(ex.id); return b ? COACH_TEXT.own.best(b.top.x.label) : COACH_TEXT.swap.first; }
     if (ex.trackMode === 'time') { const t = getTimePreviousData(ex.id, sw.day.id, ex); return t ? COACH_TEXT.swap.last(t.display) : COACH_TEXT.swap.first; }
     const p = getPreviousExerciseData(ex.id, sw.day.id, ex);
     return p ? COACH_TEXT.swap.last(`${p.label || (isPaired(ex) ? '2\u00d7' : '') + fmtLoad(shownW(p.weight)) + ' ' + wUnit()}, ${p.detail}`) : COACH_TEXT.swap.first;
@@ -4932,11 +5500,12 @@
       <div class="info-panel-title">Swap this move</div>
       <div class="sheet-section-label swap-from">${sw.cur.name}</div>
       ${back ? swapRow(sw.base.id, T.yours, 'Go back', true) : ''}
-      <div class="order-how">${!open.length ? T.none : open.some(x => x.same) ? T.close : T.near}</div>
+      <div class="order-how">${!open.length ? (isOwn(sw.base.id) ? COACH_TEXT.own.noMatch : T.none) : open.some(x => x.same) ? T.close : T.near}</div>
       ${open.map((x, i) => swapRow(x.id, x.why, i === 0 && x.same ? 'Closest' : '', true)).join('')}
       ${taken.map(x => swapRow(x.id, '')).join('')}
       <button class="action-btn swap-all" id="swap-all" onclick="FORGE.swapAll()">All moves</button>
-      ${back || (sw.entry && sw.entry.added) ? '' : '<button class="action-btn" id="swap-off" onclick="FORGE.takeOff()">Take it off my plan</button>'}`);
+      ${back || (sw.entry && sw.entry.added) ? '' : '<button class="action-btn" id="swap-off" onclick="FORGE.takeOff()">Take it off my plan</button>'}
+      ${ownStart('Your own move', 'Not on the list? Add it.', 'swap')}`);
   }
 
   // Every move, with Add exercise's search and muscle groups, opened on the same group.
@@ -4957,7 +5526,7 @@
   function swapFind() {
     const q = document.getElementById('add-search').value.trim().toLowerCase(), cat = document.getElementById('add-cat').value;
     const hit = allAddMoves().filter(e => !isCardio(e) && e.id !== sw.cur.id && (!cat || catsOf(e).includes(cat)) && e.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
-    document.getElementById('swap-list').innerHTML = hit.map(e => swapRow(e.id, (SWAP[e.id] || [])[1] || '')).join('');
+    document.getElementById('swap-list').innerHTML = hit.map(e => swapRow(e.id, isOwn(e.id) ? 'Your own move' : (SWAP[e.id] || [])[1] || '')).join('') + (q || !hit.length ? ownStart(q ? `Add \u201c${noteEsc(ownClean(q))}\u201d as your own` : 'Your own move', 'Not on the list? Add it.', 'swap') : '');
     document.getElementById('add-empty').hidden = hit.length > 0;
   }
   function swapBack() { renderSwap(); }
@@ -4997,7 +5566,7 @@
   // What the weight box opens on, by the app's own rules on their own history.
   function swapWeight(ex) {
     const T = COACH_TEXT.swap;
-    if (ex.trackMode === 'time') return '';
+    if (ex.trackMode === 'time' || (ex.far && ex.weightMode === 'bw')) return '';
     const half = halfDone(ex.id), x = half && half.last;
     if (x) return x.form === 'bw' ? T.bodyToday(x.reps)
       : T.todayWeight((x.form === 'signed' ? `BW${x.add < 0 ? '-' : '+'}${fmtLoad(Math.abs(x.add))}` : (x.form === 'pair' ? '2\u00d7' : '') + fmtLoad(x.load)) + ' ' + wUnit());
@@ -5013,6 +5582,7 @@
   // What changes on the workout screen when the two are logged differently.
   function kindNote(ex) {
     const T = COACH_TEXT.swap, b = sw.base, hold = x => x.trackMode === 'time' || !!x.timed, each = eachOf(ex);
+    if (ex.far) return b.far ? '' : COACH_TEXT.own.measured;
     if (hold(ex) && !hold(b)) return T.timed;
     if (!hold(ex) && hold(b)) return T.counted;
     return each && !eachOf(b) ? T.oneSide(each) : !each && eachOf(b) ? T.bothSides : '';
@@ -5022,7 +5592,7 @@
     swapSheet(`
       <button class="rc-back" onclick="FORGE.pickSwap('${id}')"><i class="ti ti-chevron-left"></i> Back</button>
       <div class="info-panel-title">${ex.fullName || ex.name}</div>
-      <div id="info-figure"></div>${attachmentHTML(id)}${tipHtml(id)}`);
+      <div id="info-figure"></div>${isOwn(id) ? ownPage(id, true) : attachmentHTML(id) + tipHtml(id)}`);
     const slot = document.getElementById('info-figure'), Figs = window.ForgeFigures;
     if (!(Figs && Figs.has(id) && Figs.mount(slot, id, figOpts(sw.day, ex.fullName || ex.name)))) slot.remove();
   }
@@ -5419,9 +5989,9 @@
     (entry.exercises || []).forEach(exLog => {
       const n = (exLog.sets || []).length;
       sets += n;
-      if (!n) { if (!exLog.added) { notDone.push(exLog.name); if (!exLog.skipped) missed++; } return; }
+      if (!n) { if (!exLog.added) { notDone.push(nameNow(exLog)); if (!exLog.skipped) missed++; } return; }
       const ex = exDef(exLog.id);
-      const row = { name: exLog.name, added: !!exLog.added, now: '', last: '', dir: '', delta: '', pr: false, swap: !!exLog.swap, cut: !!exLog.cut };
+      const row = { name: nameNow(exLog), added: !!exLog.added, now: '', last: '', dir: '', delta: '', pr: false, swap: !!exLog.swap, cut: !!exLog.cut };
       rows.push(row);
       if (isCardio(ex)) { row.now = String(showSet(exLog.sets[0], ex) || ''); return; }
 
@@ -5449,10 +6019,10 @@
         if (g && g.dir === 'up' && realBest) {
           const was = histTopLabel(h.kind, best);
           // Assisted and added-weight moves say it in words: "10 lb less assist".
-          const gain = h.kind === 'added'
+          const gain = h.kind === 'added' || h.kind === 'far'
             ? `${g.long.replace(/^\u2191 /, '').replace(/ since .*$/, '')}, was ${was}`
             : `${g.short.replace(/^\u2191 /, '+')} over ${was}`;
-          prRows.push({ name: exLog.name, now: row.now, gain: gain });
+          prRows.push({ name: nameNow(exLog), now: row.now, gain: gain });
         }
       }
       // v0.61.8: the plain half of a move that keeps two records.
@@ -5461,7 +6031,7 @@
         prs++;
         row.pr = true;
         if (!isPlainSet(cur.top.x)) row.now += ', ' + plain.now;
-        prRows.push({ name: exLog.name, now: plain.now, gain: plain.gain });
+        prRows.push({ name: nameNow(exLog), now: plain.now, gain: plain.gain });
       }
       // v0.70: a move left halfway for another isn't held against its last time,
       // and next time isn't held against the half that was done.
@@ -5472,9 +6042,9 @@
       const prev = like.filter(x => x.dayId === entry.dayId).pop() || like[like.length - 1];
       if (!prev) { row.last = !before.length ? 'first log' : whole.length ? `first ${atReps(cur.ran)}` : ''; return; }
       row.last = 'last ' + histTopLabel(h.kind, prev);
-      const d = histDelta(h, metric, prev, cur);
+      const far = h.kind === 'far', d = histDelta(h, far ? 'load' : metric, prev, cur);
       row.dir = d.dir;
-      row.delta = d.short + (metric === 'volume' && d.dir !== 'flat' ? ' vol' : '');
+      row.delta = d.short + (metric === 'volume' && !far && d.dir !== 'flat' ? ' vol' : '');
       if (d.dir === 'up') up++; else if (d.dir === 'down') down++; else level++;
       if (weighted) { loadCmpNow += cur.vol; loadCmpThen += prev.vol; }
     });
@@ -5956,6 +6526,7 @@
   // produced a phantom "252 lb" pike push-up. They are scored on reps instead.
   function prModeOf(ex) {
     if (!ex) return 'weight';
+    if (ex.far) return 'far';
     if (ex.trackMode === 'time') return 'time';
     if (ex.weightMode === 'bw') return 'reps';
     return 'weight';
@@ -6271,6 +6842,7 @@
   function recBetter(a, b) {
     if (!a) return false;
     if (!b) return true;
+    if (a.mode === 'far') return farBetter(a, b);
     if (a.mode === 'time') return (a.bestTime || 0) > (b.bestTime || 0);
     if (a.mode === 'reps') return (a.bestReps || 0) > (b.bestReps || 0);
     const da = addedLoad(a), db = addedLoad(b);
@@ -6283,6 +6855,7 @@
   // the set is saved. null = this set can't be a record for this move.
   function recordOfSet(set, ex, mode) {
     if (!set || set.cardio || angleOf(set)) return null;   // v0.57.2: incline and decline are never a record
+    if (mode === 'far' || set.far) return mode === 'far' ? farRecord(set, ex) : null;
     // Stored lb whatever the units setting (v0.48; readSet gave a record kg
     // numbers when rebuilt on kg).
     const x = readSetLb(set);
@@ -6401,6 +6974,7 @@
   // second one says you dipped two plates of external load.
   function prSetDisplay(pr) {
     if (!pr) return '';
+    if (pr.mode === 'far') return farLabel(pr);
     if (pr.mode === 'reps') return `BW \u00d7 ${pr.bestReps}`;
     const raw = (pr.entered !== undefined && pr.entered !== null) ? pr.entered : pr.weight;
     const shown = isKg() && typeof raw === 'number' ? fmtLoad(shownW(raw)) : raw;
@@ -6589,7 +7163,7 @@
   // Seconds, "to failure" and "max" have no range: null.
   function repRange(reps) {
     const t = String(reps == null ? '' : reps);
-    if (/fail|max|\ds\b|sec/i.test(t)) return null;
+    if (/fail|max|\ds\b|sec/i.test(t) || farGoal(t)) return null;
     let m = /(\d+)\s*[-\u2013]\s*(\d+)/.exec(t);
     if (m) return { lo: +m[1], hi: Math.max(+m[1], +m[2]) };
     m = /(\d+)/.exec(t);
@@ -6986,7 +7560,7 @@
   // Holds, carries and "to failure" moves have no range: the same target, or none.
   function ranSameReps(ex, exLog) {
     const range = repRange(ex.reps);
-    if (!range) return !exLog.target || exLog.target === ex.reps;
+    if (!range) return !exLog.target || exLog.target === ex.reps || (!!farGoal(ex.reps) && repsName(exLog.target) === repsName(ex.reps));
     const was = repRange(exLog.target);
     if (was) return was.lo === range.lo && was.hi === range.hi;
     return ['', 'incline', 'decline'].some(a => {
@@ -7102,6 +7676,7 @@
   function readSet(set) {
     const r = readSetLb(set);
     if (!isKg() || r.form === 'time') return r;
+    if (r.form === 'far') return Object.assign({}, r, { load: r.load === null ? null : shownW(r.load) });   // its label is in kg already
     // kg (v0.45): the same set, every load converted and the text rebuilt.
     // The reps part of the text is kept exactly as it was logged.
     let i = r.label.indexOf(' × ', r.form === 'pair' ? 2 : 0);
@@ -7132,6 +7707,7 @@
     return r;
   }
   function readSetLbRaw(set) {
+    if (set.far) return { form: 'far', far: set.far, long: !!set.long, secs: set.secs || 0, load: typeof set.entered === 'number' ? set.entered : null, reps: 0, w: Number(set.weight) || 0, label: farLabel(set) };
     const d = String(set.display || '');
     const reps = parseInt(set.reps) || 0;
     const w = Number(set.weight) || 0;
@@ -7149,6 +7725,7 @@
 
   function historyKind(ex, raw) {
     const any = form => raw.some(s => s.sets.some(x => x.form === form));
+    if (any('far') || (ex && ex.far)) return 'far';
     if ((ex && ex.trackMode === 'time') || (!ex && any('time'))) return 'time';
     if (raw.some(s => s.sets.some(x => x.timed))) return 'carry';   // v0.52: timed sets; old rep-logged carries read as before
     if (any('signed') || (ex && (ex.weightMode === 'bw-plus' || ex.weightMode === 'bw-minus'))) return 'added';
@@ -7159,6 +7736,7 @@
   // The number a set ranks by, or null when the set doesn't belong on this
   // scale (a Free-mode set inside a BW- history, say).
   function histScore(kind, x) {
+    if (kind === 'far') return !x.far ? null : x.load !== null ? x.load : r2(x.far / farUnit(x.long, kmOn()).m);   // the same distance ranks by time, faster first
     if (kind === 'time') return x.form === 'time' ? x.secs : null;
     if (kind === 'reps') return x.reps;
     if (kind === 'added') return (x.form === 'signed' || x.form === 'bw') ? x.add : null;
@@ -7172,6 +7750,7 @@
   // reps for bodyweight moves, total seconds for holds.
   function histVolume(kind, sets) {
     return sets.reduce((sum, x) => {
+      if (kind === 'far') return sum + (x.far || 0) / farUnit(x.long, kmOn()).m;
       if (kind === 'time') return sum + (x.secs || 0);
       if (kind === 'carry') return sum + (x.timed ? x.secs : 0);   // total time under load
       if (kind === 'reps') return sum + x.reps;
@@ -7193,7 +7772,7 @@
       [].concat(logs[dayId] || []).forEach(entry => {
         const exLog = (entry.exercises || []).find(e => e && e.id === id);
         if (!exLog || !Array.isArray(exLog.sets)) return;
-        const sets = exLog.sets.map(readSet).filter(x => x.reps > 0 || (x.timed && x.secs > 0));
+        const sets = exLog.sets.map(readSet).filter(x => x.reps > 0 || x.far > 0 || (x.timed && x.secs > 0));
         if (!sets.length) return;
         const iso = entry.completedAt || entry.date;
         const t = Date.parse(iso);
@@ -7215,7 +7794,7 @@
       sets.forEach(x => {
         const score = histScore(kind, x);
         if (score === null) return;
-        const cand = { score: score, reps: x.timed ? x.secs : x.reps, x: x };
+        const cand = { score: score, reps: x.far ? (x.load !== null ? x.far : -x.secs) : x.timed ? x.secs : x.reps, x: x };
         if (!top || histBetter(cand, top)) top = cand;
       });
       return top;
@@ -7238,7 +7817,7 @@
         const score = histScore(kind, x);
         if (score === null) return;
         // A carry at the same load ranks by time (v0.52).
-        const cand = { score: score, reps: x.timed ? x.secs : x.reps, x: x };
+        const cand = { score: score, reps: x.far ? (x.load !== null ? x.far : -x.secs) : x.timed ? x.secs : x.reps, x: x };
         if (!top || histBetter(cand, top)) top = cand;
       });
       if (!top) return;
@@ -7246,7 +7825,7 @@
       if (best === null || histBetter(top, best)) best = top;
       const day = dayById(s.dayId);
       sessions.push(Object.assign(s, {
-        top: top, isPR: isPR, vol: Math.round(histVolume(kind, full)),
+        top: top, isPR: isPR, vol: kind === 'far' && top.x.long ? r2(histVolume(kind, full)) : Math.round(histVolume(kind, full)),
         tone: HIST_TONE[toneClass(day || { type: 'power' })],
         dayName: day ? day.name : s.dayId
       }));
@@ -7265,7 +7844,8 @@
   //
   // The reps a session ran, as one name: '5', '8-12', 'to failure', '30-60s'.
   function repsName(reps) {
-    const r = repRange(reps);
+    const r = repRange(reps), far = farGoal(reps);
+    if (far) return farText(far.m, far.long);   // "40 yd" and "37 m" are one goal in two units
     return r ? (r.lo === r.hi ? String(r.lo) : r.lo + '-' + r.hi) : bareReps({ reps: reps == null ? '' : reps }).trim().toLowerCase();
   }
   // Names every session. The logged target says it. Logs from before v0.52 have
@@ -7304,7 +7884,8 @@
     return `${HIST_MON[d.getMonth()]} ${d.getDate()}`;
   }
 
-  function histVolLabel(kind, v) {
+  function histVolLabel(kind, v, long) {
+    if (kind === 'far') return v + ' ' + farUnit(long, kmOn()).u;
     if (kind === 'time' || kind === 'carry') return v + 's';
     if (kind === 'reps') return String(v);
     return v.toLocaleString('en-US');
@@ -7313,6 +7894,7 @@
   // Change from session a to session b. long reads in the sheet, short fits
   // the Trend card. dir is up / down / flat.
   function histDelta(h, metric, a, b) {
+    if (h.kind === 'far') return farDelta(h, metric, a, b);
     const since = ' since ' + histDate(a.t);
     const out = (dir, long, short) => ({ dir: dir, long: long, short: short });
     if (metric === 'volume') {
@@ -7495,8 +8077,8 @@
     const seg = (items, cur, fn) => items.map(([id, label]) =>
       `<button class="hist-seg-btn${id === cur ? ' active' : ''}" aria-pressed="${id === cur}" onclick="FORGE.${fn}('${id}')">${label}</button>`).join('');
 
-    const loadUnit = h.kind === 'time' ? 'longest hold' : h.kind === 'reps' ? 'best set' : h.paired ? 'top set · per hand' : 'top set';
-    const volUnit = h.kind === 'time' || h.kind === 'carry' ? 'total time' : h.kind === 'reps' ? 'total reps' : h.paired ? `${wUnit()} moved · both hands` : `${wUnit()} moved`;
+    const loadUnit = h.kind === 'far' ? 'best set' : h.kind === 'time' ? 'longest hold' : h.kind === 'reps' ? 'best set' : h.paired ? 'top set · per hand' : 'top set';
+    const volUnit = h.kind === 'far' ? 'in all' : h.kind === 'time' || h.kind === 'carry' ? 'total time' : h.kind === 'reps' ? 'total reps' : h.paired ? `${wUnit()} moved · both hands` : `${wUnit()} moved`;
 
     let readout = '';
     if (sel) {
@@ -7506,7 +8088,7 @@
       const delta = like.length >= 2 ? histDelta(h, metric, like[0], like[like.length - 1]) : null;
       readout = `
         <div class="hist-readout">
-          <div class="hist-big"><span>${metric === 'volume' ? histVolLabel(h.kind, sel.vol) : histTopLabel(h.kind, sel)}</span><small>${metric === 'volume' ? volUnit : loadUnit}</small></div>
+          <div class="hist-big"><span>${metric === 'volume' ? histVolLabel(h.kind, sel.vol, sel.top.x.long) : histTopLabel(h.kind, sel)}</span><small>${metric === 'volume' ? volUnit : loadUnit}</small></div>
           <div class="hist-meta">${histDate(sel.t)} · ${sel.dayName} · ${sel.sets.length} set${sel.sets.length === 1 ? '' : 's'}</div>
           <div class="hist-delta ${sel.incline ? '' : delta ? delta.dir : ''}">${sel.incline ? `On ${sel.top.x.angle === 'decline' ? 'a decline' : 'an incline'}: not on the chart or in records` : delta ? at + delta.long : at ? at + 'one session, nothing to compare yet' : 'One session in this range'}</div>
         </div>`;
@@ -7539,7 +8121,7 @@
         <span class="hist-row-date">${histDate(s.t)}</span>
         <span class="hist-row-code" style="color:${s.tone.replace('-line', '-ink')}">${s.dayName}</span>
         <span class="hist-row-top">${histTopLabel(h.kind, s)}</span>
-        <span class="hist-row-vol">${histVolLabel(h.kind, s.vol)}</span>
+        <span class="hist-row-vol">${histVolLabel(h.kind, s.vol, s.top.x.long)}</span>
       </button>`).join('');
 
     panel.classList.remove('power', 'hypertrophy', 'calisthenics', 'core', 'kettlebell');
@@ -7550,7 +8132,7 @@
           ${recTxt ? `<div class="hist-record">${recTxt}</div>` : ''}
         </div>
         <div class="hist-controls">
-          <div class="hist-seg" role="group" aria-label="Measure">${seg([['load', h.kind === 'time' ? 'Best' : h.kind === 'reps' ? 'Reps' : 'Load'], ['volume', 'Volume']], metric, 'histMetric')}</div>
+          <div class="hist-seg" role="group" aria-label="Measure">${seg([['load', h.kind === 'time' || h.kind === 'far' ? 'Best' : h.kind === 'reps' ? 'Reps' : 'Load'], ['volume', h.kind === 'far' ? 'Distance' : 'Volume']], metric, 'histMetric')}</div>
           <div class="hist-seg hist-range" role="group" aria-label="Range">${seg([['3m', '3M'], ['6m', '6M'], ['all', 'All']], range, 'histRange')}</div>
         </div>
         ${readout}
@@ -7558,9 +8140,10 @@
         ${note ? `<div class="hist-note">${note}</div>` : ''}
         ${sel ? `<div class="hist-sets"><div class="hist-label">Sets · ${histDate(sel.t)}</div><div class="hist-pills">${pills}</div></div>` : ''}
         ${rows ? `<div class="hist-list">
-          <div class="sheet-section-label hist-list-head"><span>Sessions</span><span>${h.kind === 'time' || h.kind === 'reps' ? 'Best · total' : h.kind === 'carry' ? 'Top set · time' : 'Top set · vol'}</span></div>
+          <div class="sheet-section-label hist-list-head"><span>Sessions</span><span>${h.kind === 'time' || h.kind === 'reps' || h.kind === 'far' ? 'Best · total' : h.kind === 'carry' ? 'Top set · time' : 'Top set · vol'}</span></div>
           ${rows}
         </div>` : ''}
+        ${(o => (o && !o.off ? `<button class="action-btn own-second" id="hist-edit" onclick="FORGE.ownEdit('${o.id}')">Edit this move</button>` : ''))(isOwn(h.id) && ownAll()[h.id])}
       </div>`;
   }
 
@@ -8343,6 +8926,7 @@
     prev = prev || {};
     const cur = recIn(Store.getPRs()[ex.id], prev.mode) || Store.getPRs()[ex.id] || {};
     const unit = wUnit();
+    if (cur.mode === 'far') return { num: prSetDisplay(cur), delta: '<b>' + farGain(cur, prev) + '</b> over ' + prSetDisplay(prev) };
     if (cur.mode === 'time') {
       return { num: cur.bestTime + 's',
         delta: '<b>+' + (cur.bestTime - (prev.bestTime || 0)) + 's</b> over ' + (prev.bestTime || 0) + 's' };
@@ -8640,9 +9224,9 @@
       <div class="info-panel-title">${ex.fullName || ex.name}</div>
       <div id="info-figure"></div>
       ${attachmentHTML(ex.id)}
-      ${tipHtml(ex.id)}
+      ${isOwn(ex.id) ? ownPage(ex.id) : tipHtml(ex.id)}
       ${(ex.isFinisher || ex.isPrimer) && ex.finisherProgression ? `<div style="font-size:var(--t14);color:var(--amber-ink);margin-bottom:12px;" class="tip-role">${roleTag(ex)} ${ex.finisherProgression}</div>` : ''}
-      ${ex.video ? `<button class="info-panel-video-btn" onclick="window.open('${ex.video}', '_blank')">
+      ${ex.video && !isOwn(ex.id) ? `<button class="info-panel-video-btn" onclick="window.open('${ex.video}', '_blank')">
         <i class="ti ti-player-play"></i> Watch demo video
       </button>` : ''}
     `;
@@ -8832,7 +9416,7 @@
         detail += `
           <div class="detail-exercise">
             <div class="detail-exercise-header">
-              <span class="detail-exercise-name">${ex.name}</span>
+              <span class="detail-exercise-name">${nameNow(ex)}</span>
             </div>
             <div class="detail-sets">
               ${ex.sets.map((set, si) => `
@@ -8903,6 +9487,8 @@
     const byTime   = all.filter(p => p.mode === 'time' || p.isTime)
                         .sort((x, y) => (y.bestTime || 0) - (x.bestTime || 0));
 
+    const byFar    = all.filter(p => p.mode === 'far').sort((x, y) => (farBetter(x, y) ? -1 : 1));
+
     // Every row opens that move's history sheet (v0.29), with a small trend
     // line of its recent sessions beside the record.
     const row = (pr, value, sub) => `
@@ -8940,6 +9526,12 @@
       ${section('Time', byTime, pr => row(
         pr,
         `${pr.bestTime}s`,
+        new Date(pr.date).toLocaleDateString()
+      ))}
+
+      ${section('Distance', byFar, pr => row(
+        pr,
+        prSetDisplay(pr),
         new Date(pr.date).toLocaleDateString()
       ))}
 
@@ -9042,7 +9634,7 @@
           <div class="settings-help">Puts back what was on the phone before you restored on ${histDate(Date.parse(undo.takenAt))}.${undo.unfinished ? '' : ' It goes away once you finish a workout.'}</div>` : ''}
           <details class="set-more"${state.setMore ? ' open' : ''} ontoggle="FORGE.setMore(this.open)">
             <summary>What's in a backup <i class="ti ti-chevron-down"></i></summary>
-            <div class="settings-help">Your workouts and sets, records, calendar, exercise notes, the order of your workouts, exercises you swapped, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
+            <div class="settings-help">Your workouts and sets, records, calendar, exercise notes, the order of your workouts, exercises you swapped, moves you added, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
           </details>
         </div>
         ${folder('you', `
@@ -9059,7 +9651,8 @@
           ${preset ? `<span class="settings-k">Goal</span>
           <div class="settings-next">${repsLabel(p, c.goal)}</div>` : ''}
           <button class="action-btn" onclick="FORGE.openProgramSheet()"><i class="ti ti-barbell"></i> Change program</button>
-          ${swapsList()}`)}
+          ${swapsList()}
+          ${ownList()}`)}
         ${folder('look', `
           <span class="settings-k">View</span>
           <span class="fig-pick theme-pick" id="view-pick">${VIEWS.map(([k, name]) => pickBtn(viewSetting() === k, `FORGE.setView('${k}')`, name)).join('')}</span>
@@ -9239,7 +9832,8 @@
       completedDays: Store.getCompletedDays(),
       notes: Store.getNotes(),
       dayOrder: Store.getDayOrder(),
-      swaps: Store.getSwaps()
+      swaps: Store.getSwaps(),
+      ownMoves: Store.getOwnMoves()
     };
     // v0.52: anything FORGE couldn't read and set aside goes along, untouched.
     const aside = {};
@@ -9352,6 +9946,7 @@
         if (data.notes && (Object.keys(data.notes).length || Object.keys(Store.getNotes()).length)) parts.push('exercise notes');
         if (data.dayOrder && (Object.keys(data.dayOrder).length || Object.keys(Store.getDayOrder()).length)) parts.push('workout order');
         if (data.swaps && (Object.keys(data.swaps).length || Object.keys(Store.getSwaps()).length)) parts.push('swapped exercises');
+        if (data.ownMoves && (Object.keys(data.ownMoves).length || Object.keys(Store.getOwnMoves()).length)) parts.push('your own moves');
 
         askFirst({
           title: 'Restore from backup?', ok: 'Restore',
@@ -9390,6 +9985,12 @@
     }
     if (data.dayOrder) ok.push(Store.set('dayOrder', data.dayOrder));   // v0.66; an older backup has none, so this phone's stays
     if (data.swaps) ok.push(Store.set('swaps', data.swaps));   // v0.70: the same
+    // Checked one by one, so nothing in a file can end up on screen as markup.
+    if (data.ownMoves) {
+      const mine = {};
+      Object.keys(data.ownMoves).forEach(id => { const o = ownTidy(data.ownMoves[id], id); if (o) mine[id] = Object.assign({}, data.ownMoves[id], o); });
+      ok.push(Store.set('ownMoves', mine));
+    }
     if (Store.get('todaySwaps')) Store.remove('todaySwaps');
     if (data.settings) {
       // A backup from before v0.43 has no program or figure: keep this phone's.
@@ -9417,7 +10018,8 @@
     migrateSizeShift();   // a backup from before v0.33 carries the old size names
     state.workoutSize = Store.getSettings().workoutSize || 'normal';
     stampLegacyProgram();
-    applyProgram(Store.getSettings().program);
+    useProgram(Store.getSettings().program);
+    ownHeal();
     state.pickedDayId = null;
     const healed = dropEmptySets();   // v0.61.1: a damaged phone's backup carries the damage
     migrateCompletedDays(); // imported backups may contain old poisoned entries
@@ -9464,13 +10066,14 @@
     if (data.notes != null && (!isObj(data.notes) || Object.values(data.notes).some(t => typeof t !== 'string'))) return 'the exercise notes are damaged';
     if (data.dayOrder != null && (!isObj(data.dayOrder) || Object.values(data.dayOrder).some(o => !Array.isArray(o) || o.some(k => typeof k !== 'string')))) return 'the workout order is damaged';
     if (data.swaps != null && (!isObj(data.swaps) || Object.values(data.swaps).some(d => !isObj(d) || Object.values(d).some(x => !isObj(x) || typeof x.from !== 'string' || (x.id !== null && typeof x.id !== 'string'))))) return 'the swapped exercises are damaged';
+    if (data.ownMoves != null && (!isObj(data.ownMoves) || Object.values(data.ownMoves).some(o => !isObj(o) || typeof o.name !== 'string'))) return 'your own moves are damaged';
     if (data.completedDays != null) {
       if (!Array.isArray(data.completedDays) || data.completedDays.some(c => !isObj(c) || typeof c.date !== 'string')) return 'the calendar is damaged';
     }
     return '';
   }
 
-  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder', 'swaps'];
+  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder', 'swaps', 'ownMoves'];
   // The parts exactly as stored (null where the phone has none).
   function snapshotData() {
     const out = { takenAt: new Date().toISOString() };
@@ -9490,7 +10093,7 @@
     state.distUnit = s.distUnit === 'km' ? 'km' : 'mi';
     state.workoutSize = s.workoutSize || 'normal';
     applyTheme();
-    applyProgram(s.program);
+    useProgram(s.program);
     state.pickedDayId = null;
     applyBwModes();
     refreshCycle();
@@ -9527,6 +10130,7 @@
           });
         }
         if (!putBack(snap)) { tell('The phone is too full to put everything back', 'Free up some space and try again.'); renderTab('settings'); return; }
+        ownHeal();   // one that came in since, with sets that stay
         if (since.length) { migrateCompletedDays(); rebuildRecords(since, true); refreshCycle(); }
         Store.remove('preRestore');
         tell('Done', 'FORGE is back to how it was before the restore.');
@@ -9598,7 +10202,7 @@
   function clearData() {
     // Two questions, one after the other, each with its own tap.
     askFirst({
-      title: 'Erase everything and start over?', body: 'This deletes all your workouts, records, exercise notes and settings.', ok: 'Erase everything',
+      title: 'Erase everything and start over?', body: 'This deletes all your workouts, records, exercise notes, moves you added and settings.', ok: 'Erase everything',
       first: { label: 'Back up first', run: exportData },   // v0.67: saves a backup and erases nothing
       yes: () => askFirst({ title: 'Really?', body: 'This cannot be undone.', ok: 'Yes, delete it all', yes: () => {
         const open = liveWorkout() && state.workoutStartTime;
@@ -9611,7 +10215,7 @@
         state.weightUnit = fresh.weightUnit;
         state.distUnit = 'mi';
         state.workoutSize = fresh.workoutSize;
-        applyProgram(null);
+        useProgram(null);
         applyBwModes();
         applyTheme();
         state.pickedDayId = null;
@@ -9694,6 +10298,7 @@
     exportData,
     openLegal,
     openNote, saveNote,
+    ownNew, ownEdit, ownTyped, ownOpen, ownSet, ownStep, ownVideo, ownSave, ownPick, ownAdd, ownUse, ownBack, ownCopy, ownRemove, ownWatch, adjFar,
     openSwap, rowKey, pickSwap, doSwap, undoSwap, swapAll, swapFind, swapBack, swapHow, takeOff, skipAnswer, putBackSwap,
     clearData,
     clearToday,

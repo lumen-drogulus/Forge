@@ -63,6 +63,25 @@ const COACH_TEXT = {
     }
   },
 
+  // ----- Your own moves: what FORGE can and can\u2019t do for one -----
+  own: {
+    yours: 'This one is yours.',
+    missing: 'FORGE has no figure or form steps for it.',
+    coached: 'It still keeps your last time, best set and history, tells you when to go up or ease off, and times your rest.',
+    tracked: 'It still keeps your last time, best set and history, and times your rest. It won\u2019t tell you when to go up on this one.',
+    cardio: 'It keeps your last entry and fills it in next time. Cardio has no records or chart.',
+    none: 'You deleted this move. What you log today is still saved.',
+    noMatch: 'You made this one, so FORGE can\u2019t match it to another. Pick any move.',
+    measured: 'This one goes by distance, not reps.',
+    best: (what) => `Your best set: <span class="nb">${what}</span>`,
+    keep: (day) => `From now on means every ${day}. You can undo it in Settings, under Plan.`,
+    locked: 'You\u2019ve logged it this way, so this part stays and your numbers keep their meaning.',
+    removeTitle: (name) => `Remove ${name}?`,
+    removeBody: 'It leaves your lists and your workouts. Every set you logged stays in your history and records, and you can bring it back from Add exercise.',
+    removeNew: 'You haven\u2019t logged it yet, so nothing is lost.',
+    noMoves: 'None yet. Tap Add exercise during a workout to make one.'
+  },
+
   // ----- 1. Welcome back: on opening the app after time away -----
   welcome: {
     tag: 'Welcome back',
