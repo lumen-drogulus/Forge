@@ -177,7 +177,7 @@ test('3: a change to the app comes with a new cache version', async () => {
 test('3: in the browser: opens on a stalled network, and a deploy shows on the second open or on coming back', async ({ page }) => {
   test.setTimeout(120000);
   // The repo folder as it is, or as the next release would be.
-  let next = 0, mixed = false, stalled = false, held = [];
+  let next = 0, mixed = false, sentOld = 0, stalled = false, held = [];
   const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
   const answer = (req, res) => {
     const p = req.url.split('?')[0].replace(/\/$/, '/index.html');
@@ -187,6 +187,7 @@ test('3: in the browser: opens on a stalled network, and a deploy shows on the s
     if (next && p === '/sw.js') body = swOf(NOW + next).replace(`'${APP}'`, `'v9.${next}'`);
     if (next && p === '/index.html') body = INDEX.split(`?v=${NOW}"`).join(`?v=${NOW + next}"`);
     if (next && p === '/js/app.js') body = body.toString().replace(/APP_VERSION = '[^']+'/, `APP_VERSION = 'v9.${mixed ? next - 1 : next}'`);
+    if (mixed && p === '/js/app.js') sentOld++;
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'max-age=600' });
     res.end(body);
   };
@@ -247,7 +248,10 @@ test('3: in the browser: opens on a stalled network, and a deploy shows on the s
     // A release that arrives with an old app.js is refused, whole. FORGE stays as it is.
     next = 2; mixed = true;
     await comeBack();
-    await page.waitForTimeout(3000);
+    // Until the phone has got the old file and turned the release down. A slow machine
+    // took over 3 seconds: the next look then fell into this one, and nothing asked again.
+    await expect.poll(() => sentOld, { timeout: 20000 }).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r.installing || r.waiting); }), { timeout: 20000 }).toBe(false);
     expect(await pageNow()).toBe(String(NOW + 1));
     mixed = false;
 
