@@ -13,6 +13,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const APP = /APP_VERSION = '([^']+)'/.exec(SW)[1];   // what app.js must say it is (v0.70.4)
 const NOW = Number(/CACHE_VERSION = 'v(\d+)'/.exec(SW)[1]);
 const BASE = 'https://forge.test/Forge/';
 
@@ -33,7 +34,10 @@ function worker(source, stores, files, net) {
     const m = stores[name] = stores[name] || new Map();
     return {
       put: async (r, res) => { m.set(abs(r), await res.text()); },
-      match: async r => (m.has(abs(r)) ? new Response(m.get(abs(r))) : undefined),
+      match: async (r, o) => {
+        const hit = [...m.keys()].find(k => (o && o.ignoreSearch ? bare(k) === bare(abs(r)) : k === abs(r)));
+        return hit ? new Response(m.get(hit)) : undefined;
+      },
       addAll: async list => {
         const got = await Promise.all(list.map(async r => [abs(r), await fetchIt(r)]));
         if (got.some(([, res]) => !res.ok)) throw new TypeError('addAll');
@@ -65,7 +69,7 @@ function worker(source, stores, files, net) {
 }
 // Every file of a release, each saying which release it is from.
 const listed = [...SW.slice(SW.indexOf('ASSETS = ['), SW.indexOf('];')).matchAll(/'\.\/([^']*)'/g)].map(m => m[1]);
-const release = n => Object.fromEntries(listed.map(f => [f, `${f || 'index.html'} of ${n}`]).concat(['', 'index.html'].map(f => [f, `page of ${n} <script src="js/app.js?v=${n}">`])));
+const release = n => Object.fromEntries(listed.map(f => [f, `${f || 'index.html'} of ${n}`]).concat(['', 'index.html'].map(f => [f, `page of ${n} <script src="js/app.js?v=${n}">`]), [['js/app.js', `js/app.js of ${n}, APP_VERSION = '${APP}'`]]));
 const swOf = n => SW.replace(`'v${NOW}'`, `'v${n}'`);
 
 test('3: with a saved copy, a stalled or dead network never holds the app up', async () => {
@@ -77,7 +81,7 @@ test('3: with a saved copy, a stalled or dead network never holds the app up', a
     expect(await w.get('index.html', 'navigate')).toContain(`page of ${NOW}`);
     expect(await w.get('', 'navigate')).toContain(`page of ${NOW}`);
     expect(await w.get('index.html?sandbox', 'navigate')).toContain(`page of ${NOW}`);
-    expect(await w.get(`js/app.js?v=${NOW}`)).toBe(`js/app.js of ${NOW}`);
+    expect(await w.get(`js/app.js?v=${NOW}`)).toContain(`js/app.js of ${NOW},`);
     expect(await w.get(`css/styles.css?v=${NOW}`)).toBe(`css/styles.css of ${NOW}`);
     expect(await w.get('manifest.json')).toBe(`manifest.json of ${NOW}`);
   }
@@ -113,6 +117,29 @@ test("3: a release installs past the browser's cache, and not from another relea
   expect(good.asked.every(a => a.cache === 'reload')).toBe(true);
   const stale = worker(SW, {}, release(NOW - 1), net);
   await expect(stale.install()).rejects.toThrow('another release');
+  // v0.70.4: code is asked for by release number too, past any copy kept on the way.
+  const code = good.asked.filter(a => /\.(js|css)(\?|$)/.test(a.url));
+  expect(code.length).toBe(listed.filter(f => /\.(js|css)$/.test(f)).length);
+  expect(code.every(a => a.url.endsWith('?v=' + NOW))).toBe(true);
+});
+
+// v0.70.4: the page was the only file checked, so one old app.js was saved for the whole release.
+test('3: a release with an old app.js is not saved, and the next try takes the right one', async () => {
+  const net = { is: 'up' }, stores = {}, files = release(NOW);
+  files['js/app.js'] = "js/app.js of before, APP_VERSION = 'v0.1'";
+  const w = worker(SW, stores, files, net);
+  await expect(w.install()).rejects.toThrow('app.js is from another release');
+  files['js/app.js'] = release(NOW)['js/app.js'];
+  const again = worker(SW, stores, files, net);
+  await again.install();
+  await again.activate();
+  net.is = 'down';
+  expect(await again.get(`js/app.js?v=${NOW}`)).toContain(`js/app.js of ${NOW},`);
+});
+
+// If these two differ no phone can take the release, so this must never be skipped.
+test('3: app.js says it is the release sw.js expects', async () => {
+  expect(fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8'), 'bump APP_VERSION in app.js and in sw.js together').toContain(`APP_VERSION = '${APP}'`);
 });
 
 test('3: a phone that cleared the saved copy opens from the network and saves it again', async () => {
@@ -121,9 +148,9 @@ test('3: a phone that cleared the saved copy opens from the network and saves it
   await w.install();
   Object.keys(stores).forEach(k => delete stores[k]);
   expect(await w.get('index.html', 'navigate')).toContain(`page of ${NOW}`);
-  expect(await w.get(`js/app.js?v=${NOW}`)).toBe(`js/app.js of ${NOW}`);
+  expect(await w.get(`js/app.js?v=${NOW}`)).toContain(`js/app.js of ${NOW},`);
   net.is = 'down';
-  expect(await w.get(`js/app.js?v=${NOW}`)).toBe(`js/app.js of ${NOW}`);
+  expect(await w.get(`js/app.js?v=${NOW}`)).toContain(`js/app.js of ${NOW},`);
   expect(await w.get('seed.html', 'navigate')).toBe('left to the browser');
 });
 
@@ -147,19 +174,19 @@ test('3: a change to the app comes with a new cache version', async () => {
   if (changed) expect(NOW, 'these changed: ' + changed.split('\n').join(', ')).toBeGreaterThan(before);
 });
 
-test('3: in the browser: opens on a stalled network, and a deploy shows on the second open', async ({ page }) => {
-  test.setTimeout(90000);
+test('3: in the browser: opens on a stalled network, and a deploy shows on the second open or on coming back', async ({ page }) => {
+  test.setTimeout(120000);
   // The repo folder as it is, or as the next release would be.
-  let next = false, stalled = false, held = [];
+  let next = 0, mixed = false, stalled = false, held = [];
   const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
   const answer = (req, res) => {
     const p = req.url.split('?')[0].replace(/\/$/, '/index.html');
     const file = path.join(ROOT, path.normalize(p));
     if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
     let body = fs.readFileSync(file);
-    if (next && p === '/sw.js') body = swOf(NOW + 1);
-    if (next && p === '/index.html') body = INDEX.split(`?v=${NOW}"`).join(`?v=${NOW + 1}"`);
-    if (next && p === '/js/app.js') body = body.toString().replace(/APP_VERSION = '[^']+'/, "APP_VERSION = 'v9.99'");
+    if (next && p === '/sw.js') body = swOf(NOW + next).replace(`'${APP}'`, `'v9.${next}'`);
+    if (next && p === '/index.html') body = INDEX.split(`?v=${NOW}"`).join(`?v=${NOW + next}"`);
+    if (next && p === '/js/app.js') body = body.toString().replace(/APP_VERSION = '[^']+'/, `APP_VERSION = 'v9.${mixed ? next - 1 : next}'`);
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'max-age=600' });
     res.end(body);
   };
@@ -176,7 +203,8 @@ test('3: in the browser: opens on a stalled network, and a deploy shows on the s
   const settled = v => expect.poll(() => page.evaluate(async want => {
     const reg = await navigator.serviceWorker.getRegistration();
     return !!reg && !!reg.active && reg.active.state === 'activated' && !reg.waiting && !reg.installing &&
-      !!navigator.serviceWorker.controller && (await caches.keys()).includes('forge-v' + want);
+      !!navigator.serviceWorker.controller && (await caches.keys()).includes('forge-v' + want) &&
+      (await (await fetch('index.html')).text()).includes('js/app.js?v=' + want + '"');   // it hands out that release
   }, v), { timeout: 30000 }).toBe(true);
   try {
     await page.addInitScript(() => {
@@ -195,12 +223,72 @@ test('3: in the browser: opens on a stalled network, and a deploy shows on the s
     stalled = false;
     held.splice(0).forEach(([req, res]) => answer(req, res));
 
-    next = true;
+    next = 1;
     await page.goto(at);
     expect(await shown()).toEqual(first);   // still the whole old release
     await settled(NOW + 1);
     await page.goto(at);
-    expect(await shown()).toEqual({ code: 'FORGE v9.99', page: String(NOW + 1) });
+    expect(await shown()).toEqual({ code: 'FORGE v9.1', page: String(NOW + 1) });
+
+    // v0.70.4: the app is never closed again from here on. It goes to the
+    // background and comes back, and nothing in this test opens it.
+    const turn = how => page.evaluate(how => {
+      if (!window.later) { const real = Date.now.bind(Date); let skip = 0; Date.now = () => real() + skip; window.later = ms => { skip += ms; }; }
+      window.later(61000);
+      Object.defineProperty(document, 'visibilityState', { value: how, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, how);
+    const comeBack = async () => { await turn('hidden'); await turn('visible'); };
+    const pageNow = () => page.evaluate(() => document.querySelector('script[src*="js/app.js"]').getAttribute('src').split('v=')[1]).catch(() => 'opening');
+    const home = () => page.locator('.nav-item[data-tab="home"]').click();
+    await home();
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+
+    // A release that arrives with an old app.js is refused, whole. FORGE stays as it is.
+    next = 2; mixed = true;
+    await comeBack();
+    await page.waitForTimeout(3000);
+    expect(await pageNow()).toBe(String(NOW + 1));
+    mixed = false;
+
+    // A workout is open: the release comes onto the phone and waits.
+    await page.evaluate(() => FORGE.startWorkout());
+    await comeBack();
+    await settled(NOW + 2);
+    await comeBack();
+    await page.waitForTimeout(1500);
+    expect(await pageNow()).toBe(String(NOW + 1));
+    await expect(page.locator('.wo-item').first()).toBeVisible();
+    await page.goto(at.replace('index.html', 'none.html'));   // a page without FORGE, or it would save the workout again
+    await page.evaluate(() => localStorage.removeItem('forge_activeWorkout'));
+    await page.goto(at);
+    expect(await shown()).toEqual({ code: 'FORGE v9.2', page: String(NOW + 2) });
+
+    // On Home with nothing open, it opens by itself.
+    await home();
+    next = 3;
+    await comeBack();
+    await expect.poll(pageNow, { timeout: 30000 }).toBe(String(NOW + 3));
+    expect(await shown()).toEqual({ code: 'FORGE v9.3', page: String(NOW + 3) });
+
+    // The same with a slow phone: the release lands late and opens the next
+    // time, with no network left by then. And only once.
+    await home();
+    next = 4;
+    await turn('hidden');
+    await turn('visible');
+    await page.locator('.home-readout').click();   // touched before it landed
+    await settled(NOW + 4);
+    expect(await pageNow()).toBe(String(NOW + 3));
+    stalled = true;
+    await comeBack();
+    await expect.poll(pageNow, { timeout: 30000 }).toBe(String(NOW + 4));
+    expect(await shown()).toEqual({ code: 'FORGE v9.4', page: String(NOW + 4) });
+    await home();
+    await page.evaluate(() => { window.stillHere = true; });
+    await comeBack();
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => window.stillHere)).toBe(true);
   } finally {
     server.closeAllConnections();
     server.close();
