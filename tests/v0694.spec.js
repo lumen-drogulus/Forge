@@ -195,7 +195,7 @@ test('focus can\u2019t land in a closed sheet, and can in an open one (browser)'
   await page.locator('.start-cancel').click();
   await expect(sheet(page)).not.toHaveClass(/open/);
   expect(await reach('.start-confirm')).toBe(false);
-  expect(await page.evaluate(() => document.getElementById('info-panel').contains(document.activeElement))).toBe(false);
+  await expect.poll(() => page.evaluate(() => document.getElementById('info-panel').contains(document.activeElement))).toBe(false);   // at its next frame, as below
   await page.evaluate(() => { FORGE.pickDay('push-a'); FORGE.startWorkout(); FORGE.goToExercise(0); FORGE.openNote(); });
   await expect(page.locator('#note-input')).toBeFocused();         // a sheet that puts the cursor in its box still can
   await page.locator('#note-input').fill('Seat 3');
