@@ -182,6 +182,29 @@ test('swapped moves live in the files: today\u2019s and the kept ones, and a fin
   expect([count(p), 'todaySwaps' in p, !!p.swaps]).toEqual([3, false, true]);
 });
 
+// v0.70.3: answers to a suggestion go in the history file. On the web a full phone
+// drops one without a word; here it waits with the rest of that file.
+test('answers to suggestions live in the files, and one given on a full phone is saved once there is room', async ({ page }) => {
+  const full5 = (n, w) => entry(n, w, { exercises: [Object.assign(bench([1, 2, 3, 4].map(() => benchSet(w, 5))), { target: '5' })] });
+  await fill(page, Object.assign(ME(0), { logs: { 'push-a': [full5(6, 185), full5(3, 185)] }, settings: Object.assign({}, PPL, { workoutSize: 'extended', bwSet: true }) }));
+  await open(page);
+  await start(page);
+  const took = p => (p.answers ? p.answers.offers.map(x => x.took) : []);
+  await setFault(page, { full: true });
+  await page.locator('#coach-no').click();
+  await expect(page.locator('#full-warning')).toContainText('Not saved');
+  await expect(page.locator('#weight-input')).toHaveValue('185');   // the workout goes on
+  expect(took(await onPhone(page))).toEqual([]);
+  await setFault(page, {});
+  await page.locator('#full-retry').click();
+  await expect(page.locator('#full-warning')).toHaveCount(0);
+  expect(took(await onPhone(page))).toEqual(['no']);
+  await open(page);
+  const p = await onPhone(page);
+  expect([took(p), p.answers.offers[0].ex, p.answers.offers[0].from, !!p.activeWorkout]).toEqual([['no'], 'bb-flat-bench', 185, true]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('forge_')))).toEqual([]);
+});
+
 test('storage full: a set stays on screen with the warning, a finish keeps the workout open, and all of it saves once there is room', async ({ page }) => {
   await fill(page, ME(2));
   await open(page);
