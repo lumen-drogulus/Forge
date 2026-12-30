@@ -68,6 +68,20 @@ test('a backup says what it is and carries the workout in progress; another phon
   expect((await read(page, 'logs'))['push-a']).toHaveLength(1);
 });
 
+// v0.70.6: one that runs past midnight is on the day it was started, here too. People
+// are told to check this line against their old phone.
+test('the restore question dates a late workout by the day it was started', async ({ page }, info) => {
+  const at = h => new Date(2026, 5, 10, 0, h * 60).getTime();   // hours after midnight on June 10
+  const late = Object.assign(entry(0), { startedAt: at(23.5), date: new Date(at(24.4)).toISOString(), completedAt: new Date(at(24.4)).toISOString() });
+  await seeded(page, { logs: { 'push-a': [late] } });
+  if (await page.locator('#welcome-go').count()) await page.locator('#welcome-go').click();
+  const file = info.outputPath('late.json');
+  fs.writeFileSync(file, JSON.stringify({ forgeBackup: { format: 1 }, logs: { 'push-a': [Object.assign({}, late, { startedAt: at(47.5), completedAt: new Date(at(48.4)).toISOString() })] }, settings: PPL }));
+  await page.click('.nav-item[data-tab="settings"]');
+  await page.setInputFiles('#import-file', file);
+  expect(await sayYes(page)).toMatch(/This phone: 1 workout, last on Jun 10[^\d].*\nThe file: 1 workout, last on Jun 11[^\d]/);
+});
+
 test('a phone in the middle of a workout keeps its own, through the restore and the undo', async ({ page }, info) => {
   const mine = Date.now() - 6e5, file = info.outputPath('b.json');
   fs.writeFileSync(file, JSON.stringify({ forgeBackup: { format: 1 }, logs: { 'push-a': [entry(3), entry(2)] }, settings: PPL, activeWorkout: live(Date.now() - 9e5) }));
