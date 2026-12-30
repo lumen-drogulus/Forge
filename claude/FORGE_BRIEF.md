@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 29, 2026 · v0.70.5 (safer starting weights, cache v105) is built
+Last updated: December 29, 2026 · v0.70.6 (three small fixes, cache v106) is built
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -88,6 +88,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 29, v0.70.2): "Time to add weight" reads the last two sessions at today's reps, so a light day no longer hides two good heavy ones. One session at the old weight comes first after 10 days without a workout, after more than 4 weeks of only other reps, and when a goal was switched and switched back (the last two are Claude's calls).
 - Fix release (Dec 29, v0.70.4), Jonny: "YES". Coming back to FORGE looks for a new release and opens it, only on Home with nothing going on. A release that arrives with an old app.js is refused and tried again.
 - Fix release (Dec 29, v0.70.5), safer starting weights: building up to a set missed by 2 or more reps opens on the heaviest weight that got the reps (Jonny: every set of the last workout counts); more reps than last time open 10% lighter; explosive push-ups are 2 x 5, not to failure.
+- Fix release (Dec 29, v0.70.6): Plates only on moves loaded with plates; a workout that runs past midnight is on the day it was started; Settings says an iPhone's silent switch can mute the rest sound.
 - Swap a move (Dec 29, v0.70), from his approved mockup. Swap sits where Demo was ("agreed"), the demo video stays in Tips; also from a tap on a row on Home, and offered on the second skip in a row. Up to four of the closest moves, each with one line on why and the lifter's own last time. "Give them the choice when they make the swap. this time or going forward." The plan's sets and effort stay, reps are the plan's where they make sense on the new move, and the weight comes from that move's own history, never a guess. Sets already done stay under the move they were done on. From now on covers every workout in the plan with that move (Claude's default, told to him). Moves can be taken off the plan, and everything is undone in Settings, Plan.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
