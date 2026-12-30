@@ -6,7 +6,12 @@ const SETTINGS = { bodyWeight: 190, workoutSize: 'normal', weightUnit: 'lbs', si
 
 const ROWS = {
   'bb-flat-bench': ['Tips', 'Swap', 'Note', 'Plates'],
-  'farmer-carry': ['Tips', 'Swap', 'Note', 'Plates'],
+  'leg-press': ['Tips', 'Swap', 'Note', 'Plates'],
+  'ez-skull-crusher': ['Tips', 'Swap', 'Note', 'Plates'],
+  'farmer-carry': ['Tips', 'Swap', 'Note'],          // v0.70.6: dumbbells and cables have none
+  'db-lateral-raise': ['Tips', 'Swap', 'Note'],
+  'cable-flyes': ['Tips', 'Swap', 'Note'],
+  'leg-extension': ['Tips', 'Swap', 'Note'],
   'pushup': ['Tips', 'Swap', 'Note'],
   'plank': ['Tips', 'Swap', 'Note'],
   'kb-swings': ['Tips', 'Swap', 'Note'],

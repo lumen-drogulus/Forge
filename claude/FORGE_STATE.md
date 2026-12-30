@@ -1,8 +1,8 @@
-# FORGE: current state (v0.70.4)
+# FORGE: current state (v0.70.6)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 29, 2026 (v0.70.4, cache v104). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 29, 2026 (v0.70.6, cache v106). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -653,6 +653,25 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.70.6 (fix release: three small wrong answers)
+
+Fable's points 142, 144 and 147.
+
+- **Plates** shows only where `loadsPlates(ex)` is true: barbells and `PLATE_MOVES` (EZ bars and machines with plate pegs; the chest and shoulder press machines are in because gyms have both kinds). It used to show on dumbbells and cables, and Use this weight put a whole barbell in the box for one hand. A new plate-loaded machine goes on that list.
+- **`workoutDay(log)`** is the moment that says which day a workout belongs to: its start, unless it ran over 6 hours or has none, then its end. The calendar (`completedDays.date`, rebuilt at every open, so old late workouts move too), Recent workouts, recap dates and exercise history all use it. Order, time away and coaching still go by `completedAt`. Clear today's workout goes by when it ended, so one finished just after midnight can still be cleared.
+- Settings, Rest and sound: the iPhone's silent switch can mute the rest sound too, and there is no vibration there. Not confirmed on a phone (one rest with the switch on silent settles it); the real fix is a notification in the store app.
+- Tests: `tests/v0706.spec.js`, `tests/v0623.spec.js`.
+
+### v0.70.5 (fix release: safer starting weights)
+
+Fable's points 135, 136, 138 and 148. Jonny, December 29: the opening weight "should be based off the data from all combined sets from the previous workout, not just the starter set".
+
+- **`heldLoad(sets, range, load, w)`**: 185, 205, 225 for 5 and then 245 for 3 is a four-way tie in `workingLoad()`, and the tie went to 245, the missed one. When the heaviest of a tie came up 2 or more reps short, set 1 opens on the heaviest of the others that got the reps. One rep short is an ordinary day (his ease-in rule, v0.66.2). It changes the opening weight and its note only (`COACH_TEXT.note.held`); step ups, plateaus and easy days still read the session as it was, and the Last time card still shows 245 x 3.
+- **More reps than last time** open 10% under the Epley number (`PROGRESSION.moreReps`): 225 x 5 to 10-12 opens on 175, not 195. Fewer reps are worked out as before. This also covers another day's reps and a swapped move.
+- **Explosive push-ups** on Heavy Push are 2 x 5 (were "to failure", against their own tip). `SPEED_MOVES` get the note "Keep every one fast" in place of "Beat it". Pike push-ups and inverted rows stay "to failure".
+- **Tips:** no hold time in plank, no rep count in dips: plans differ.
+- Tests: `tests/v0705.spec.js`.
 
 ### v0.70.4 (fix release: updates reach a phone that keeps FORGE open)
 

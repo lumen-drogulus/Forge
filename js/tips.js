@@ -127,7 +127,7 @@ const MOVE_TIPS = {
     ],
     notes: [
       { label: "Easier:", text: "use the assisted dip machine. The more weight you set there, the more it helps you." },
-      { label: "Harder:", text: "once 10 clean reps are easy, hang a plate from a dip belt (a belt with a chain), or hold a dumbbell between your feet." },
+      { label: "Harder:", text: "once every rep in your sets is clean and easy, hang a plate from a dip belt (a belt with a chain), or hold a dumbbell between your feet." },
       { label: "Logging it:", text: "0 means just your body. Enter added weight as a plus number and the machine's help as a minus number." },
       { label: "Stop if", text: "you feel pain in the front of your shoulder." },
     ],
@@ -2325,7 +2325,7 @@ const MOVE_TIPS = {
       "Lift your body until it makes one straight line from your head to your heels.",
       "Tighten your stomach, as if someone were about to poke it, and squeeze your glutes (your backside).",
       "Look at the floor, so your neck stays in line with your back.",
-      "Hold. Aim for 30 to 60 seconds.",
+      "Hold until your time is up.",
       "End the set when your form slips, even if there's time left.",
     ],
     mistakes: [
