@@ -9,12 +9,15 @@
 //     network. Opening it also has the browser look for a new sw.js.
 //   - A new one downloads the whole release into a cache of its own, waits
 //     until the open page has loaded (app.js then sends SKIP_WAITING) and takes
-//     over. The next open is the new release.
+//     over. The next open is the new release, and so is coming back to FORGE
+//     with nothing going on (openNewer() in app.js, v0.70.4).
 //   - Old and new files never mix. A release's files come only from its own
-//     cache, and a page asks for its css and js by version (?v=104), so a page
+//     cache, and a page asks for its css and js by version (?v=105), so a page
 //     caught loading during a takeover still gets the version it started with.
 //     That is why the cache before this one is kept.
-const CACHE_VERSION = 'v104';
+const CACHE_VERSION = 'v105';
+// The release app.js must say it is (APP_VERSION there), or it isn't saved.
+const APP_VERSION = 'v0.70.4';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -66,13 +69,19 @@ function isAppCode(url) {
 // 'reload' skips the browser's own cache: GitHub Pages lets it keep files for
 // ten minutes, and a stale one saved here would stay for the whole release. If
 // the server still hands out the last release's page, the install fails and the
-// phone stays on what it has until the next open tries again.
+// phone stays on what it has until FORGE looks again.
+// v0.70.4: the same goes for app.js, which used to be saved whatever it was: one
+// old file, sent in the minute after a release, would have stayed until the next
+// one. Code is also asked for by release number, so a server between the phone
+// and GitHub can't answer with the copy it kept from before.
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' })));
+    await cache.addAll(ASSETS.map(a => new Request(/\.(js|css)$/.test(a) ? a + '?v=' + CACHE_VERSION.slice(1) : a, { cache: 'reload' })));
     const page = await cache.match('./index.html');
     if (!(await page.text()).includes('?v=' + CACHE_VERSION.slice(1) + '"')) throw new Error('index.html is from another release');
+    const app = await cache.match('./js/app.js', { ignoreSearch: true });
+    if (!(await app.text()).includes(`APP_VERSION = '${APP_VERSION}'`)) throw new Error('app.js is from another release');
   })());
 });
 
