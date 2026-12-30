@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 29, 2026 · v0.70.3 (answers are kept, cache v103) is built
+Last updated: December 29, 2026 · v0.70.4 (updates on coming back, cache v104) is built
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -86,6 +86,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 29, v0.70.1), Jonny: "Definitely need to look at the trend card. Especially when looking at Heavy vs Volume days too." Whatever says up or down (Trend card, history sheet, PR line, recap) compares only sessions at the same reps, and says so when there are too few. Same reps, not the same day, not overlapping ranges, not an estimated max.
 - Small release (Dec 29, v0.70.3, Jonny's yes during the freeze): FORGE saves every answer to a coaching pop-up and the date of every plan change (`forge_answers`), on the phone and in backups. Nothing reads them yet; they are for the coach that learns.
 - Fix release (Dec 29, v0.70.2): "Time to add weight" reads the last two sessions at today's reps, so a light day no longer hides two good heavy ones. One session at the old weight comes first after 10 days without a workout, after more than 4 weeks of only other reps, and when a goal was switched and switched back (the last two are Claude's calls).
+- Fix release (Dec 29, v0.70.4), Jonny: "YES". Coming back to FORGE looks for a new release and opens it, only on Home with nothing going on. A release that arrives with an old app.js is refused and tried again.
 - Swap a move (Dec 29, v0.70), from his approved mockup. Swap sits where Demo was ("agreed"), the demo video stays in Tips; also from a tap on a row on Home, and offered on the second skip in a row. Up to four of the closest moves, each with one line on why and the lifter's own last time. "Give them the choice when they make the swap. this time or going forward." The plan's sets and effort stay, reps are the plan's where they make sense on the new move, and the weight comes from that move's own history, never a guess. Sets already done stay under the move they were done on. From now on covers every workout in the plan with that move (Claude's default, told to him). Moves can be taken off the plan, and everything is undone in Settings, Plan.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
@@ -131,7 +132,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 | `css/styles.css`, `css/icons.css` | Look and icons. Text sizes come from the size list near the top (v0.65) |
 | `css/ez.css` | EZ View: its own size list and shapes, loaded last (v0.65) |
 | `claude/STYLE_RULES.md` | The style rules for both views. Read before any change to a screen |
-| `sw.js` | Service worker (v0.61.1): the app opens from the copy on the phone, a new release downloads whole behind it and shows on the second open. Phones update only when `CACHE_VERSION` changes |
+| `sw.js` | Service worker (v0.61.1): the app opens from the copy on the phone, a new release downloads whole behind it and shows on the second open, or on coming back to Home (v0.70.4). Phones update only when `CACHE_VERSION` changes |
 | `manifest.json`, icons, `fonts/` | Install details and bundled fonts |
 | `tests/*.spec.js` | Playwright tests: smoke, backup, program, quiz, calendar, units, bodyweight, carry, v052 fixes, v053 progression and arm moves, one file per release since |
 | `.github/workflows/smoke.yml` | Runs the tests on every pull request |

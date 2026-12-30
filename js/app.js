@@ -1890,6 +1890,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.4', items: [
+      ['Quicker updates', 'When you come back to Home, FORGE opens the newest version by itself. Never during a workout.'],
+    ] },
     { id: 'v0.70.3', items: [
       ['Your answers are kept', 'FORGE now saves your yes or no to its suggestions. They stay on your phone and go in your backups.'],
     ] },
@@ -2216,8 +2219,9 @@
     ] },
   ];
   const RELEASE = RELEASES[0];
-  // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.70.3';
+  // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
+  // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
+  const APP_VERSION = 'v0.70.4';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2281,20 +2285,77 @@
     else maybeShowWelcome();
   }
 
+  // ===== NEW RELEASES (v0.61.1, v0.70.4) =====
+  // The saved copy opens first, and a new release downloads behind it (sw.js).
+  // Every file of this page has loaded by now, so the new release may take over:
+  // the next open is all new.
+  //
+  // v0.70.4: phones keep an app alive for days, and one that never opens again
+  // never looked for a release or showed one it had. So coming back to FORGE
+  // looks too, and if a newer release is saved on the phone, whole, FORGE opens
+  // again as that release. It does so only when nobody would notice more than
+  // the opening logo (atRest), before anything is touched, and once for each
+  // release, so it can't go round in circles. Every other time it waits for
+  // the next time FORGE is opened or comes back.
+  const LOOK_EVERY = 60 * 1000;    // coming back again within a minute doesn't look again
+  const JUST_BACK = 5 * 1000;      // a release that lands later than this waits
+  let swReg = null, lookedAt = 0, backAt = 0, handedOff = false;   // handedOff: the phone's share menu has a backup
+  const pageRelease = () => Number((/[?&]v=(\d+)/.exec((document.querySelector('script[src*="js/app.js"]') || { src: '' }).src) || [])[1]) || 0;
+  const letIn = w => { if (w && w.state === 'installed') w.postMessage({ type: 'SKIP_WAITING' }); };
+
   function registerSW() {
-    if ('serviceWorker' in navigator) {
-      // v0.61.1: the saved copy opens first, and a new release downloads behind
-      // it. Every file of this page has loaded by now, so the new release may
-      // take over: the next open is all new. See sw.js.
-      navigator.serviceWorker.register('sw.js').then(reg => {
-        const takeOver = w => { if (w && w.state === 'installed') w.postMessage({ type: 'SKIP_WAITING' }); };
-        const watch = w => { if (w) w.addEventListener('statechange', () => takeOver(w)); };
-        takeOver(reg.waiting);
-        watch(reg.installing);
-        reg.addEventListener('updatefound', () => watch(reg.installing));
-        reg.update().catch(() => {});
-      }).catch(() => {});
-    }
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const watch = w => { if (w) w.addEventListener('statechange', () => letIn(w)); };
+      swReg = reg;
+      letIn(reg.waiting);
+      watch(reg.installing);
+      reg.addEventListener('updatefound', () => watch(reg.installing));
+      lookForRelease();
+    }).catch(() => {});
+    // The new release took over while someone was coming back.
+    navigator.serviceWorker.addEventListener('controllerchange', openNewer);
+    ['pointerdown', 'keydown', 'wheel'].forEach(k => document.addEventListener(k, () => { backAt = 0; }, { capture: true, passive: true }));
+    document.addEventListener('visibilitychange', () => {
+      backAt = document.visibilityState === 'visible' ? Date.now() : 0;
+      if (!backAt) return;
+      openNewer();
+      lookForRelease();
+    });
+  }
+
+  function lookForRelease() {
+    if (!swReg || Math.abs(Date.now() - lookedAt) < LOOK_EVERY) return;
+    lookedAt = Date.now();
+    letIn(swReg.waiting);
+    swReg.update().catch(() => {});   // no signal: the next time
+  }
+
+  // Home, with nothing open, typed, counting, half done or unsaved.
+  function atRest() {
+    return document.visibilityState === 'visible' && !state.reopening && !Sandbox.on && !Sandbox.frozen
+      && state.currentTab === 'home' && !state.needsQuiz && !state.pickedDayId
+      && !state.workoutActive && !Store.raw('activeWorkout') && !state.timerRunning
+      && !Store.unsaved.size && !handedOff
+      && !document.querySelector('#splash, .release-overlay, #pr-overlay.active, .info-panel.open')
+      && !(document.activeElement && document.activeElement.matches('input, textarea, select'));
+  }
+
+  async function openNewer() {
+    const ready = () => backAt > 0 && Math.abs(Date.now() - backAt) < JUST_BACK && atRest();
+    try {
+      if (!ready() || !navigator.serviceWorker.controller) return;
+      // What would open now? The worker hands out its own release's page.
+      const mine = pageRelease();
+      const theirs = Number((/js\/app\.js\?v=(\d+)"/.exec(await (await fetch('index.html')).text()) || [])[1]) || 0;
+      if (!mine || theirs <= mine) return;
+      // Saved whole, or a phone with no signal would open on nothing.
+      const saved = { cacheName: 'forge-v' + theirs, ignoreSearch: true };
+      if (!(await caches.match('index.html', saved)) || !(await caches.match('js/app.js', saved))) return;
+      if (!ready() || Number(sessionStorage.getItem('forge_opened')) >= theirs) return;
+      sessionStorage.setItem('forge_opened', String(theirs));   // can't be written: no reload
+      location.reload();
+    } catch (e) {}   // not now: the next time FORGE is opened has it
   }
 
   // ===== SANDBOX: ENTER, EXIT, CHROME =====
@@ -9900,7 +9961,9 @@
     try { file = new File([json], `forge-backup-${stamp}.txt`, { type: 'text/plain' }); } catch (e) {}
 
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      handedOff = true;   // v0.70.4: no new release opens while the share menu has the file
       navigator.share({ files: [file], title: 'FORGE backup ' + stamp })
+        .finally(function() { handedOff = false; })
         .then(function() { markBackedUp(); })
         .catch(function(err) {
           // Cancelled from the share menu: not a backup. Anything else: download instead.

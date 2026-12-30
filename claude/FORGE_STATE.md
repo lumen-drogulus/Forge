@@ -1,8 +1,8 @@
-# FORGE: current state (v0.70.3)
+# FORGE: current state (v0.70.4)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 29, 2026 (v0.70.3, cache v103). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 29, 2026 (v0.70.4, cache v104). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -64,7 +64,7 @@ Two-release cap: no more than two releases may be out without Jonny confirming t
 
 Merging needs the smoke tests to pass (the ruleset requires the "smoke" check, December 16).
 
-Bump `CACHE_VERSION` in `sw.js`, the `?v=` on every css and js line of `index.html` to the same number (since v0.61.1), and `APP_VERSION` in `app.js` (the version line at the bottom of Settings, v0.51) on every release. Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
+Bump `CACHE_VERSION` in `sw.js`, the `?v=` on every css and js line of `index.html` to the same number (since v0.61.1), and `APP_VERSION` in `app.js` (the version line at the bottom of Settings, v0.51) on every release, and `APP_VERSION` in `sw.js` to the same words (since v0.70.4: a phone refuses a release whose `app.js` doesn't say what `sw.js` expects, so a miss here would stop every phone; `tests/v0611-sw.spec.js` fails first). Any new file in the precache list must be in the same pull request, or `cache.addAll()` fails and the offline copy stops updating.
 
 Never hand-edit `js/figures.js`, `js/moves.js` or `css/figures.css`. Change `claude/figures-src/src/`, rebuild, ship (see `claude/figures-src/README.md` and `FIGURE_GUIDE.md`).
 
@@ -668,6 +668,18 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.70.4 (fix release: updates reach a phone that keeps FORGE open)
+
+Fable's points 140 and 146. A phone keeps an installed app alive for days, and FORGE looked for a release only when it opened, so a tester told "fixed" could go on seeing the bug. And a release was checked by its `index.html` alone: one old `app.js`, sent in the minute after a release, would have been saved for the whole release.
+
+- **Looking:** `lookForRelease()` runs at every open and every time FORGE comes back on screen, at most once a minute (`LOOK_EVERY`). It only fetches `sw.js`; no signal means the next time.
+- **Opening it:** `openNewer()` runs on coming back, and when a release takes over within 5 seconds of that (`JUST_BACK`). It asks the worker for `index.html`, compares its `?v=` with this page's, checks the release's files are saved (`caches.match`), and reloads. A cold open is left alone (the opening logo would play twice): there it is still the second open.
+- **When it may:** `atRest()`: Home, on screen, nothing picked, no workout open or on its recap, no rest, quiz, pop-up, sheet or record, nothing typed, nothing unsaved, no backup in the phone's share menu (`handedOff`), not the practice copy. And nothing touched since coming back. Anything new that must not be cut off by a reload belongs in `atRest()` and in the `PLACES` list in `tests/v0704.spec.js`.
+- **No loops:** once per release, kept in `sessionStorage` as `forge_opened`; if that can't be written there is no reload. Only ever to a higher number.
+- **sw.js:** css and js are asked for with `?v=` (past any copy a server on the way kept) and `app.js` must carry `APP_VERSION`, or the install fails, the phone keeps the release it has, and the next look tries again.
+- This release itself still arrives the old way, on the second open after a merge.
+- Tests: `tests/v0704.spec.js` (a made-up worker, every bad moment) and the last test of `tests/v0611-sw.spec.js` (the real one, on a real server, without ever opening the page).
 
 ### v0.70.3 (answers are kept)
 
