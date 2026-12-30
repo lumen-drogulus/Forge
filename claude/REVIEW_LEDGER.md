@@ -204,7 +204,10 @@ Source: a read of the whole app by Fable 5.2, points 124 to 150, each checked ag
 | 136 | Explosive push-ups "to failure", against their own tip (8) | Agree for these. Pike push-ups and inverted rows stay: their tips don't disagree, and the plan is Jonny's own | Wrong coaching | done (v0.70.5) | Dec 29: yes |
 | 138 | Building up to a missed heavy set opens the next workout on that weight (10) | Agree, reproduced | Too heavy | done (v0.70.5) | Dec 29: yes, and "based off the data from all combined sets from the previous workout" |
 | 140 | An installed app that stays open never looks for a release (12) | Agree. It looks on coming back, and opens it on Home with nothing going on. No button | Testers see fixed bugs | done (v0.70.4) | Dec 29: "YES" |
+| 142 | Plates shows on dumbbell and cable moves and fills in a barbell's weight (11) | Agree, reproduced: 135 lb for one hand on a lateral raise | Wrong number | done (v0.70.6) | Dec 29: yes |
+| 144 | A silenced iPhone may give no rest alert (22) | Likely, not seen on a phone. Settings says so now | One line; the fix is the store app's | done (v0.70.6), the line | Dec 29: yes |
 | 146 | An update could save one old file for the whole release (23) | Agree, shown by running sw.js with an old app.js. Every code file is now asked for by release, and app.js must say which it is | Small chance, bad when it happens | done (v0.70.4) | Dec 29: "YES" |
+| 147 | A workout past midnight is filed on the day it ended (15) | Agree, reproduced | Small | done (v0.70.6) | Dec 29: yes |
 | 148 | The plank and dips tips give other numbers than the plan (16) | Agree. Numbers out | Small | done (v0.70.5) | Dec 29: yes |
 | 150 | Save settings in a second copy undoes a switch to kg (2) | Agree, reproduced | Small | done (v0.69.3) | Dec 28: "all 5" |
 
