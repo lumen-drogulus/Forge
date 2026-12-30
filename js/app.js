@@ -8389,16 +8389,16 @@
 
   // ===== PLATE CALCULATOR =====
   // Slide-up panel. Tap a plate weight to load one on EACH side (symmetric),
-  // tap a plate on the bar graphic to pull that pair back off.
+  // tap a plate on the drawing to pull that pair back off.
   // v0.45: a kg set too. kg gyms carry 2.5s and often 1.25s; lb keeps its
-  // set with no 2.5s, as before. css draws plates by size class, so kg plates
-  // borrow the lb class of the same rank.
+  // set with no 2.5s, as before. The drawing sizes a plate by its place in the
+  // full set, so 25 kg is as tall as 45 lb.
   // v0.55: the plates on offer stop at the smallest plate in Settings (5 lb
   // or 2.5 kg unless changed), so the calculator and the suggested weights
   // agree. 2.5 lb plates show only when that's picked.
   const PLATE_SETS = {
-    lb: { sizes: [45, 35, 25, 15, 10, 5, 2.5], bars: [45, 35, 10], bar: 45, cls: { 45: 'p45', 35: 'p35', 25: 'p25', 15: 'p15', 10: 'p10', 5: 'p5', 2.5: 'p5' } },
-    kg: { sizes: [25, 20, 15, 10, 5, 2.5, 1.25], bars: [20, 15, 10], bar: 20, cls: { 25: 'p45', 20: 'p35', 15: 'p25', 10: 'p15', 5: 'p10', 2.5: 'p5', 1.25: 'p5' } }
+    lb: { sizes: [45, 35, 25, 15, 10, 5, 2.5], bars: [45, 35, 10], bar: 45 },
+    kg: { sizes: [25, 20, 15, 10, 5, 2.5, 1.25], bars: [20, 15, 10], bar: 20 }
   };
   function plateSet() {
     const all = PLATE_SETS[wUnit()];
@@ -8475,6 +8475,89 @@
     dismissPanel();
   }
 
+  // The loaded bar, drawn (backlog 144, Jonny's pick): the end of the bar turned
+  // toward you, round plates. Every plate wears its number on the strip of edge
+  // that shows left of the next plate, so nothing can cover it. The plates sit in
+  // the middle of the screen and the bar stops just past the last one. A long
+  // stack gets thinner until 15 px numbers just fit; past that (sixteen 45s a
+  // side) a run shares one number. Colors and shine are in styles.css (.pa-*).
+  const PLATE_R = [59, 52.5, 44, 38, 32, 26.5, 22];   // half heights by rank, true to iron plates
+  const PLATE_W = [36, 33, 31, 29, 28, 27, 27];
+  const PLATE_TURN = .55;                             // how far the bar is turned: a circle's width over its height
+  // How wide a number is in the plate font, in ems.
+  const plateNumEm = p => [...String(p)].reduce((n, c) => n + (c === '.' ? .2 : c === '1' ? .29 : .46), 0);
+  // plates: one side, heaviest first. all: the unit's full set. bar: 0 draws a machine's peg.
+  function plateArt(plates, bar, all) {
+    const W = 370, H = 142, cy = 63, K = PLATE_TURN, n1 = n => Math.round(n * 10) / 10;
+    const runs = [];
+    plates.forEach((p, i) => {
+      const last = runs[runs.length - 1];
+      if (last && last.p === p) { last.n++; last.at = i; } else runs.push({ p: p, n: 1, at: i, k: all.indexOf(p) });
+    });
+    const some = runs.length > 0, r = k => PLATE_R[k];
+
+    // Widths: full while they fit, then every plate thins toward the least that holds its number.
+    const wide = g => String(g.p).length > 3 ? 34 : PLATE_W[g.k];
+    const least = g => plateNumEm(g.p) * 15 + 3.5;
+    const sum = f => runs.reduce((s, g) => s + g.n * f(g), 0);
+    const inner = some ? r(runs[0].k) * K : 0, outer = some ? r(runs[runs.length - 1].k) * K : 0;
+    const want = sum(wide), low = sum(least), tip = want > 230 ? 12 : 24, room = 340 - inner - outer - tip;
+    const t = want <= room ? 1 : Math.max(0, (room - low) / (want - low)), over = low > room ? room / low : 1;
+    const thick = g => (least(g) + (wide(g) - least(g)) * t) * over;
+    const stack = some ? inner + sum(thick) + outer : 104;
+    const left = Math.min(195 - stack / 2, 364 - tip - stack);
+    const x0 = left + inner, end = left + stack + (some ? tip : 0);
+
+    const rect = (x, y, w, h, c, more) => `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" class="${c}"${more || ''}/>`;
+    const oval = (x, h, c, more) => `<ellipse cx="${n1(x)}" cy="${cy}" rx="${n1(h * K)}" ry="${n1(h)}" class="${c}"${more || ''}/>`;
+    const text = (x, y, s, c, size) => `<text x="${n1(x)}" y="${n1(y)}" class="pa-num ${c}"${size ? ` style="font-size:${n1(size)}px"` : ''}>${s}</text>`;
+    const lit = d => `<path d="${d}" fill="url(#pa-tube)" class="pa-shine"/>`;
+    const rod = (x, w, h) => rect(x, cy - h, w, h * 2, 'pa-steel') + rect(x, cy - h, w, h * 2, 'pa-shine', ' fill="url(#pa-tube)"');
+    // The rim of a round plate, from its back edge to its face.
+    const rim = (x, w, h, c) => {
+      const a = `${n1(h * K)} ${h} 0 0 1`, d = `M${n1(x)} ${cy - h}H${n1(x + w)}A${a} ${n1(x + w)} ${cy + h}H${n1(x)}A${a} ${n1(x)} ${cy - h}Z`;
+      return `<path d="${d}" class="${c} pa-rim"/>${lit(d)}`;
+    };
+    const FACE = ' fill="url(#pa-face)"';
+
+    let x = x0, art = '', nums = '', hits = '';
+    runs.forEach((g, j) => {
+      const h = r(g.k), w = thick(g), from = x - h * K, c = g.k === 0 ? 'pa-top' : 'pa-iron';
+      const size = Math.min(26, (w - 3.5) / plateNumEm(g.p)), shared = g.n > 1 && size < 14;
+      for (let i = 0; i < g.n; i++) {
+        const face = x + w - .8;
+        art += rim(x, w - .8, h, c) + oval(face, h, c) + oval(face, h, 'pa-shine', FACE) + oval(face, h, 'pa-edge') + oval(face, h * .8, 'pa-dish') + oval(face, 13, 'pa-steel');
+        if (!shared) nums += text(from + (i + .5) * w, cy, g.p, g.k === 0 ? 'on-top' : 'on-iron', size);
+        x += w;
+      }
+      const to = runs[j + 1] ? x - r(runs[j + 1].k) * K : x + h * K;
+      if (shared) { const mid = (from + x - h * K) / 2; nums += rect(mid - 15, cy - 11, 30, 22, 'pa-tag', ' rx="3"') + text(mid, cy, g.p, 'on-tag'); }
+      if (g.n > 2) nums += text(x - g.n * w / 2, cy + h + 10, '\u00d7' + g.n, 'pa-count');
+      const off = `FORGE.plateRemoveAt(${g.at})`;
+      hits += rect(from, 0, to - from, H, 'pa-hit', ` role="button" tabindex="0" aria-label="Take off one ${g.p}" onclick="${off}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${off}}"`);
+    });
+
+    const back = bar
+      ? rod(-90, x0 + 84, 4.4) + rect(-90, cy - 4.4, Math.max(0, left + 76), 8.8, 'pa-grip', ' fill="url(#pa-knurl)"') + rim(x0 - 10, 10, 16, 'pa-steel') + oval(x0, 16, 'pa-steel') + oval(x0, 16, 'pa-shine', FACE)
+      : rect(left - 28, cy - 50, 18, 100, 'pa-post', ' rx="2"') + rect(left - 23, cy - 40, 8, 8, 'pa-hole', ' rx="4"') + rect(left - 23, cy + 32, 8, 8, 'pa-hole', ' rx="4"') + rim(left - 2, inner + 2, 12, 'pa-steel') + oval(x0, 12, 'pa-steel');
+    const from = n1(some ? x - .8 : x0), sleeve = `M${from} ${cy - 7}H${n1(end - 4)}A4 7 0 0 1 ${n1(end - 4)} ${cy + 7}H${from}A4 7 0 0 1 ${from} ${cy - 7}Z`;
+    const front = `<path d="${sleeve}" class="pa-steel"/>${lit(sleeve)}<ellipse cx="${n1(end - 4)}" cy="${cy}" rx="4" ry="7" class="pa-cap"/>`;
+    const label = some ? runs.map(g => `${g.n} \u00d7 ${g.p}`).join(', ') + ' on each side' : 'No plates on the bar';
+    const stops = (...s) => s.map(([at, color, a]) => `<stop offset="${at}" stop-color="${color}" stop-opacity="${a}"/>`).join('');
+    return `<svg class="pa" viewBox="0 0 ${W} ${H}" role="group" aria-label="${label}"><defs>
+      <linearGradient id="pa-tube" x1="0" y1="0" x2="0" y2="1">${stops([0, '#fff', .1], [.2, '#fff', .42], [.42, '#fff', .04], [.62, '#000', .04], [1, '#000', .4])}</linearGradient>
+      <linearGradient id="pa-face" x1="0" y1="0" x2="1" y2="1">${stops([0, '#fff', .34], [.5, '#fff', .02], [1, '#000', .34])}</linearGradient>
+      <pattern id="pa-knurl" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0M0 0L4 4" class="pa-knurl"/></pattern></defs>
+      <g class="pa-move" data-x="${n1(x0)}">${back}${art}${front}${nums}${hits}</g></svg>`;
+  }
+  // A plate on or off moves the middle, so the drawing slides there instead of jumping.
+  function slidePlates(el, was) {
+    const g = el.querySelector('.pa-move');
+    if (was === null || !g || !g.animate || REDUCE_MOTION) return;
+    const by = was - Number(g.dataset.x);
+    if (Math.abs(by) >= .5) g.animate([{ transform: `translateX(${by}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+
   function renderPlateCalc() {
     const pc = state.plateCalc;
     const perSide = Math.round(pc.plates.reduce((s, p) => s + p, 0) * 100) / 100;
@@ -8485,28 +8568,28 @@
 
     const content = document.getElementById('plate-panel-content');
     if (!content) return;
+    const ps = plateSet(), all = PLATE_SETS[wUnit()].sizes;
+    const before = content.querySelector('.pa-move');
+    const was = before && document.getElementById('plate-panel').classList.contains('open') ? Number(before.dataset.x) : null;
     content.className = typeClass;   // plate calculator takes the day's accent
     content.innerHTML = `
       <div class="info-panel-title">Plate Calculator</div>
       <div class="plate-total font-mono">${total} <span class="plate-total-unit">${state.weightUnit}</span></div>
       <div class="plate-per-side">${perSide} ${state.weightUnit} per side · ${pc.bar} ${state.weightUnit} bar</div>
-      <div class="plate-viz">
-        <div class="plate-viz-bar"></div>
-        ${pc.plates.map((p, i) => `<div class="plate-viz-plate ${plateSet().cls[p] || 'p5'}" onclick="FORGE.plateRemoveAt(${i})">${p}</div>`).join('')}
-        <div class="plate-viz-sleeve"></div>
-      </div>
+      ${plateArt(pc.plates, pc.bar, all)}
       ${miss ? `<div class="plate-hint plate-miss">${miss}</div>` : `<div class="plate-hint">${pc.plates.length > 0 ? 'Tap a plate to remove it from both sides' : 'Tap a weight below to load the bar'}</div>`}
-      <div class="plate-btn-row${plateSet().sizes.length > 6 ? ' kg7' : ''}">
-        ${plateSet().sizes.map(p => `<button class="plate-btn ${typeClass}" onclick="FORGE.plateAdd(${p})">${p}</button>`).join('')}
+      <div class="plate-btn-row${ps.sizes.length > 6 ? ' kg7' : ''}">
+        ${ps.sizes.map(p => `<button class="plate-btn ${typeClass}${p === all[0] ? ' top' : ''}" onclick="FORGE.plateAdd(${p})">${p}</button>`).join('')}
       </div>
       <div class="plate-bar-row">
         <span class="plate-bar-label">Bar</span>
-        ${plateSet().bars.map(b => `<button class="bw-btn ${pc.bar === b ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(${b})">${b} ${wUnit()}</button>`).join('')}
+        ${ps.bars.map(b => `<button class="bw-btn ${pc.bar === b ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(${b})">${b} ${wUnit()}</button>`).join('')}
         <button class="bw-btn ${pc.bar === 0 ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(0)">No bar</button>
         <button class="bw-btn" style="color:var(--red-ink);" onclick="FORGE.plateClear()">Clear</button>
       </div>
       <button class="save-set-btn ${typeClass}" style="margin-top:14px;" onclick="FORGE.plateApply()">Use ${total} ${state.weightUnit}</button>
     `;
+    slidePlates(content, was);
   }
 
   // Loading or pulling plates by hand drops the target: the bar is yours now.
