@@ -1942,6 +1942,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.2', items: [
+      ['Heavy and light days', 'If you do a move heavy one day and light another, each now earns its own step up in weight.'],
+    ] },
     { id: 'v0.70.1', items: [
       ['Fairer trends', 'Trend now compares only the same reps. A heavy day is measured against your last heavy days, never against a lighter day with more reps.'],
     ] },
@@ -2263,7 +2266,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.70.1';
+  const APP_VERSION = 'v0.70.2';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -4284,20 +4287,20 @@
       body = s.bwStrength ? `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
-      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTopStrength(s.hi) : T.bodyStrength(s.hi)}</p>
+      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTopStrength(s.hi, s.at) : T.bodyStrength(s.hi, s.at)}</p>
       ${coachWhy(T.why)}
       <p class="coach-note" id="coach-note">${T.noteStrength}</p>
       <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yesStrength(`${fmtLoad(shownW(s.to))} ${wUnit()}`)} <i class="ti ti-check"></i></button>
       <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.noStrength}</button>` : s.bwReps ? `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-overlay-title">${T.titleBw}</h2>
-      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTop(s.hi, from) : T.bodyBw(s.hi)}</p>
+      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTop(s.hi, from, s.at) : T.bodyBw(s.hi, s.at)}</p>
       ${coachWhy(T.why)}
       <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yesBw(s.reps)} <i class="ti ti-check"></i></button>
       <button class="action-btn quiz-own" id="coach-no" onclick="FORGE.coachAnswer(false)">${T.noBw(s.hi)}</button>` : `
       <div class="release-tag">${T.tag}</div>
       <h2 class="release-title" id="coach-overlay-title">${T.title}</h2>
-      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTop(s.hi, from) : s.hi > s.lo ? T.bodyRange(s.hi, from) : T.body(s.hi, from)}</p>
+      <p class="quiz-sub coach-body">${s.topSet ? T.bodyTop(s.hi, from, s.at) : s.hi > s.lo ? T.bodyRange(s.hi, from, s.at) : T.body(s.hi, from, s.at)}</p>
       ${coachWhy(T.why)}
       ${note ? `<p class="coach-note" id="coach-note">${note}</p>` : ''}
       <button class="release-btn" id="coach-yes" onclick="FORGE.coachAnswer(true)">${T.yes(to)} <i class="ti ti-check"></i></button>
@@ -6517,10 +6520,12 @@
   //      sets used, the heavier on a tie, so a tired drop set at the end can't
   //      start you lighter), and the reps the first set at that weight got
   //      (kept inside today's range). Beat it.
-  //   2. Suggest up (ACSM 2009 "2-for-2"): the last two sessions of the move,
-  //      anywhere, ran today's range at that same working weight, each with
-  //      at least the sets the program asks for, every one at the top of the
-  //      range. A pop-up offers one loadable step up, reps back to the bottom.
+  //   2. Suggest up (ACSM 2009 "2-for-2"): the last two sessions of the move
+  //      at today's reps, on any workout day, used that same working weight,
+  //      each with at least the sets the program asks for, every one at the top
+  //      of the range. A pop-up offers one loadable step up, reps back to the
+  //      bottom. v0.70.2: sessions at other reps in between are left out, so a
+  //      lighter day no longer hides two good heavy ones. See upSessionsOf().
   //   3. A different rep range (a goal switch, or a move done on another day
   //      with other reps): the weight is worked out from last time with the
   //      Epley estimate, rounded down to a loadable weight, reps at the bottom.
@@ -6555,6 +6560,7 @@
     inferSlack: 2,                   // old logs have no range: reps this far outside it mean it changed
     epleyCap: 12,
     upSessions: 2,                   // v0.55: ACSM 2009, two sessions in a row
+    mixedDays: 28,                   // v0.70.2: only other reps for longer than this: one session at the old weight before a step up
     bwAddMaxReps: 8,                 // v0.55: dips and pull-ups at body weight on a power day add weight when the range tops out here or lower, else one more rep
     stallSessions: 3, deload: 0.9,   // v0.53
     bigDrop: 0.15, fewer: 0.7,       // v0.69.3: a rebuild more than 15% lighter is fewer reps at the same weight instead
@@ -6862,7 +6868,8 @@
     // session at the old weight comes first.
     const newest = moveSessions(ex.id).pop();
     const firstBack = !!newest && awaySince(newest.at);
-    const up = !firstBack && upReady(ex, range, load, top, need, added);
+    const runs = upSessionsOf(ex, dayId, range, load, added);
+    const up = !runs.firstBack && upReady(ex, range, load, top, need, added, runs.list);
     if (up) {
       if (repClimb) {
         // Dips and pull-ups at body weight: one more rep, not added weight (approved copy).
@@ -6874,6 +6881,7 @@
         plan.up = { to: storedW(to), reps: range.lo, hi: range.hi, lo: range.lo };
       }
       if (up === 'top') plan.up.topSet = true;
+      if (runs.mixed) plan.up.at = atReps(repsName(ex.reps));   // the pop-up can't say "in a row" then
     } else if (!added) {
       const three = lastThree(ex, range, load, top, !!varied);
       const d = three && stallDeload(ex, range, top, shown, three);
@@ -6931,15 +6939,34 @@
     }) ? null : { w: w, reps: reps };
   }
 
-  // v0.55, rule 2: the last two sessions of the move, anywhere, each at this
-  // working weight and range, with at least today's sets, all at the top.
+  // v0.70.2: the sessions a step up is read from. A heavy day and a lighter,
+  // higher rep day of one move are two different tests (v0.70.1), so only the
+  // sessions at today's reps count.
+  //   list       the last two of those, oldest first
+  //   mixed      the move was run at other reps between or after them
+  //   firstBack  one session at the old weight comes first: 10 days or more
+  //              without a workout since the last of them, or, with only other
+  //              reps since, more than mixedDays, or this workout day itself ran
+  //              other reps last time (a goal switched and switched back)
+  function upSessionsOf(ex, dayId, range, load, added) {
+    const all = moveSessions(ex.id);
+    const like = x => ranSameReps(ex, x.exLog) || !!readTopSet(ex, x.exLog, range, load, added);
+    const list = all.filter(like).slice(-PROGRESSION.upSessions), last = list[list.length - 1];
+    if (!last) return { list: list, mixed: false, firstBack: false };
+    const onDay = all.filter(x => x.day === dayId).pop();
+    return { list: list, mixed: all.slice(all.indexOf(list[0])).length > list.length,
+             firstBack: awaySince(last.at) || (last !== all[all.length - 1] &&
+               (Date.now() - last.at > PROGRESSION.mixedDays * 864e5 || (!!onDay && !like(onDay)))) };
+  }
+
+  // v0.55, rule 2: the last two sessions of the move at today's reps (`last`,
+  // see upSessionsOf), each at this working weight, with at least today's sets,
+  // all at the top.
   // v0.60: a session that opens on this weight and backs off counts on its top
   // sets alone: all of them at the top of the range, or any one of them when
   // it did as many back-off sets. Returns false, 'all' (every set) or 'top'.
-  function upReady(ex, range, load, top, need, added) {
-    const n = PROGRESSION.upSessions;
-    const last = moveSessions(ex.id).slice(-n);
-    if (last.length < n) return false;
+  function upReady(ex, range, load, top, need, added, last) {
+    if (last.length < PROGRESSION.upSessions) return false;
     let how = 'all';
     const ok = last.every(x => {
       const s = readSession(x.exLog, range, load);

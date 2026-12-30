@@ -105,24 +105,27 @@ const COACH_TEXT = {
   up: {
     tag: 'Ready for more',
     title: 'Time to add weight',
-    body: (reps, weight) => `Two sessions in a row you hit all ${reps} reps on every set at ${weight}. That\u2019s the signal.`,
-    bodyRange: (top, weight) => `Two sessions in a row you hit ${top} on every set at ${weight}. That\u2019s the signal.`,
+    // at: "at 5 reps", only when the move was also run at other reps in between
+    // (v0.70.2), because "in a row" would be wrong then. Empty otherwise.
+    lead: (at) => at ? `Your last two sessions ${at}, you hit` : 'Two sessions in a row you hit',
+    body: (reps, weight, at) => `${COACH_TEXT.up.lead(at)} all ${reps} reps on every set at ${weight}. That\u2019s the signal.`,
+    bodyRange: (top, weight, at) => `${COACH_TEXT.up.lead(at)} ${top} on every set at ${weight}. That\u2019s the signal.`,
     // v0.60: the offer came from the top set, with lighter sets after it.
-    bodyTop: (reps, weight) => `Two sessions in a row you hit ${reps} reps at ${weight}, your heaviest set. That\u2019s the signal.`,
-    bodyTopStrength: (reps) => `Two sessions in a row you hit ${reps} reps at body weight, your heaviest set. On a strength day, the next step is a little weight, not more reps.`,
+    bodyTop: (reps, weight, at) => `${COACH_TEXT.up.lead(at)} ${reps} reps at ${weight}, your heaviest set. That\u2019s the signal.`,
+    bodyTopStrength: (reps, at) => `${COACH_TEXT.up.lead(at)} ${reps} reps at body weight, your heaviest set. On a strength day, the next step is a little weight, not more reps.`,
     why: 'Progressive overload: your muscles adapt to what you ask of them, so asking a little more is how strength keeps growing.',
     barNote: (to, perSide, unit) => `${to} is the bar plus ${perSide} ${unit} a side.`,
     yes: (to) => `Go to ${to}`,
     no: (from) => `Stay at ${from}`,
     // Dips and pull-ups at body weight: one more rep, not more weight.
     titleBw: 'Time for one more rep',
-    bodyBw: (reps) => `Two sessions in a row you hit ${reps} on every set. That\u2019s the signal.`,
+    bodyBw: (reps, at) => `${COACH_TEXT.up.lead(at)} ${reps} on every set. That\u2019s the signal.`,
     yesBw: (reps) => `Aim for ${reps} reps`,
     noBw: (reps) => `Stay at ${reps}`,
     // Dips and pull-ups at body weight on a strength day (power goal, low rep
     // target): a little weight, not more reps. Rule approved by Jonny Dec 19;
     // these words follow section 3 and he hasn't seen them yet.
-    bodyStrength: (top) => `Two sessions in a row you hit ${top} on every set. On a strength day, the next step is a little weight, not more reps.`,
+    bodyStrength: (top, at) => `${COACH_TEXT.up.lead(at)} ${top} on every set. On a strength day, the next step is a little weight, not more reps.`,
     noteStrength: 'A dip belt works, or hold a dumbbell between your feet.',
     yesStrength: (step) => `Add ${step}`,
     noStrength: 'Stay at bodyweight'
