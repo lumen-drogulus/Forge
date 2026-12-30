@@ -115,13 +115,19 @@ function V0694(g) {
   return g;
 }
 
-test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3, v0.61.10, v0.68 and v0.69.4 changes', () => {
+// v0.70.5: explosive push-ups are a speed move, so they stop at 5 (Jonny, Dec 29).
+function V0705(g) {
+  g.workouts['push-a'].exercises.find(e => e.id === 'explosive-pushup').reps = '5';
+  return g;
+}
+
+test('PH-PPL builds exactly what v0.41 had, plus the listed v0.53, v0.57.2, v0.57.3, v0.61.10, v0.68, v0.69.4 and v0.70.5 changes', () => {
   const { FORGE_DATA } = load();
   // v0.43 added allDays and program (lookups for other programs' days), and
   // workouts carries the other programs' days after PH-PPL's own.
   const { calculateE1RM, allDays, program, ...data } = FORGE_DATA;
   expect(program.id).toBe('ph-ppl');
-  const golden = V0694(V068(V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8'))))))));
+  const golden = V0705(V0694(V068(V06110(V0573(V0572(V053(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/ph-ppl-v041.json'), 'utf8')))))))));
   delete golden.sheetsWebhookUrl; delete golden.sheetsViewUrl;   // the Google Sheets addresses, gone since v0.61.9
   const built = strip(data);
   const own = Object.keys(golden.workouts);
