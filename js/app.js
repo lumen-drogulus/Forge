@@ -229,6 +229,14 @@
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   }
 
+  // The moment that says which day a workout belongs to (v0.70.6): when it was
+  // started, so 11:30 PM to 12:20 AM is on the first day, the one they call it
+  // by. One left open for hours, and logs with no start, go by when it ended.
+  function workoutDay(log) {
+    const end = Date.parse(log.completedAt), start = Number(log.startedAt);
+    return start > 0 && end >= start && end - start <= 6 * 3600 * 1000 ? start : end;
+  }
+
   // ===== CYCLE DERIVATION =====
   // Cycle position is no longer a stored counter. It is recomputed from what
   // you actually logged, so it self-heals after a cache clear, a
@@ -849,7 +857,7 @@
       logs[dayId].forEach(log => {
         if (!log.completedAt) return;
         const entry = {
-          date: localDateOf(log.completedAt),
+          date: localDateOf(workoutDay(log)),
           type: dayInfo.type,
           dayId: dayId,
           size: log.size || 'normal',
@@ -1890,6 +1898,10 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.6', items: [
+      ['Late workouts', 'A workout that runs past midnight now counts on the day you started it.'],
+      ['Plates', 'Shows only on moves you load with plates.'],
+    ] },
     { id: 'v0.70.5', items: [
       ['Safer starting weights', 'Build up to a heavy set you miss, and next time starts at the weight you hit. Moving to higher reps starts lighter.'],
       ['Explosive push-ups', 'Now 2 sets of 5 fast reps, not to failure.'],
@@ -2225,7 +2237,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.70.5';
+  const APP_VERSION = 'v0.70.6';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -4061,7 +4073,7 @@
         <button class="action-btn" id="note-btn" onclick="FORGE.openNote()">
           <i class="ti ti-pin"></i> Note
         </button>
-        ${!isBW && !bwMove && !isTimeMode && !ex.kb ? `
+        ${loadsPlates(ex) ? `
         <button class="action-btn" onclick="FORGE.openPlateCalc()">
           <i class="ti ti-barbell"></i> Plates
         </button>` : ''}
@@ -5000,7 +5012,7 @@
   const farStored = s => (s.entered === null ? '' : `${s.perHand ? '2\u00d7' : ''}${lbText(s.entered)} \u00b7 `) + farWords(s.far, s.long, false) + (s.secs ? ` \u00b7 ${s.secs}s` : '');
   // Heavier first, then farther. With no weight: farther first, then faster.
   function farDelta(h, metric, a, b) {
-    const since = ' since ' + histDate(a.t), long = !!b.top.x.long, out = (dir, l, s) => ({ dir: dir, long: l, short: s });
+    const since = ' since ' + histDate(a.on), long = !!b.top.x.long, out = (dir, l, s) => ({ dir: dir, long: l, short: s });
     const word = (d, what) => out(d > 0 ? 'up' : 'down', `${d > 0 ? '\u2191 +' : '\u2193 \u2212'}${what}`, `${d > 0 ? '\u2191' : '\u2193'} ${what}`);
     const add = (r, more) => out(r.dir, r.long + more + since, r.short);
     const level = out('flat', 'Level' + since, '\u2192 level');
@@ -5401,7 +5413,7 @@
         <i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>
         <span class="own-cap">${[catName(o.cat), load].filter(Boolean).join(' \u00b7 ') || 'Your move'}</span>
         <span class="own-big${top.length > 11 ? ' long' : ''}">${top || (o.way === 'cardio' ? 'Cardio' : 'No sets yet')}</span>
-        <span class="own-cap">${top ? 'Your best set \u00b7 ' + histDate(b.t) : way.name}</span>
+        <span class="own-cap">${top ? 'Your best set \u00b7 ' + histDate(b.on) : way.name}</span>
       </div>
       <div class="tip-note" id="own-can"><b>${T.yours}</b> ${T.missing} ${o.way === 'cardio' ? T.cardio : ['weight', 'reps', 'added'].includes(o.way) ? T.coached : T.tracked}</div>
       ${note && !here ? `<div class="tip-note"><b>Your note:</b> ${noteEsc(note)}</div>` : ''}
@@ -6413,7 +6425,7 @@
     const r = recapData(entry);
     const typeClass = toneClass(r.day);
     const size = entry.size ? entry.size.charAt(0).toUpperCase() + entry.size.slice(1) : '';
-    const when = past || localDateOf(entry.completedAt) !== todayLocal() ? `${histDate(Date.parse(entry.completedAt))} · ` : '';
+    const when = past || localDateOf(entry.completedAt) !== todayLocal() ? `${histDate(workoutDay(entry))} · ` : '';
     const sub = `${when}${r.day.name} · ${r.day.label} · ${r.early ? 'Ended early' : size}`;
     const mins = entry.durationMin > 0 ? entry.durationMin : '—';
     const compared = r.up + r.level + r.down;
@@ -6453,7 +6465,7 @@
 
         ${compared ? `
         <div class="rc-score">
-          <div class="rc-label">Vs ${r.prevSame ? `last ${r.day.name} · ${histDate(Date.parse(r.prevSame.completedAt))}` : 'last time'}${r.metric === 'volume' ? ' · by volume' : ' · by best set'}</div>
+          <div class="rc-label">Vs ${r.prevSame ? `last ${r.day.name} · ${histDate(workoutDay(r.prevSame))}` : 'last time'}${r.metric === 'volume' ? ' · by volume' : ' · by best set'}</div>
           <div class="rc-bar">
             ${r.up ? `<div class="up" style="flex-grow:${r.up}"></div>` : ''}
             ${r.level ? `<div class="flat" style="flex-grow:${r.level}"></div>` : ''}
@@ -6545,7 +6557,6 @@
     if (Store.locked.logs === true) return false;   // unreadable and couldn't be copied aside
     const end = at || Date.now();
     const completedAt = new Date(end).toISOString();
-    const dateKey = localDateOf(completedAt);
     const { away, ...live } = state.activeWorkoutLog;
     const durationMin = state.workoutStartTime ? Math.round(workoutMs(state.workoutStartTime, end, away) / 60000) : 0;
     // moreSets (Add a set, v0.39) only steers the screen during the session;
@@ -6588,7 +6599,7 @@
     const completed = Store.getCompletedDays();
     const day = dayById(state.activeWorkoutLog.dayId) || nextDay();
     completed.push({
-      date: dateKey,
+      date: localDateOf(workoutDay(logEntry)),
       type: day.type,
       dayId: day.id,
       size: state.activeWorkoutLog.size || 'normal',
@@ -7211,6 +7222,13 @@
     const m = ex && typeof MOVES !== 'undefined' ? MOVES[ex.id] : null;
     return !!(m && Array.isArray(m.equip) && m.equip.indexOf('barbell') >= 0 && ex.weightMode === 'free' && !isPaired(ex));
   }
+  // Moves you load with plates (v0.70.6): barbells, EZ bars and the machines with
+  // plate pegs. The Plates button used to show on dumbbells and cables too, where
+  // it put a whole barbell's weight in the box for one hand. The chest and
+  // shoulder press machines are on the list because many gyms have both kinds.
+  const PLATE_MOVES = new Set(['ez-skull-crusher', 'ez-reverse-curl', 'preacher-curl', 'leg-press', 'leg-press-calf-raise', 'hack-squat',
+    'hip-thrust', 'tbar-row', 'seated-calf-raise', 'machine-chest-press', 'machine-shoulder-press']);
+  function loadsPlates(ex) { return isBarbell(ex) || PLATE_MOVES.has(ex.id); }
   // The grid a move loads on, in the shown unit: base + k * step. v: the weight
   // it is on now. v0.69.3: a barbell move under the bar's own weight is on a
   // lighter or a fixed bar, and moves 5 lb (2.5 kg) like everything else. It
@@ -7920,7 +7938,7 @@
         const t = Date.parse(iso);
         if (!isFinite(t)) return;
         if (!ex && exLog.name) name = exLog.name;
-        raw.push({ t: t, iso: iso, dayId: entry.dayId || dayId, sets: sets, cut: !!exLog.cut, target: exLog.target, exLog: exLog });
+        raw.push({ t: t, on: entry.completedAt ? workoutDay(entry) : t, iso: iso, dayId: entry.dayId || dayId, sets: sets, cut: !!exLog.cut, target: exLog.target, exLog: exLog });
       });
     });
     raw.sort((a, b) => a.t - b.t);
@@ -8037,7 +8055,7 @@
   // the Trend card. dir is up / down / flat.
   function histDelta(h, metric, a, b) {
     if (h.kind === 'far') return farDelta(h, metric, a, b);
-    const since = ' since ' + histDate(a.t);
+    const since = ' since ' + histDate(a.on);
     const out = (dir, long, short) => ({ dir: dir, long: long, short: short });
     if (metric === 'volume') {
       if (!a.vol) return out('flat', 'Volume' + since, '→ level');
@@ -8231,7 +8249,7 @@
       readout = `
         <div class="hist-readout">
           <div class="hist-big"><span>${metric === 'volume' ? histVolLabel(h.kind, sel.vol, sel.top.x.long) : histTopLabel(h.kind, sel)}</span><small>${metric === 'volume' ? volUnit : loadUnit}</small></div>
-          <div class="hist-meta">${histDate(sel.t)} · ${sel.dayName} · ${sel.sets.length} set${sel.sets.length === 1 ? '' : 's'}</div>
+          <div class="hist-meta">${histDate(sel.on)} · ${sel.dayName} · ${sel.sets.length} set${sel.sets.length === 1 ? '' : 's'}</div>
           <div class="hist-delta ${sel.incline ? '' : delta ? delta.dir : ''}">${sel.incline ? `On ${sel.top.x.angle === 'decline' ? 'a decline' : 'an incline'}: not on the chart or in records` : delta ? at + delta.long : at ? at + 'one session, nothing to compare yet' : 'One session in this range'}</div>
         </div>`;
     }
@@ -8260,7 +8278,7 @@
 
     const rows = listed.slice().reverse().map(s => `
       <button class="hist-row${s === sel ? ' active' : ''}${s.incline ? ' incline' : ''}" aria-pressed="${s === sel}" onclick="FORGE.histPick(${s.t})">
-        <span class="hist-row-date">${histDate(s.t)}</span>
+        <span class="hist-row-date">${histDate(s.on)}</span>
         <span class="hist-row-code" style="color:${s.tone.replace('-line', '-ink')}">${s.dayName}</span>
         <span class="hist-row-top">${histTopLabel(h.kind, s)}</span>
         <span class="hist-row-vol">${histVolLabel(h.kind, s.vol, s.top.x.long)}</span>
@@ -8280,7 +8298,7 @@
         ${readout}
         ${chart}
         ${note ? `<div class="hist-note">${note}</div>` : ''}
-        ${sel ? `<div class="hist-sets"><div class="hist-label">Sets · ${histDate(sel.t)}</div><div class="hist-pills">${pills}</div></div>` : ''}
+        ${sel ? `<div class="hist-sets"><div class="hist-label">Sets · ${histDate(sel.on)}</div><div class="hist-pills">${pills}</div></div>` : ''}
         ${rows ? `<div class="hist-list">
           <div class="sheet-section-label hist-list-head"><span>Sessions</span><span>${h.kind === 'time' || h.kind === 'reps' || h.kind === 'far' ? 'Best · total' : h.kind === 'carry' ? 'Top set · time' : 'Top set · vol'}</span></div>
           ${rows}
@@ -9542,7 +9560,7 @@
 
     let html = '<section class="history-list"><div class="section-header">Recent workouts</div>';
     recent.forEach((log, idx) => {
-      const date = new Date(log.completedAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const date = new Date(workoutDay(log)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
       const dayInfo = dayById(log.dayId);
       const tone = dayInfo ? toneClass(dayInfo) : 'power';
       const totalSets = log.exercises.reduce((s, e) => s + e.sets.length, 0);
@@ -9826,7 +9844,7 @@
               aria-pressed="${celebrationSoundOn()}" aria-label="PR sounds"><i class="ti ti-volume"></i> <span id="settings-prsnd-val">${celebrationSoundOn() ? 'On' : 'Off'}</span></button>
           </div>
           <div class="settings-help" id="settings-restvol-help">
-            0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner; on iPhone the silent switch mutes them too.
+            0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner. On iPhone, the silent switch can mute all of these, the rest sound too, and there is no vibration.
           </div>`)}
         ${folder('about', `
           <button class="action-btn" id="breathe-open" onclick="FORGE.openBreathing()">
@@ -10290,7 +10308,9 @@
   function clearToday() {
     const today = todayLocal();
     const completed = Store.getCompletedDays();
-    const todayEntries = completed.filter(c => c.date === today);
+    // By when it ended: one finished a minute ago, after midnight, can be cleared too (v0.70.6).
+    const isToday = c => (c.completedAt && !c.manual ? localDateOf(c.completedAt) : c.date) === today;
+    const todayEntries = completed.filter(isToday);
 
     // Active session with nothing saved yet: just kill the session
     // Records set in a session that gets thrown away go with it.
@@ -10338,7 +10358,7 @@
         }
       });
       Store.saveLogs(logs);
-      Store.set('completedDays', completed.filter(c => c.date !== today));
+      Store.set('completedDays', completed.filter(c => !isToday(c)));
 
       refreshCycle();          // no manual rollback; it recomputes
       resetWorkoutState();

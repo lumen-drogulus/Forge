@@ -240,6 +240,8 @@ test('the same move under another name is offered first; nothing is added twice'
 });
 
 // ---- Nine ways to log ----
+const LOGGED = { ownMoves: { 'own-a': own('own-a', { days: ['push-a'] }) } };
+const HAD = { 'push-a': [workout('push-a', 3, [move('own-a', '8-12', [set(100, 10)], 'Belt Squat')])] };
 const YD = 0.9144;
 const WAYS = {
   weight: [{ way: 'weight' }, { 'weight-input': 100, 'reps-input': 8 }, '100 × 8', { weight: 100, reps: 8 }],
@@ -366,6 +368,25 @@ test('Tips says plainly what FORGE can and can\u2019t do for it', async ({ page 
   await expect(page.locator('#own-can')).toContainText('It won\u2019t tell you when to go up on this one.');
 });
 
+test('Plates shows on a barbell move of your own and on no other', async ({ page }) => {
+  await open(page, { keys: { ownMoves: { 'own-a': own('own-a', { days: ['push-a'] }), 'own-b': own('own-b', { name: 'Zercher Squat', load: 'barbell', days: ['push-a'] }), 'own-c': own('own-c', { name: 'Tate Press', load: 'dumbbells', days: ['push-a'] }) } } });
+  await start(page);
+  for (const [id, n] of [['own-a', 0], ['own-b', 1], ['own-c', 0]]) {
+    await goTo(page, id);
+    await expect(page.locator('.exercise-actions .action-btn', { hasText: 'Plates' }), id).toHaveCount(n);
+  }
+});
+test('a workout that ran past midnight reads as the day it started on the move\u2019s page too', async ({ page }) => {
+  const end = new Date(Date.now() - 5 * DAY); end.setHours(0, 20, 0, 0);
+  const late = Object.assign({}, HAD['push-a'][0], { date: end.toISOString(), completedAt: end.toISOString(), startedAt: end.getTime() - 50 * 60000 });
+  await open(page, { keys: LOGGED, logs: { 'push-a': [late] } });
+  await start(page);
+  await goTo(page, 'own-a');
+  await page.evaluate(() => FORGE.showInfo());
+  const day = new Date(end.getTime() - 50 * 60000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  await expect(page.locator('.own-plate')).toContainText(day);
+});
+
 // ---- Swap ----
 test('swapped in for one of the plan\u2019s, made on the spot; and swapped out again', async ({ page }) => {
   await open(page);
@@ -415,8 +436,6 @@ test('an own move that comes up every time can be swapped, and FORGE says it can
 });
 
 // ---- Change, remove, bring back ----
-const LOGGED = { ownMoves: { 'own-a': own('own-a', { days: ['push-a'] }) } };
-const HAD = { 'push-a': [workout('push-a', 3, [move('own-a', '8-12', [set(100, 10)], 'Belt Squat')])] };
 test('a new name reaches old workouts, and how it\u2019s logged is locked once there are sets', async ({ page }) => {
   await open(page, { keys: LOGGED, logs: HAD });
   await page.locator('.nav-item[data-tab="settings"]').click();
