@@ -47,20 +47,23 @@ const stopAt = (page, box, ms) => page.evaluate(([box, ms]) => new Promise(done 
   document.querySelector(box).getAnimations({ subtree: true }).forEach(a => { a.playbackRate = 0; a.currentTime = ms; });
   requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)));
 }), [box, ms]);
-// A picture of a mark, and how much of it is cyan and amber, in percent.
+// A picture of a mark, and how much of it is cyan, amber and pink, in percent.
 async function look(page, mark) {
   const box = await page.locator(mark).boundingBox();
   const png = (await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: box.height } })).toString('base64');
-  const seen = await page.evaluate(async s => {
+  return page.evaluate(async s => {
     const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode();
     const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
     const x = c.getContext('2d'); x.drawImage(i, 0, 0);
     const d = x.getImageData(0, 0, c.width, c.height).data;
-    let cyan = 0, amber = 0;
-    for (let k = 0; k < d.length; k += 4) { if (d[k + 2] - d[k] > 60) cyan++; if (d[k] - d[k + 2] > 60) amber++; }
-    return { cyan: cyan * 400 / d.length, amber: amber * 400 / d.length };
+    let cyan = 0, amber = 0, pink = 0;
+    for (let k = 0; k < d.length; k += 4) {
+      if (d[k + 2] - d[k] > 60) cyan++;
+      if (d[k] - d[k + 2] > 60) amber++;
+      if (d[k] - d[k + 1] > 60 && d[k + 2] - d[k + 1] > 60) pink++;
+    }
+    return { cyan: cyan * 400 / d.length, amber: amber * 400 / d.length, pink: pink * 400 / d.length };
   }, png);
-  return Object.assign(seen, { png });
 }
 const whole = p => { expect(p.cyan).toBeGreaterThan(15); expect(p.amber).toBeGreaterThan(30); };
 // What that phone showed: nothing inside the mark is drawn.
@@ -105,20 +108,23 @@ test('nothing fades the mark as a whole, on the PR screen or the recap', async (
 });
 
 // The strike's jolt moves the logo 3.4% down and 1.5% up: the still one stays covered.
+// A pink tile of the same size and corners takes its place here, so one pixel of it shows.
 for (const [ms, what] of [[560, 'the hammer up'], [743, 'the jolt down'], [808, 'the jolt up'], [1800, 'at rest']]) {
   test(`with everything drawn the still logo behind is never seen: ${what} (browser)`, async ({ page }) => {
     await hold(page);
     await seeded(page, 'ph-ppl');
-    await page.addStyleTag({ content: '#pr-sparks { visibility: hidden !important; }' });
+    const still = await page.evaluate(() => { const s = getComputedStyle(document.getElementById('pr-mark')); return s.backgroundImage + ' ' + s.backgroundSize; });
+    expect(still).toMatch(/icon-v4-192\.png.* 92%/);
+    await page.addStyleTag({ content: '#pr-sparks { visibility: hidden !important; } #pr-mark::before { content: ""; position: absolute; inset: 4%; border-radius: 22%; background: #f0f; }' });
     await save(page, 100);
     await save(page, 105);
     await up(page);
     await stopAt(page, '#pr-overlay', ms);
-    const now = await look(page, '#pr-mark');
-    expect(now.cyan).toBeGreaterThan(15);
-    await page.addStyleTag({ content: '#pr-mark { background: none !important; }' });
-    const without = await look(page, '#pr-mark');
-    expect(now.png).toBe(without.png);
+    const drawn = await look(page, '#pr-mark');
+    expect(drawn.cyan).toBeGreaterThan(15);
+    expect(drawn.pink).toBe(0);
+    await notDrawn(page);   // and the check can see it
+    expect((await look(page, '#pr-mark')).pink).toBeGreaterThan(50);
   });
 }
 
