@@ -1144,7 +1144,7 @@ button { font: inherit; color: inherit; }
 .stat-value.trend-down { color: var(--red-ink); }
 .stat-detail { font-family: var(--font-body); font-size: var(--t14); line-height: 19px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-@media (max-width: 389px) { .stat-detail { font-size: var(--t13); } }   /* "Need 2+ sessions" fills its card */
+@media (max-width: 389px) { .stat-detail { font-size: var(--t13); } }
 @media (max-width: 340px) { .stat-detail { font-size: var(--t11); } }
 
 .set-label { font-family: var(--font-mono); font-size: var(--t12); letter-spacing: calc(2px * var(--track)); text-transform: var(--caps); color: var(--text-muted); }
@@ -1596,6 +1596,8 @@ button { font: inherit; color: inherit; }
 .stat-tap:active { background: var(--bg-card); }
 .stat-tap .stat-label { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
 .stat-tap .stat-label .ti { font-size: var(--i14); }
+/* v0.70.1: what the Trend card waits for is never cut short (EZ View at 320 wide) */
+@media (max-width: 340px) { .stat-tap .stat-detail { white-space: normal; } }
 
 /* ===== SETTINGS ===== */
 .settings-list { display: flex; flex-direction: column; gap: 10px; }

@@ -92,6 +92,7 @@ FORGE has one layout painted two ways (v0.65). Classic View is the default. EZ V
 - **The way back** from an exercise, cardio or the warm-up is a button that says List, in the style of Skip (v0.66).
 - **No emojis anywhere in the app** (Jonny, Dec 25: "Ya, no emojis please."). Use a word: Finisher, Primer. `tests/v066.spec.js` fails on one.
 - **Exercise screen:** button order is Tips, Swap, Note, Plates (Swap took Demo's place in v0.70, "agreed"; the video button is at the end of Tips). Short names like OHP stay. RPE stays.
+- **Up and down (v0.70.1):** green, red or an arrow only between sessions at the same reps. The Trend card names the reps on a second line only when a move has been run at others too, and shows a lone dash with "Need 2+ logs" when there is nothing fair to compare. The history chart has one line for each rep range.
 - **Swap a move (v0.70):** a row is a 68 px picture of the move in the lifter's own figure, theme and day color, then the name, one line on what the move is, and their own last time. The line says what it is, never that it is easier, better or safer. Home's rows are 44 px tall in both views, because a tap on one swaps it. The main button is Just today; From now on is the outlined one under it.
 - **Long names:** they run to a second line on Home and PRs. EZ View never cuts a name that Classic View shows whole.
 - **Pop-ups:** FORGE's own, never the browser's. A list always opens at its top.
@@ -105,7 +106,7 @@ FORGE has one layout painted two ways (v0.65). Classic View is the default. EZ V
 3. Compare the two views: same items, same order, same rows. `tests/v065.spec.js` does this for the main screens; add a new screen to it.
 4. Compare Classic View with main. Nothing moves except what Jonny approved.
 5. Try every day color, including the check marks.
-6. Try the longest real text: "Weighted Standing Calf Raises", "Behind-the-Body Cable Curl", "Bodyweight Walking Lunges", "Single-Arm KB Floor Press", "Need 2+ sessions", and a pinned note.
+6. Try the longest real text: "Weighted Standing Calf Raises", "Behind-the-Body Cable Curl", "Bodyweight Walking Lunges", "Single-Arm KB Floor Press", "Need 2+ logs", and a pinned note.
 7. Try a preset plan too, not only PH-PPL.
 8. Confirm each page uses its own background from the table above.
 9. If a figure was added or changed, check that EZ View's corners cut nothing.

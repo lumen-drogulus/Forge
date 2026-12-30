@@ -1,8 +1,8 @@
-# FORGE: current state (v0.70)
+# FORGE: current state (v0.70.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 29, 2026 (v0.70, cache v100). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 29, 2026 (v0.70.1, cache v101). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -374,7 +374,7 @@ e1RM is off every screen (v0.34). Records still store an e1rm number; nothing sh
 
 Recap (v0.35): the finish screen, reached by Complete workout or by End when anything was logged (End with nothing logged goes Home). Built by `recapData(entry)` from `forge_logs` only; nothing new is stored.
 
-- Each move is compared with its last session on the same day id, or on any day if this day never had it. Power days compare the top set; every other day (hypertrophy, calisthenics, Back & Core, kettlebell) compares volume. Both go through `histDelta()`.
+- Each move is compared with its last session at the same reps (v0.70.1), on the same day id, or on any day if this day never had it. With none at those reps the row says "first at 5 reps" and stays out of the score. Power days compare the top set; every other day (hypertrophy, calisthenics, Back & Core, kettlebell) compares volume. Both go through `histDelta()`.
 - PRs are `exerciseHistory()`'s `isPR`, so a first log never counts and a 0 lb load set never counts. The count is moves, not sets.
 - Ended early = any planned move with no sets: title "Logged", moves shown done / planned, a Not done list.
 - Load moved shows on non-power days only (Jonny's call), with the % change over the same moves as last time. It counts both hands on paired moves and bodyweight minus assist on BW± moves.
@@ -653,6 +653,23 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.70.1 (fix release: up and down compare like with like)
+
+Backlog 5 and 155b. The Trend card took a move's last three sessions from any day and compared top weights, so 75 x 5 then 65 x 10 read "down 10 lb".
+
+- **The rule.** Whatever says up or down compares only sessions of a move that ran the same reps. The logged `target` says which; the wording is evened out by `repsName()` ("10 ea" is "10"). It is the rule `ranSameReps()` already uses for Last time and coaching. Not the same day (the same reps on two days are one trend), not overlapping ranges (100 x 8 and 95 x 10 would read as a drop), not an estimated max (unreliable past 12 reps, and nobody can check it at a glance).
+- It is also rule 2 of the approved progress review (backlog 124), except which weight is read: the review goes by the weight most sets used, this by the top set, because the card opens the history sheet, whose chart, records and words are all about the top set. Settle that when the review is built.
+- The card's "Need 2+ sessions" was cut short in EZ View, and in Classic View at 390 wide. It says "Need 2+ logs" now.
+- `nameReps(ex, sessions)` puts `ran` on every session in `exerciseHistory()`. A log from before v0.52 has no target: it takes the first of these its reps fit: that workout day's reps, reps logged later, the move's reps on other days. Failing all, its own reps. Anything new that compares sessions filters on `s.ran`.
+- Trend card: `historyTrend(ex)` takes the exercise as it is today, not its id. Its second line (`#trend-reps`, `atReps()`) says which reps, only when the move has been run at others too.
+- History sheet: up or down is about the reps of the session picked, and starts with them ("At 5 reps:") when the sheet holds more than one kind. From a workout it opens on the last session at today's reps (`state.hist.ran`). The chart draws one line for each rep range.
+- PR rows: the small line follows the record's reps while they are still being run, else the latest.
+- Checked, no change: mixed rep ranges can't cause a stall, a lighter offer or "back after an easy day", all of those read `readSession()`. They do hold back a step up: `upReady()` wants the move's last two sessions, of any kind, at today's reps.
+- Inside one built-in plan only pike push-ups and inverted rows run at two rep ranges. The mix comes from Change workout, swaps, added moves and a change of plan.
+- Swap sheet: a move left halfway today says "1 set done today", and its weight is the last set's (`halfDone()`).
+- The testers' question 2 also asks which workout app they used before.
+- Tests: `tests/v0701.spec.js`.
 
 ### v0.70 (swap a move)
 

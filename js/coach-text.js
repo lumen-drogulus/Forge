@@ -25,11 +25,14 @@ const COACH_TEXT = {
     yours: 'The one in your plan',
     last: (what) => `Your last time: <span class="nb">${what}</span>`,
     first: 'New to you',
+    today: (n) => `${n} ${n === 1 ? 'set' : 'sets'} done today`,
     // ----- one move, before it goes in -----
     newWeight: 'Yours to set. It\u2019s your first time on this one',
     sameWeight: (w) => `${w}, like your last time`,
     workedOut: (w) => `${w}, worked out from your last time`,
     bodyLast: (reps) => `Body weight. Last time ${reps}`,
+    todayWeight: (w) => `${w}, like your last set today`,
+    bodyToday: (reps) => `Body weight. ${reps} ${reps === 1 ? 'rep' : 'reps'} on your last set today`,
     timed: 'This one is timed, not counted.',
     counted: 'This one counts reps, not time.',
     oneSide: (each) => `One ${each} at a time. A set is both.`,
@@ -199,7 +202,7 @@ const COACH_TEXT = {
     questions: (phone) => [
       phone ? `FORGE detected that your phone is an ${phone}. Is that correct, and which model is it?`
             : 'Which phone do you have, iPhone or Android, and which model is it?',
-      'How long have you been lifting?',
+      'How long have you been lifting, and have you used another workout app before? Which one?',
       'Setting it up: was anything unclear before you got to your first workout?',
       'During the workout: where did you get stuck or confused? Which screen, what did you tap, and what did you expect?',
       'Did anything look broken, hard to read or slow?',
