@@ -1942,6 +1942,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.1', items: [
+      ['Fairer trends', 'Trend now compares only the same reps. A heavy day is measured against your last heavy days, never against a lighter day with more reps.'],
+    ] },
     { id: 'v0.70', items: [
       ['Swap a move', 'Machine taken, or a move you don\u2019t like? Tap Swap during a workout, or tap a move on Home, and pick one that trains the same muscles.'],
       ['Today or for good', 'Keep a swap just for today or from now on. Undo it in Settings, under Plan.'],
@@ -2260,7 +2263,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.70';
+  const APP_VERSION = 'v0.70.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3833,7 +3836,7 @@
     const prevData = getPreviousExerciseData(ex.id, day.id, ex);
     const prData = getPR(ex.id, prModeOf(ex));
     // One history across every workout day (v0.29), the same one the history sheet reads.
-    const trendData = historyTrend(ex.id);
+    const trendData = historyTrend(ex);
 
     // Determine number of sets (for 'to failure' exercises, use the defined sets count)
     const numSets = slotCount(ex, log);
@@ -3989,7 +3992,8 @@
       const inner = `
           <div class="stat-label">Trend${tr.has ? ' <i class="ti ti-chevron-right"></i>' : ''}</div>
           <div class="stat-value ${t ? (t.direction === 'up' ? 'trend-up' : t.direction === 'down' ? 'trend-down' : '') : ''}">${t ? t.value : '—'}</div>
-          <div class="stat-detail">${t ? t.detail : (tr.has ? 'Need 2+ sessions' : 'No data')}</div>`;
+          <div class="stat-detail">${t ? t.detail : (tr.has ? 'Need 2+ logs' : 'No data')}</div>
+          ${tr.at ? `<div class="stat-detail" id="trend-reps">${tr.at}</div>` : ''}`;
       return tr.has
         ? `<button class="stat-card stat-tap" onclick="FORGE.openHistory('${ex.id}', true)" aria-label="Trend. Open ${ex.name} history">${inner}</button>`
         : `<div class="stat-card">${inner}</div>`;
@@ -4960,8 +4964,17 @@
   }
   const swapPic = id => { const i = SWAP_PICS.ids.indexOf(id), n = SWAP_PICS.across, rows = Math.ceil(SWAP_PICS.ids.length / n); return `<span class="swap-pic" ${i < 0 ? 'data-none' : `style="background-position:${(i % n) / (n - 1) * 100}% ${Math.floor(i / n) / (rows - 1) * 100}%"`} aria-hidden="true"></span>`; };
 
+  // The last set done today on a move this slot was swapped from halfway, or null (v0.70.1).
+  // Going back opens on it, so it is what the row and the sheet name.
+  function halfDone(id) {
+    const e = sw.live && state.activeWorkoutLog.exercises.find(x => x.cut && x.id === id && slotKeyOf(x) === sw.key && x.sets.length);
+    return e ? { n: e.sets.length, last: readSet(e.sets[e.sets.length - 1]) } : null;
+  }
+
   // Their own last time on a move, in the app's own words. Never the other move's number.
   function swapLast(ex) {
+    const half = halfDone(ex.id);
+    if (half) return COACH_TEXT.swap.today(half.n);
     if (ex.trackMode === 'time') { const t = getTimePreviousData(ex.id, sw.day.id, ex); return t ? COACH_TEXT.swap.last(t.display) : COACH_TEXT.swap.first; }
     const p = getPreviousExerciseData(ex.id, sw.day.id, ex);
     return p ? COACH_TEXT.swap.last(`${p.label || (isPaired(ex) ? '2\u00d7' : '') + fmtLoad(shownW(p.weight)) + ' ' + wUnit()}, ${p.detail}`) : COACH_TEXT.swap.first;
@@ -5053,6 +5066,9 @@
   function swapWeight(ex) {
     const T = COACH_TEXT.swap;
     if (ex.trackMode === 'time') return '';
+    const half = halfDone(ex.id), x = half && half.last;
+    if (x) return x.form === 'bw' ? T.bodyToday(x.reps)
+      : T.todayWeight((x.form === 'signed' ? `BW${x.add < 0 ? '-' : '+'}${fmtLoad(Math.abs(x.add))}` : (x.form === 'pair' ? '2\u00d7' : '') + fmtLoad(x.load)) + ' ' + wUnit());
     const prev = getPreviousExerciseData(ex.id, sw.day.id, ex), plan = progressionPlan(ex, sw.day.id);
     if (ex.weightMode === 'bw' && !(prev && prev.add)) return prev ? T.bodyLast(prev.detail) : 'Body weight';
     if (!prev) return T.newWeight;
@@ -5460,9 +5476,10 @@
   // ===== RECAP (v0.35) =====
   // The FORGED screen is a recap: every move against the last time this same
   // day was run (or the move's last session anywhere, if this day never had
-  // it). Power days compare the best set; every other day compares volume, so
-  // dropping the weight for more reps doesn't read as going backwards. It is
-  // all worked out from the log, so nothing new is stored.
+  // it), at the same reps (v0.70.1). Power days compare the best set; every
+  // other day compares volume, so dropping the weight for more reps doesn't
+  // read as going backwards. It is all worked out from the log, so nothing new
+  // is stored.
   function recapData(entry) {
     const day = dayById(entry.dayId) || nextDay();
     const curT = Date.parse(entry.completedAt);
@@ -5528,8 +5545,10 @@
       // and next time isn't held against the half that was done.
       if (row.cut) return;
       const whole = metric === 'volume' ? before.filter(x => !x.cut) : before;
-      const prev = whole.filter(x => x.dayId === entry.dayId).pop() || whole[whole.length - 1];
-      if (!prev) { row.last = before.length ? '' : 'first log'; return; }
+      // v0.70.1: only a session at the same reps is a fair one to hold it against.
+      const like = whole.filter(x => x.ran === cur.ran);
+      const prev = like.filter(x => x.dayId === entry.dayId).pop() || like[like.length - 1];
+      if (!prev) { row.last = !before.length ? 'first log' : whole.length ? `first ${atReps(cur.ran)}` : ''; return; }
       row.last = 'last ' + histTopLabel(h.kind, prev);
       const d = histDelta(h, metric, prev, cur);
       row.dir = d.dir;
@@ -7235,7 +7254,7 @@
         const t = Date.parse(iso);
         if (!isFinite(t)) return;
         if (!ex && exLog.name) name = exLog.name;
-        raw.push({ t: t, iso: iso, dayId: entry.dayId || dayId, sets: sets, cut: !!exLog.cut });
+        raw.push({ t: t, iso: iso, dayId: entry.dayId || dayId, sets: sets, cut: !!exLog.cut, target: exLog.target, exLog: exLog });
       });
     });
     raw.sort((a, b) => a.t - b.t);
@@ -7287,9 +7306,49 @@
         dayName: day ? day.name : s.dayId
       }));
     });
+    nameReps(ex, sessions);
     const paired = !!(ex && ex.pair) || sessions.some(s => s.sets.some(x => x.form === 'pair'));
     return { id: id, ex: ex, name: name, kind: kind, paired: paired, sessions: sessions, inclineSessions: inclineSessions };
   }
+
+  // ----- Like with like (v0.70.1) -----
+  // A heavy day and a lighter, higher rep day of one move are two different
+  // tests: 75 x 5 after 65 x 8 is no gain, and 65 x 8 after 75 x 5 no loss. So
+  // whatever calls a move up or down compares only the sessions that ran the
+  // same reps: the Trend card, the history sheet, its lines and the recap.
+  // It is the rule the Last time card and the coaching go by (ranSameReps).
+  //
+  // The reps a session ran, as one name: '5', '8-12', 'to failure', '30-60s'.
+  function repsName(reps) {
+    const r = repRange(reps);
+    return r ? (r.lo === r.hi ? String(r.lo) : r.lo + '-' + r.hi) : bareReps({ reps: reps == null ? '' : reps }).trim().toLowerCase();
+  }
+  // Names every session. The logged target says it. Logs from before v0.52 have
+  // none, so they take the first of these their own reps fit: that workout day's
+  // reps, the reps logged later (newest first), what the move runs elsewhere.
+  function nameReps(ex, sessions) {
+    const own = [];
+    sessions.forEach(s => { if (s.target) own.unshift(s.target); });
+    const slots = Object.keys(FORGE_DATA.workouts).map(d => (FORGE_DATA.workouts[d].exercises || []).find(e => ex && e.id === ex.id)).filter(Boolean).map(e => e.reps);
+    const onDay = d => { const w = FORGE_DATA.workouts[d], e = w && (w.exercises || []).find(x => ex && x.id === ex.id); return e ? [e.reps] : []; };
+    const odd = [];
+    const near = (r, n) => { const g = repRange(r); return !!g && n >= g.lo - PROGRESSION.inferSlack && n <= g.hi + PROGRESSION.inferSlack; };
+    sessions.forEach(s => {
+      if (s.target) { s.ran = repsName(s.target); return; }
+      const n = s.top.x.reps || 0, list = onDay(s.dayId).concat(own, slots, ex && ex.reps ? [ex.reps] : []);
+      let fit = ex ? list.find(r => ranSameReps(Object.assign({}, ex, { reps: r }), s.exLog)) : own.find(r => near(r, n));
+      if (fit === undefined) fit = odd.find(r => near(r, n));
+      if (fit === undefined) { fit = n ? String(n) : ''; odd.push(fit); }
+      s.ran = repsName(fit);
+    });
+  }
+  // "at 5 reps", "at 8-12 reps", "to failure", "for max time", "at 30-60s".
+  function atReps(ran) {
+    return /^\d+(-\d+)?$/.test(ran) ? `at ${ran} ${ran === '1' ? 'rep' : 'reps'}`
+      : /fail/.test(ran) ? 'to failure' : /max/.test(ran) ? 'for max ' + (/time/.test(ran) ? 'time' : 'reps') : ran ? 'at ' + ran : '';
+  }
+  // Has this move been run at any other reps than these?
+  function mixedReps(list, ran) { return list.some(s => s.ran !== ran); }
 
   function histTopLabel(kind, s) {
     return kind === 'time' ? s.top.x.secs + 's' : s.top.x.label;
@@ -7351,19 +7410,25 @@
     return out(dr > 0 ? 'up' : 'down', `${ru} ${dr > 0 ? '+' : '−'}${Math.abs(dr)} ${rp(Math.abs(dr))} at the same load${since}`, `${ru} ${Math.abs(dr)} ${rp(Math.abs(dr))}`);
   }
 
-  // The Trend card: change over the last three sessions of this move, from any
-  // workout day. Replaces the old per-day e1RM percentage (v0.29).
-  function historyTrend(exerciseId) {
-    const h = exerciseHistory(exerciseId);
-    const recent = h.sessions.slice(-3);
-    if (recent.length < 2) return { has: h.sessions.length > 0 || h.inclineSessions.length > 0, t: null };
+  // The Trend card: change over this move's last three sessions at today's reps,
+  // from any workout day (v0.29, same reps since v0.70.1). at: which reps, said
+  // only once the move has been run at others too.
+  function historyTrend(ex) {
+    const h = exerciseHistory(ex.id), ran = repsName(ex.reps);
+    const recent = h.sessions.filter(s => s.ran === ran).slice(-3);
+    const at = mixedReps(h.sessions, ran) ? atReps(ran) : '';
+    if (recent.length < 2) return { has: h.sessions.length > 0 || h.inclineSessions.length > 0, t: null, at: at };
     const d = histDelta(h, 'load', recent[0], recent[recent.length - 1]);
-    return { has: true, t: { direction: d.dir, value: d.short, detail: `${recent.length} sessions` } };
+    return { has: true, t: { direction: d.dir, value: d.short, detail: `${recent.length} sessions` }, at: at };
   }
 
-  // Tiny trend line for a PR row: the last 8 sessions' top values.
+  // Tiny trend line for a PR row: the last 8 sessions' top values at one rep
+  // range (v0.70.1): the record's, while it is still being run, else the latest.
   function histSparkline(h) {
-    const vals = h.sessions.slice(-8).map(s => s.top.score);
+    const late = h.sessions.slice(-8), newest = late[late.length - 1];
+    const best = h.sessions.reduce((b, s) => (!b || histBetter(s.top, b.top) ? s : b), null);
+    const ran = late.filter(s => s.ran === best.ran).length > 1 ? best.ran : newest && newest.ran;
+    const vals = h.sessions.filter(s => s.ran === ran).slice(-8).map(s => s.top.score);
     if (vals.length < 2) return '<span class="pr-spark" aria-hidden="true"></span>';
     const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || 1, n = vals.length;
     const pts = vals.map((v, i) => [Math.round((2 + i * 44 / (n - 1)) * 10) / 10, Math.round((17 - (v - lo) / span * 14) * 10) / 10]);
@@ -7416,7 +7481,11 @@
     }
 
     const pts = vis.map(s => ({ s: s, cx: xOf(s.t), cy: yOf(valOf(s)) }));
-    const path = pts.map((p, i) => `${i ? 'L' : 'M'} ${p.cx} ${p.cy}`).join(' ');
+    // One line for each rep range (v0.70.1), so it never zigzags between a heavy
+    // day and a lighter one.
+    const lines = {};
+    pts.forEach(p => { (lines[p.s.ran] = lines[p.s.ran] || []).push(p); });
+    const path = Object.values(lines).map(l => l.map((p, i) => `${i ? 'L' : 'M'} ${p.cx} ${p.cy}`).join(' ')).join(' ');
     const selPt = pts.find(p => p.s === sel);
     const guide = selPt ? `<line class="hist-guide" x1="${selPt.cx}" x2="${selPt.cx}" y1="${PT - 8}" y2="${PB}"/>` : '';
 
@@ -7465,7 +7534,9 @@
     // v0.57.2: incline-only sessions are listed and can be picked, but stay off the chart.
     const incVis = (h.inclineSessions || []).filter(s => cut === null || s.t >= cut);
     const listed = vis.concat(incVis).sort((a, b) => a.t - b.t);
-    const sel = listed.find(s => s.t === hs.sel) || vis[vis.length - 1] || listed[listed.length - 1] || null;
+    // Opened from a workout, it starts on the last session at today's reps, so it
+    // says what the Trend card said.
+    const sel = listed.find(s => s.t === hs.sel) || vis.filter(s => s.ran === hs.ran).pop() || vis[vis.length - 1] || listed[listed.length - 1] || null;
 
     // The record line uses the stored record, the same one the PRs tab shows.
     const pr = Store.getPRs()[hs.id];
@@ -7484,12 +7555,15 @@
 
     let readout = '';
     if (sel) {
-      const delta = vis.length >= 2 ? histDelta(h, metric, vis[0], vis[vis.length - 1]) : null;
+      // v0.70.1: from the first to the last session at the reps of the one picked.
+      const like = vis.filter(s => s.ran === sel.ran);
+      const at = mixedReps(vis, sel.ran) ? atReps(sel.ran).replace(/^./, c => c.toUpperCase()) + ': ' : '';
+      const delta = like.length >= 2 ? histDelta(h, metric, like[0], like[like.length - 1]) : null;
       readout = `
         <div class="hist-readout">
           <div class="hist-big"><span>${metric === 'volume' ? histVolLabel(h.kind, sel.vol) : histTopLabel(h.kind, sel)}</span><small>${metric === 'volume' ? volUnit : loadUnit}</small></div>
           <div class="hist-meta">${histDate(sel.t)} · ${sel.dayName} · ${sel.sets.length} set${sel.sets.length === 1 ? '' : 's'}</div>
-          <div class="hist-delta ${sel.incline ? '' : delta ? delta.dir : ''}">${sel.incline ? `On ${sel.top.x.angle === 'decline' ? 'a decline' : 'an incline'}: not on the chart or in records` : delta ? delta.long : 'One session in this range'}</div>
+          <div class="hist-delta ${sel.incline ? '' : delta ? delta.dir : ''}">${sel.incline ? `On ${sel.top.x.angle === 'decline' ? 'a decline' : 'an incline'}: not on the chart or in records` : delta ? at + delta.long : at ? at + 'one session, nothing to compare yet' : 'One session in this range'}</div>
         </div>`;
     }
 
@@ -7548,7 +7622,8 @@
   // today: opened from an exercise, so it takes that workout's color.
   function openHistory(exerciseId, today) {
     if (!exerciseId) return;
-    state.hist = { id: exerciseId, sel: null };
+    const ex = today && state.workoutActive ? activeExercises()[state.currentExerciseIndex] : null;
+    state.hist = { id: exerciseId, sel: null, ran: ex && ex.id === exerciseId ? repsName(ex.reps) : null };
     if (window.ForgeFigures) window.ForgeFigures.stopAll();
     renderHistory();
     showPanel('info-panel', today ? activeDay() : null);

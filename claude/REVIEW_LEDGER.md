@@ -214,3 +214,14 @@ Medium thinking, the diff with the brief and this ledger, $0.73. The answer was 
 | 163 | On Light, From now on said today's workout stays as it is, then swapped it for today | Agree. From now on isn't offered on a day that has the move already | Mixed message | done (v0.70), test | not needed, a bug |
 | 164 | From now on looked at a Just today and could keep a move in two places | Agree. It reads the plan now, and a move that is put back ends a swap that held it elsewhere | Dead swap in the list | done (v0.70), test | not needed, a bug |
 | 165 | The weight line: "0 lb" on body weight moves, one hand's weight on a farmer carry | The first can't happen, those read "BW". The second was real | Wrong number | done (v0.70), test | not needed, a bug |
+
+## Neon challenge of the fair trend rule, v0.70.1 (Dec 29, 2026)
+
+Asked for lifter histories where "same reps only" misleads or says nothing. Short ask, $0.04.
+
+| # | Point (short) | Claude's take | Weight | Status | Jonny's ruling |
+|---|---|---|---|---|---|
+| 166 | Inside one range, 105 x 8 then 100 x 12 reads as a drop, though the lifter did more | True, and true before. Weight first, then reps, is how FORGE ranks sets everywhere. The same goes for one heavier try with few reps, which reads as a gain. The progress review (backlog 124) reads the weight most sets used instead; settle both there | One arrow | open, in the backlog | |
+| 167 | Body weight sets and holds would read "0 lb" | Doesn't happen: reps, seconds and added weight each have their own scale. Tests hold it | None | no change | |
+| 168 | 8-10 changed to 8-12 starts a new trend | Agree, on purpose: overlapping ranges bring back 100 x 8 against 95 x 10. Neon agrees | Two sessions of waiting | no change | |
+| 169 | An old log with no target can land in the wrong range | Rare, only logs from before v0.52 | Small | no change | |
