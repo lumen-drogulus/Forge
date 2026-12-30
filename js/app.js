@@ -1890,6 +1890,10 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.5', items: [
+      ['Safer starting weights', 'Build up to a heavy set you miss, and next time starts at the weight you hit. Moving to higher reps starts lighter.'],
+      ['Explosive push-ups', 'Now 2 sets of 5 fast reps, not to failure.'],
+    ] },
     { id: 'v0.70.4', items: [
       ['Quicker updates', 'When you come back to Home, FORGE opens the newest version by itself. Never during a workout.'],
     ] },
@@ -2221,7 +2225,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.70.4';
+  const APP_VERSION = 'v0.70.5';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -7155,11 +7159,14 @@
   // (one pull-up set at 40 assist, three at 60) opens on the 40, not on the
   // weight most sets used. See topSetPlan(). Straight sets read as before.
   // Every number the rule uses is in PROGRESSION, so it can change in one place.
+  // Fast moves: the reps stay few, so nothing asks to beat them (v0.70.5).
+  const SPEED_MOVES = new Set(['explosive-pushup', 'broad-jump']);
   const PROGRESSION = {
     topWindow: 3, topHits: 2,        // v0.60: the heaviest weight hit in 2 of the last 3 sessions
     stepLb: 5, stepKg: 2.5,          // dumbbells, machines, cables, added weight
     inferSlack: 2,                   // old logs have no range: reps this far outside it mean it changed
     epleyCap: 12,
+    moreReps: 0.9,                   // v0.70.5: room left when a new rep range asks for more reps than last time
     upSessions: 2,                   // v0.55: ACSM 2009, two sessions in a row
     mixedDays: 28,                   // v0.70.2: only other reps for longer than this: one session at the old weight before a step up
     bwAddMaxReps: 8,                 // v0.55: dips and pull-ups at body weight on a power day add weight when the range tops out here or lower, else one more rep
@@ -7306,6 +7313,25 @@
     return counts.length ? counts[0].w : 0;
   }
 
+  // v0.70.5 (Jonny, Dec 29: "based off the data from all combined sets from the
+  // previous workout"): someone who builds up, 185, 205, 225 for 5 and then 245
+  // for 3, has no weight that most sets used, and the tie went to the heaviest,
+  // the one they missed. When the heaviest of a tie came up 2 or more reps short,
+  // set 1 opens on the heaviest of the others that got the reps.
+  // One rep short is an ordinary day (his rule for easing in, v0.66.2).
+  // { w, reps } or null. Only the opening weight: what counts as a step up, a
+  // plateau or an easy day still reads the session as it was.
+  function heldLoad(all, range, load, w) {
+    const sets = (all || []).filter(x => x && !x.cardio && !angleOf(x) && (parseInt(x.reps) || 0) > 0 && isFinite(load(x)))
+      .map(x => ({ w: load(x), reps: parseInt(x.reps) || 0 }));
+    const at = v => sets.filter(x => Math.abs(x.w - v) < 0.25);
+    if (at(w).some(x => x.reps > range.lo - 2)) return null;
+    const hit = sets.filter(x => x.w < w - 0.25 && x.reps >= range.lo && at(x.w).length === at(w).length);
+    if (!hit.length) return null;
+    const best = Math.max(...hit.map(x => x.w));
+    return { w: best, reps: hit.find(x => x.w === best).reps };
+  }
+
   // One logged session of a move, read for coaching. null = no rep sets in it.
   //   w        the working weight (lb; signed added weight on dips and pull-ups)
   //   work     reps of each set at it, in order
@@ -7424,8 +7450,9 @@
     const s = readSession(exLog, range, load, angle);
     if (!s) return null;
     const varied = bwLoad || angle ? null : topSetPlan(ex, range, load, added);
-    const top = varied ? varied.w : s.w;
-    const firstReps = varied ? varied.reps : s.work[0];
+    const held = varied || bwLoad || angle ? null : heldLoad(exLog.sets, range, load, s.w);   // v0.70.5
+    const top = varied ? varied.w : held ? held.w : s.w;
+    const firstReps = varied ? varied.reps : held ? held.reps : s.work[0];
     const clamp = r => Math.min(range.hi, Math.max(range.lo, r));
     const unit = wUnit();
     const shown = lb => Math.round(shownW(lb) * 10) / 10;
@@ -7439,7 +7466,11 @@
       plan.work = top; plan.backOff = null;
       // Epley, capped at 12 reps either side: past that it overstates badly (see E1RM_REP_LIMIT).
       const e = r => 1 + Math.min(r, PROGRESSION.epleyCap) / 30;
-      if (!bwLoad && !added && top > 0) plan.weight = storedW(loadFloor(ex, shown(top) * e(s.best) / e(range.lo)));
+      // v0.70.5: that is about the most they could do once at those reps, and the
+      // day asks for several sets. So more reps than last time open 10% under it:
+      // 225 x 5 going to 10-12 opens on 175, not 195. Fewer reps are left alone.
+      const room = range.lo > s.best ? PROGRESSION.moreReps : 1;
+      if (!bwLoad && !added && top > 0) plan.weight = storedW(loadFloor(ex, shown(top) * room * e(s.best) / e(range.lo)));
       plan.note = bwLoad || added ? `New rep range: starting at ${range.lo}`
         : `New rep range: worked out from ${fmtLoad(shown(top))} ${unit} \u00d7 ${s.best} last time`;
       return plan;
@@ -7459,6 +7490,8 @@
     if (!bwLoad && !added && top > 0) plan.weight = top;
     // Opening on another weight than the Last time card shows says why (v0.60).
     plan.note = varied && Math.abs(top - s.w) >= 0.25 ? COACH_TEXT.note.topSet(coachW(ex, top), firstReps)
+      : held ? COACH_TEXT.note.held(coachW(ex, top), firstReps)
+      : SPEED_MOVES.has(ex.id) ? COACH_TEXT.note.speed(s.work[0], on)
       : bwLoad ? `Last time ${s.work[0]} reps${on}. Beat it`
       : `Last time ${added ? coachW(ex, top) : fmtLoad(shown(top)) + ' ' + unit} \u00d7 ${firstReps}${on}. Beat it`;
     if (bwLoad || angle || (!added && !(top > 0))) return plan;

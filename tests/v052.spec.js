@@ -255,7 +255,7 @@ test('68: a new rep range works the weight out from last time', async ({ page })
   await seeded(page, { logs });
   await start(page, 'push-a');
   await page.locator('.wo-item', { hasText: 'Incline Barbell Press' }).click();
-  await expect(page.locator('#weight-input')).toHaveValue('125');   // 135 × 5 is about 131 × 6; v0.55: down to a loadable 125
+  await expect(page.locator('#weight-input')).toHaveValue('115');   // 135 × 5 is about 131 × 6; v0.70.5: 10% under that, down to a loadable 115
   await expect(page.locator('#reps-input')).toHaveValue('6');
   await expect(page.locator('#prog-note')).toContainText('New rep range');
 });
