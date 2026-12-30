@@ -1,8 +1,8 @@
-# FORGE: current state (v0.70.6)
+# FORGE: current state (v0.70.7)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 29, 2026 (v0.70.6, cache v106). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 29, 2026 (v0.70.7, cache v107). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -668,6 +668,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.70.7 (fix release: fairer ups and downs)
+
+Backlog 155c.
+
+- **Recap:** on a volume day, when the top set went up in weight and the volume fell by `STEP_UP_ROOM` (20%) or less, the row is up and says the weight ("↑ 5 lb"), not "↓ 4% vol" beside a PR. A bigger drop is a shorter workout and still says the volume. Load moved shows no red % when steps up are all that took it down. Claude's number: 3 x 10 to 10, 9, 9 with 5 lb more is 4% less, and losing one set of four is about 23%.
+- **Trend card:** `historyTrend(ex, easyAt)`. When `progressionPlan()` has `back` (an easy day, `backAfterEasy()`), the card stops before that day: "↑ 10 lb, + easy day". With one real day left it says "Easy day, last time" and no arrow. A second light day in a row is a drop, as before. The history sheet, its lines and the recap of the easy day itself still show every session.
+- Not done: an easy day that is the first of the three sessions still flatters the ones after it.
+- Tests: `tests/v0707.spec.js`.
 
 ### v0.70.6 (fix release: three small wrong answers)
 
