@@ -178,6 +178,8 @@
     getNotes() { const n = this.get('notes'); return n && typeof n === 'object' && !Array.isArray(n) ? n : {}; },
     // v0.66: the lifter's own order for a workout, { day id: [slot keys] }.
     getDayOrder() { const o = this.get('dayOrder'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; },
+    // v0.70.3: what the lifter answered FORGE, see WHAT THEY ANSWERED.
+    getAnswers() { return cleanAnswers(this.get('answers')); },
     // v0.70: moves swapped from now on, { day id: { slot key: { id, from } } }.
     // from = the move the program has there; id null = taken off the plan.
     getSwaps() { const s = this.get('swaps'); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; },
@@ -1555,6 +1557,10 @@
     settings.program = choice;
     if (figure) settings.figure = figure;
     Store.saveSettings(settings);
+    // v0.70.3: the day the plan changed. Picking the same one again is no change.
+    if (!was || ['id', 'goal', 'days', 'experience'].some(k => was[k] !== choice[k])) {
+      keepAnswer('plans', { id: choice.id, goal: choice.goal, days: choice.days, experience: choice.experience, was: was ? was.id : null });
+    }
     applyProgram(choice);
     applyBwModes();   // v0.61.3: the rebuilt program forgot which moves run weighted
     state.pickedDayId = null;
@@ -1866,6 +1872,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.3', items: [
+      ['Your answers are kept', 'FORGE now saves your yes or no to its suggestions. They stay on your phone and go in your backups.'],
+    ] },
     { id: 'v0.70.2', items: [
       ['Heavy and light days', 'If you do a move heavy one day and light another, each now earns its own step up in weight.'],
     ] },
@@ -2190,7 +2199,7 @@
   ];
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION in sw.js.
-  const APP_VERSION = 'v0.70.2';
+  const APP_VERSION = 'v0.70.3';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -4269,6 +4278,42 @@
     coachOverlay('coach-overlay', body);
   }
 
+  // ===== WHAT THEY ANSWERED (v0.70.3) =====
+  // Every answer to a coaching pop-up and every change of plan, with its time,
+  // for a coach that learns later on. Nothing reads it yet and nothing shows it.
+  // Kept on the phone and in backups like the rest (forge_answers):
+  // offers, before set 1: { at, ex, why, from, to, reps, took: yes, no or reps }
+  //   why = up (every set at the top twice), steady (same weight for a while),
+  //   deload (stalled), fewer (stalled, same weight for fewer reps) or back
+  //   (after an easy day).
+  // offers, after set 2: { at, ex, why: short, from, to, reps, could, took }
+  //   could = the ways to ease in that were on the card, took = one or keep.
+  // plans: { at, id, goal, days, experience, was } was = the program before it.
+  // Weights are in lb the way the log has them, below 0 for help on a
+  // bodyweight move, null where the offer had none.
+  const ANSWERS_MAX = { offers: 600, plans: 60 };   // about 80 KB when full
+  function cleanAnswers(v) {
+    const fine = x => x && typeof x === 'object' && !Array.isArray(x) && isFinite(x.at) && x.at > 0;
+    const part = (k, id) => (v && Array.isArray(v[k]) ? v[k] : []).filter(x => fine(x) && typeof x[id] === 'string').slice(-ANSWERS_MAX[k]);
+    return { offers: part('offers', 'ex'), plans: part('plans', 'id') };
+  }
+  // In a backup at all? An older one has none, so the phone's stay.
+  function hasAnswers(data) { return !!data.answers && [data.answers.offers, data.answers.plans].some(Array.isArray); }
+  // Read afresh each time, so two open copies of FORGE add to one list. A full
+  // phone keeps the newer half, and if even that won't fit it stays as it was:
+  // no warning, since nothing the lifter logged is missing.
+  const numOr = n => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
+  function keepAnswer(part, entry) {
+    if (Sandbox.frozen) return;
+    try {
+      const all = Store.getAnswers();
+      all[part] = all[part].concat(Object.assign({ at: Date.now() }, entry)).slice(-ANSWERS_MAX[part]);
+      if (Store.write('answers', all)) return;
+      all.offers = all.offers.slice(-Math.ceil(all.offers.length / 2));
+      Store.write('answers', all);
+    } catch (e) {}   // never in the way of the answer itself
+  }
+
   // v0.61.1: a No sticks. It is kept per move with the weight that was offered
   // (forge_coachNo), and the same offer stays away for the next
   // PROGRESSION.noSessions workouts of that move. Another weight is a new offer.
@@ -4302,7 +4347,8 @@
     log.coach = more ? { kind: 'reps', take: true, w: o.work, reps: o.aim, hi: o.hi, bwReps: true }
       : { kind: o.kind === 'steady' ? 'up' : o.fewer ? 'fewer' : o.kind, take: !!take, w: o.w, reps: o.reps, hi: o.hi, bwReps: o.bwReps || o.fewer };
     if (state.workoutPhase === 'exercise' && currentKey() === o.key) renderExercise(document.getElementById('main-content'));
-    persistWorkoutState();
+    persistWorkoutState();   // the workout first: on a full phone it matters more
+    keepAnswer('offers', { ex: o.id, why: o.fewer ? 'fewer' : o.kind, from: numOr(o.work), to: more ? numOr(o.work) : numOr(o.w), reps: numOr(more ? o.aim : o.reps), took: more ? 'reps' : take ? 'yes' : 'no' });
   }
 
   // After working set 2 (rule 5; v0.66.2, Jonny Dec 28): both sets came in 2 or
@@ -4349,7 +4395,8 @@
     const T = COACH_TEXT.down;
     const showW = !bwOnly && !(added && Math.abs(gotW) < 0.01) ? coachW(ex, gotW) : null;
     const kind = isBarbell(ex) ? 'bar' : isPaired(ex) || ((MOVES[ex.id] || {}).equip || []).indexOf('dumbbell') >= 0 ? 'dumbbells' : added ? (toW !== null && toW < -0.01 ? 'assist' : 'added') : 'other';
-    state.coachDownOffer = { key: log.key, id: ex.id, w: toW, reps: range.lo, at: log.sets.length };
+    state.coachDownOffer = { key: log.key, id: ex.id, w: toW, reps: range.lo, at: log.sets.length, from: bwOnly ? null : gotW,
+      could: [toW !== null && 'lighter', fewer && 'reps', dropSet && 'sets'].filter(Boolean) };
     const opt = (choice, label, sub) => `<button class="quiz-opt" id="coach-down-${choice}" onclick="FORGE.coachDownAnswer('${choice}')"><span class="quiz-opt-label">${label}</span><span class="quiz-opt-sub">${sub}</span></button>`;
     coachOverlay('coach-down-overlay', `
       <div class="release-tag">${T.tag}</div>
@@ -4385,6 +4432,7 @@
     if (ex && currentKey() === o.key && state.currentSetIndex >= slotCount(ex, log)) stopTimer();
     if (state.workoutPhase === 'exercise' && currentKey() === o.key) renderExercise(document.getElementById('main-content'));
     persistWorkoutState();
+    keepAnswer('offers', { ex: o.id, why: 'short', from: numOr(o.from), to: numOr(o.w), reps: numOr(o.reps), could: o.could, took: ok });
   }
 
   // ===== WELCOME BACK (v0.55) =====
@@ -8754,7 +8802,7 @@
   // talks to the network (analytics, a font or script from another site, a
   // sync), this text has to change in the same release. So does the move to
   // a store app (Capacitor): the hosting and storage lines describe the PWA.
-  const LEGAL_UPDATED = 'December 28, 2026';
+  const LEGAL_UPDATED = 'December 29, 2026';
   function openLegal() {
     const item = (h, t) => `<li><b>${h}</b><span>${t}</span></li>`;
     document.getElementById('info-panel-content').innerHTML = `
@@ -8770,7 +8818,7 @@
         </ul>
         <div class="sheet-section-label">Privacy</div>
         <ul class="release-list legal-list">
-          ${item('Your data stays on your device', 'Your workouts, records, calendar, exercise notes and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
+          ${item('Your data stays on your device', 'Your workouts, records, calendar, exercise notes, answers to FORGE\u2019s suggestions and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
           ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them. The exercise figures load from there too, when you start a workout or open a tip, and stay on this device.')}
           ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
           ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
@@ -9239,7 +9287,8 @@
       completedDays: Store.getCompletedDays(),
       notes: Store.getNotes(),
       dayOrder: Store.getDayOrder(),
-      swaps: Store.getSwaps()
+      swaps: Store.getSwaps(),
+      answers: Store.getAnswers()
     };
     // v0.52: anything FORGE couldn't read and set aside goes along, untouched.
     const aside = {};
@@ -9352,6 +9401,8 @@
         if (data.notes && (Object.keys(data.notes).length || Object.keys(Store.getNotes()).length)) parts.push('exercise notes');
         if (data.dayOrder && (Object.keys(data.dayOrder).length || Object.keys(Store.getDayOrder()).length)) parts.push('workout order');
         if (data.swaps && (Object.keys(data.swaps).length || Object.keys(Store.getSwaps()).length)) parts.push('swapped exercises');
+        const some = a => a.offers.length + a.plans.length > 0;
+        if (hasAnswers(data) && (some(cleanAnswers(data.answers)) || some(Store.getAnswers()))) parts.push('answers to FORGE\u2019s suggestions');
 
         askFirst({
           title: 'Restore from backup?', ok: 'Restore',
@@ -9390,6 +9441,7 @@
     }
     if (data.dayOrder) ok.push(Store.set('dayOrder', data.dayOrder));   // v0.66; an older backup has none, so this phone's stays
     if (data.swaps) ok.push(Store.set('swaps', data.swaps));   // v0.70: the same
+    if (hasAnswers(data)) ok.push(Store.set('answers', cleanAnswers(data.answers)));   // v0.70.3: the same; a damaged line is left out
     if (Store.get('todaySwaps')) Store.remove('todaySwaps');
     if (data.settings) {
       // A backup from before v0.43 has no program or figure: keep this phone's.
@@ -9470,7 +9522,7 @@
     return '';
   }
 
-  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder', 'swaps'];
+  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder', 'swaps', 'answers'];
   // The parts exactly as stored (null where the phone has none).
   function snapshotData() {
     const out = { takenAt: new Date().toISOString() };
