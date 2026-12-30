@@ -178,7 +178,7 @@ const PROGRAMS = {
           ]
         },
         exercises: [
-          { move: "explosive-pushup", tier: 1, role: "primer", finisherProgression: "Building toward handstand push-ups. Explosive push-ups develop pressing power." },
+          { move: "explosive-pushup", tier: 1, role: "primer", reps: "5", finisherProgression: "Building toward handstand push-ups. Explosive push-ups develop pressing power." },
           { move: "bb-flat-bench", tier: 1, role: "main" },
           { move: "bb-overhead-press", tier: 1, role: "main" },
           { move: "incline-bb-press", tier: 2, role: "secondary" },

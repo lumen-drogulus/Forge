@@ -172,6 +172,8 @@ const COACH_TEXT = {
   // ----- The short line over the weight box once a pop-up is answered -----
   note: {
     topSet: (w, reps) => `Your top set: ${w} \u00d7 ${reps}. Beat it`,   // v0.60
+    held: (w, reps) => `Your heaviest full set: ${w} \u00d7 ${reps}. Beat it`,   // v0.70.5
+    speed: (reps, on) => `Last time ${reps} reps${on}. Keep every one fast`,   // v0.70.5
     upTaken: (to, lo, hi) => hi > lo ? `Up to ${to}. Aim for ${lo} reps and build from there` : `Up to ${to}. Same ${lo} reps`,
     repTaken: (reps) => `Aim for ${reps} reps today`,
     backTaken: (to, reps) => `Back to ${to}. Aim for ${reps} reps`,   // v0.68.1
