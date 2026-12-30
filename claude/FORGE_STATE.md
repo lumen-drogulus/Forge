@@ -1,8 +1,8 @@
-# FORGE: current state (v0.70.7)
+# FORGE: current state (v0.70.8)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 29, 2026 (v0.70.7, cache v107). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 30, 2026 (v0.70.8, cache v108). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -653,6 +653,18 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.70.8 (fix release: the last step of an update)
+
+On an Android phone v0.70.7 was downloaded and saved, but coming back to FORGE stayed on v0.70.5. Run again with the real files of v0.70.5 to v0.70.7 on a real server, `openNewer()` stayed put in three everyday places: any tab but Home, What's new not tapped away yet, and a download that took over 5 seconds.
+
+- `atRest()`: any tab, after `AWAY` (a minute) in the background; Home after any time. FORGE opens again on the same tab (`forge_tab` in sessionStorage, read once by `tabToOpen()`).
+- What's new and Welcome back no longer block: both come back until their button is tapped. A What's new that asks for a view (`#view-slider`) still blocks, and so does every other card.
+- `JUST_BACK` is 15 seconds (was 5). Any touch still ends it.
+- Settings: a typed body weight or age that isn't saved blocks, and so does the file picker of Restore (`pickBackup()` sets `handedOff` until it is cancelled or Settings is left).
+- Not changed: when the phone itself closed FORGE in the background, coming back is a fresh open. That shows the saved release and downloads the new one behind it, as always.
+- The rules that run are those of the release already open. v0.70.8 itself arrives by the old rules; the release after it is the first to arrive by these.
+- Tests: the end of `tests/v0704.spec.js`.
 
 ### v0.70.7 (fix release: fairer ups and downs)
 

@@ -1008,7 +1008,7 @@
     restoreActiveWorkout();
     if (healed.length) rebuildRecords(healed, true);
     Store.look();   // v0.69.3: from here on, anything else in there is another copy's
-    renderTab('home');
+    renderTab(tabToOpen());
     hideSplash();
     registerSW();
   }
@@ -1956,6 +1956,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.8', items: [
+      ['Quicker updates', 'FORGE now opens the newest version when you come back to any tab, not only Home.'],
+    ] },
     { id: 'v0.70.7', items: [
       ['Fairer ups and downs', 'More weight for a rep or two less no longer shows as a drop. Neither does an easy day.'],
     ] },
@@ -2298,7 +2301,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.70.7';
+  const APP_VERSION = 'v0.70.8';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2374,9 +2377,17 @@
   // the opening logo (atRest), before anything is touched, and once for each
   // release, so it can't go round in circles. Every other time it waits for
   // the next time FORGE is opened or comes back.
+  //
+  // v0.70.8: that was Home only, with no card up, within 5 seconds. A phone left
+  // on Settings, or with What's new never tapped away, had the release saved and
+  // sat on the old one every time it came back. Now any tab will do, after a
+  // minute away, and it opens on that same tab. What's new and Welcome back
+  // are not in the way: both show again until their button is tapped.
   const LOOK_EVERY = 60 * 1000;    // coming back again within a minute doesn't look again
-  const JUST_BACK = 5 * 1000;      // a release that lands later than this waits
-  let swReg = null, lookedAt = 0, backAt = 0, handedOff = false;   // handedOff: the phone's share menu has a backup
+  const JUST_BACK = 15 * 1000;     // a release that lands later than this waits (a weak signal took 10 s)
+  const AWAY = 60 * 1000;          // a tab other than Home is only left after this long away
+  let swReg = null, lookedAt = 0, leftAt = 0, away = 0, backAt = 0;
+  let handedOff = false;   // the phone's share menu has a backup, or its file picker is out for one
   const pageRelease = () => Number((/[?&]v=(\d+)/.exec((document.querySelector('script[src*="js/app.js"]') || { src: '' }).src) || [])[1]) || 0;
   const letIn = w => { if (w && w.state === 'installed') w.postMessage({ type: 'SKIP_WAITING' }); };
 
@@ -2396,7 +2407,8 @@
     ['pointerdown', 'keydown', 'wheel'].forEach(k => document.addEventListener(k, () => { backAt = 0; }, { capture: true, passive: true }));
     document.addEventListener('visibilitychange', () => {
       backAt = document.visibilityState === 'visible' ? Date.now() : 0;
-      if (!backAt) return;
+      if (!backAt) { leftAt = Date.now(); return; }
+      away = Math.abs(backAt - leftAt);
       openNewer();
       lookForRelease();
     });
@@ -2409,14 +2421,15 @@
     swReg.update().catch(() => {});   // no signal: the next time
   }
 
-  // Home, with nothing open, typed, counting, half done or unsaved.
+  // Nothing open, typed, counting, half done or unsaved.
   function atRest() {
     return document.visibilityState === 'visible' && !state.reopening && !Sandbox.on && !Sandbox.frozen
-      && state.currentTab === 'home' && !state.needsQuiz && !state.pickedDayId
+      && (state.currentTab === 'home' || away >= AWAY) && !state.needsQuiz && !state.pickedDayId
       && !state.workoutActive && !Store.raw('activeWorkout') && !state.timerRunning
-      && !Store.unsaved.size && !handedOff
-      && !document.querySelector('#splash, .release-overlay, #pr-overlay.active, .info-panel.open')
-      && !(document.activeElement && document.activeElement.matches('input, textarea, select'));
+      && !Store.unsaved.size && !handedOff && !youTyped()
+      // The first What's new with the two views asks for a pick (#view-slider).
+      && !document.querySelector('#splash, .release-overlay:not(#release-overlay):not(#welcome-overlay), #view-slider, #pr-overlay.active, .info-panel.open')
+      && !(document.activeElement && document.activeElement.matches('input:not([type="range"]), textarea, select'));
   }
 
   async function openNewer() {
@@ -2431,9 +2444,17 @@
       const saved = { cacheName: 'forge-v' + theirs, ignoreSearch: true };
       if (!(await caches.match('index.html', saved)) || !(await caches.match('js/app.js', saved))) return;
       if (!ready() || Number(sessionStorage.getItem('forge_opened')) >= theirs) return;
+      sessionStorage.setItem('forge_tab', state.currentTab);
       sessionStorage.setItem('forge_opened', String(theirs));   // can't be written: no reload
       location.reload();
     } catch (e) {}   // not now: the next time FORGE is opened has it
+  }
+
+  // The tab FORGE was on when it opened itself again. Used once.
+  function tabToOpen() {
+    let tab = null;
+    try { tab = sessionStorage.getItem('forge_tab'); sessionStorage.removeItem('forge_tab'); } catch (e) {}
+    return ['tracker', 'prs', 'settings'].includes(tab) && !state.needsQuiz && !state.workoutActive ? tab : 'home';
   }
 
   // ===== SANDBOX: ENTER, EXIT, CHROME =====
@@ -2694,6 +2715,7 @@
     // a bottom tab. It used to stay "in progress" until Done was found.
     if (state.workoutActive && state.workoutPhase === 'complete') leaveRecap();
     if (state.currentTab !== 'settings') { state.setFolder = null; state.setMore = false; }   // Settings opens with every folder shut
+    if (state.currentTab === 'settings' && tab !== 'settings') backupPicked();
     state.currentTab = tab;
     document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
     const activeBtn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
@@ -9296,8 +9318,8 @@
           <button class="start-btn" id="backup-btn" onclick="FORGE.exportData()"><i class="ti ti-share"></i> Back up data</button>
           <div class="settings-help">Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.</div>
           ${Disk.native ? `<button class="action-btn" id="moving-open" onclick="FORGE.openMoving()"><i class="ti ti-info-circle"></i> Changing phones?</button>
-          ` : ''}<button class="action-btn" onclick="document.getElementById('import-file').click()"><i class="ti ti-upload"></i> Restore from backup</button>
-          <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)">
+          ` : ''}<button class="action-btn" onclick="FORGE.pickBackup()"><i class="ti ti-upload"></i> Restore from backup</button>
+          <input type="file" id="import-file" accept=".json,.txt,application/json,text/plain" style="display:none;" onchange="FORGE.importData(this)" oncancel="FORGE.backupPicked()">
           ${undo ? `<button class="action-btn" id="undo-restore" onclick="FORGE.undoRestore()">
             <i class="ti ti-rotate-2"></i> Undo last restore
           </button>
@@ -9676,6 +9698,12 @@
     const year = c.last && new Date(c.last).getFullYear() !== new Date().getFullYear() ? ', ' + new Date(c.last).getFullYear() : '';
     return `${c.n} ${c.n === 1 ? 'workout' : 'workouts'}${c.last ? ', last on ' + histDate(c.last) + year : ''}`;
   }
+
+  // v0.70.8: the phone's file picker sends FORGE to the background. Coming back
+  // with a file must not open a new release over it, so none does until the
+  // picker is cancelled or Settings is left.
+  function pickBackup() { handedOff = true; document.getElementById('import-file').click(); }
+  function backupPicked() { handedOff = false; }
 
   // door: opened from the first setup screen, on a phone with nothing to replace.
   function importData(input, door) {
@@ -10106,7 +10134,7 @@
     toggleFolder, paintLines, setMore: v => { state.setMore = v; },
     askAnswer,
     toggleWorkoutDetail,
-    importData,
+    importData, pickBackup, backupPicked,
     undoRestore,
     resumeWorkout,
     openPlateCalc,
