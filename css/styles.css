@@ -1655,7 +1655,8 @@ button { font: inherit; color: inherit; }
 .pa-num.on-top { fill: #0E0F11; }
 .pa-count { font-size: var(--d17); fill: var(--text-secondary); }
 .pa-tag { fill: var(--pa-tag); }
-.pa-hit { fill: transparent; cursor: pointer; outline-offset: -2px; }
+.pa-near, .pa-hit { fill: transparent; cursor: pointer; }
+.pa-hit:focus-visible { outline: none; stroke: var(--text-primary); stroke-width: 3; }
 .plate-hint { text-align: center; font-family: var(--font-mono); font-size: var(--t12); color: var(--text-muted); margin-bottom: 14px; }
 .plate-hint.plate-miss { color: var(--acc-ink); }
 .plate-btn-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }

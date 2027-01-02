@@ -33,7 +33,7 @@ test('every plate on the bar is drawn round with its own number, the largest in 
   await expect(page.locator('ellipse.pa-iron')).toHaveCount(1);
 });
 
-test('a tap takes one plate off both sides, and so do Enter and Space', async ({ page }) => {
+test('a tap takes one plate off both sides', async ({ page }) => {
   await open(page, 385);
   await hits(page).nth(1).click();
   await expect(total(page)).toHaveText('315 lbs');
@@ -41,12 +41,23 @@ test('a tap takes one plate off both sides, and so do Enter and Space', async ({
   await expect(total(page)).toHaveText('225 lbs');
   expect(await onPlates(page)).toEqual(['45', '45']);
   await expect(hits(page).first()).toHaveAttribute('aria-label', 'Take off one 45');
+});
+
+test('with a keyboard, Enter and Space take a plate off and the focus stays in the sheet (browser)', async ({ page }) => {
+  await open(page, 225);
+  const on = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim());
+  await page.keyboard.press('Tab');
   await hits(page).first().focus();
   await page.keyboard.press('Enter');
   await expect(total(page)).toHaveText('135 lbs');
-  await hits(page).first().focus();
+  expect(await on()).toBe('Take off one 45');
   await page.keyboard.press('Space');
   await expect(total(page)).toHaveText('45 lbs');
+  expect(await on()).toBe('45');                               // no plate left: the first plate button
+  await page.keyboard.press('Enter');
+  await expect(total(page)).toHaveText('135 lbs');
+  expect(await on()).toBe('45');
+  await page.evaluate(() => FORGE.plateClear());
   expect(await label(page)).toBe('No plates on the bar');
   await expect(page.locator('.plate-hint')).toHaveText('Tap a weight below to load the bar');
 });
@@ -89,6 +100,36 @@ test('past sixteen of a kind a side, one number stands for them all', async ({ p
   await expect(page.locator('.pa-count')).toHaveText(['\u00d723']);
 });
 
+test('a tap on any part of a plate takes that plate, and one above a small plate takes the small one (layout)', async ({ page }) => {
+  const at = async (x, y) => {                                 // x, y in the drawing's own 370 x 142
+    await page.evaluate(() => { FORGE.plateClear(); [45, 5].forEach(p => FORGE.plateAdd(p)); });
+    await page.evaluate(() => document.querySelector('.pa-move').getAnimations().forEach(a => a.finish()));
+    const p = await page.evaluate(([x, y]) => { const g = document.querySelector('.pa-move'), q = new DOMPoint(x + Number(g.dataset.x), y).matrixTransform(g.getScreenCTM()); return [q.x, q.y]; }, [x, y]);
+    await page.mouse.click(p[0], p[1]);
+    return onPlates(page);
+  };
+  await open(page, 45);
+  await page.waitForTimeout(400);
+  expect(await at(-10, 63), 'the 45, on its number').toEqual(['5']);
+  expect(await at(50, 20), 'the 45, on its face above the 5').toEqual(['5']);
+  expect(await at(50, 106), 'the 45, on its face below the 5').toEqual(['5']);
+  expect(await at(34, 63), 'the 5, on its number').toEqual(['45']);
+  expect(await at(72, 12), 'empty, above the 5').toEqual(['45']);
+});
+
+test('quick taps slide on from where the drawing is (layout)', async ({ page }) => {
+  await open(page, 45);
+  await page.waitForTimeout(400);
+  const jump = await page.evaluate(async () => {
+    const x = () => { const g = document.querySelector('.pa-move'); return Number(g.dataset.x) + new DOMMatrix(getComputedStyle(g).transform).m41; };
+    FORGE.plateAdd(45); await new Promise(r => setTimeout(r, 300));
+    FORGE.plateAdd(45); const a = document.querySelector('.pa-move').getAnimations()[0]; a.pause(); a.currentTime = 60;
+    const before = x(); FORGE.plateAdd(45); document.querySelector('.pa-move').getAnimations()[0].pause(); document.querySelector('.pa-move').getAnimations()[0].currentTime = 0;
+    return Math.abs(x() - before);
+  });
+  expect(jump).toBeLessThan(.5);
+});
+
 // ---- Sizes ----
 const LOADS = { 'one plate': [45], 'a usual load': [45, 25], 'a heavy load': [45, 45, 45, 45, 45], 'one of each': [45, 35, 25, 15, 10, 5], 'eleven 45s': Array(11).fill(45), 'small ones': [5], empty: [] };
 for (const [width, height] of [[390, 844], [360, 740], [320, 568]]) for (const view of ['classic', 'ez']) {
@@ -110,7 +151,7 @@ for (const [width, height] of [[390, 844], [360, 740], [320, 568]]) for (const v
         const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
         const all = s => [...document.querySelectorAll(s)].map(box), panel = document.getElementById('plate-panel');
         return { nums: all('.pa-num:not(.pa-count)'), size: [...document.querySelectorAll('.pa-num:not(.pa-count)')].map(e => parseFloat(getComputedStyle(e).fontSize) * e.ownerSVGElement.getScreenCTM().a),
-          hits: all('.pa-hit'), cap: box(document.querySelector('.pa-cap')), plates: all('ellipse.pa-top, ellipse.pa-iron'), counts: all('.pa-count'), hint: box(document.querySelector('.plate-hint')),
+          hits: all('.pa-near'), cap: box(document.querySelector('.pa-cap')), plates: all('ellipse.pa-top, ellipse.pa-iron'), counts: all('.pa-count'), hint: box(document.querySelector('.plate-hint')),
           btns: all('.plate-btn'), spill: spill(), wide: panel.scrollWidth - panel.clientWidth, w: innerWidth };
       }, plates);
       const why = `${name}, ${width}, ${view}`;

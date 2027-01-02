@@ -9138,13 +9138,14 @@
     const lit = d => `<path d="${d}" fill="url(#pa-tube)" class="pa-shine"/>`;
     const rod = (x, w, h) => rect(x, cy - h, w, h * 2, 'pa-steel') + rect(x, cy - h, w, h * 2, 'pa-shine', ' fill="url(#pa-tube)"');
     // The rim of a round plate, from its back edge to its face.
+    const outline = (x, w, h) => { const a = `${n1(h * K)} ${h} 0 0 1`; return `M${n1(x)} ${cy - h}H${n1(x + w)}A${a} ${n1(x + w)} ${cy + h}H${n1(x)}A${a} ${n1(x)} ${cy - h}Z`; };
     const rim = (x, w, h, c) => {
-      const a = `${n1(h * K)} ${h} 0 0 1`, d = `M${n1(x)} ${cy - h}H${n1(x + w)}A${a} ${n1(x + w)} ${cy + h}H${n1(x)}A${a} ${n1(x)} ${cy - h}Z`;
+      const d = outline(x, w, h);
       return `<path d="${d}" class="${c} pa-rim"/>${lit(d)}`;
     };
     const FACE = ' fill="url(#pa-face)"';
 
-    let x = x0, art = '', nums = '', hits = '';
+    let x = x0, art = '', nums = '', near = '', hits = '';
     runs.forEach((g, j) => {
       const h = r(g.k), w = thick(g), from = x - h * K, c = g.k === 0 ? 'pa-top' : 'pa-iron';
       const size = Math.min(26, (w - 3.5) / plateNumEm(g.p)), shared = g.n > 1 && size < 14;
@@ -9155,10 +9156,13 @@
         x += w;
       }
       const to = runs[j + 1] ? x - r(runs[j + 1].k) * K : x + h * K;
-      if (shared) { const mid = (from + x - h * K) / 2; nums += rect(mid - 15, cy - 11, 30, 22, 'pa-tag', ' rx="3"') + text(mid, cy, g.p, 'on-tag'); }
+      if (shared) { const mid = (from + x - h * K) / 2, tag = Math.max(30, plateNumEm(g.p) * 20 + 8); nums += rect(mid - tag / 2, cy - 11, tag, 22, 'pa-tag', ' rx="3"') + text(mid, cy, g.p, 'on-tag'); }
       if (g.n > 2) nums += text(x - g.n * w / 2, cy + h + 10, '\u00d7' + g.n, 'pa-count');
       const off = `FORGE.plateRemoveAt(${g.at})`;
-      hits += rect(from, 0, to - from, H, 'pa-hit', ` role="button" tabindex="0" aria-label="Take off one ${g.p}" onclick="${off}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${off}}"`);
+      // A tap on a plate takes that one off, its face around a smaller plate too: the shapes lie in
+      // the order the plates do. A tap above or below a small plate goes to the one in that strip.
+      near += rect(from, 0, to - from, H, 'pa-near', ` onclick="${off}"`);
+      hits += `<path d="${outline(x - g.n * w, g.n * w - .8, h)}" class="pa-hit" role="button" tabindex="0" aria-label="Take off one ${g.p}" onclick="${off}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${off}}"/>`;
     });
 
     const back = bar
@@ -9172,7 +9176,24 @@
       <linearGradient id="pa-tube" x1="0" y1="0" x2="0" y2="1">${stops([0, '#fff', .1], [.2, '#fff', .42], [.42, '#fff', .04], [.62, '#000', .04], [1, '#000', .4])}</linearGradient>
       <linearGradient id="pa-face" x1="0" y1="0" x2="1" y2="1">${stops([0, '#fff', .34], [.5, '#fff', .02], [1, '#000', .34])}</linearGradient>
       <pattern id="pa-knurl" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0M0 0L4 4" class="pa-knurl"/></pattern></defs>
-      <g class="pa-move" data-x="${n1(x0)}">${back}${art}${front}${nums}${hits}</g></svg>`;
+      <g class="pa-move" data-x="${n1(x0)}">${back}${art}${front}${nums}${near}${hits}</g></svg>`;
+  }
+  // Where the drawing is right now, part way through a slide too, so quick taps don't make it jump.
+  function platesAt(g) {
+    const by = g.getAnimations && g.getAnimations().length ? new DOMMatrix(getComputedStyle(g).transform).m41 : 0;
+    return Number(g.dataset.x) + by;
+  }
+  // Every tap draws the sheet again. A keyboard or screen reader stays where it was: on the same
+  // button, or on the plate that took the place of the one that came off.
+  function plateFocus(content) {
+    const el = document.activeElement;
+    if (!content.contains(el) || !el.matches(':focus-visible')) return () => {};
+    const kind = el.matches('.pa-hit') ? '.pa-hit' : 'button', i = [...content.querySelectorAll(kind)].indexOf(el);
+    return () => {
+      const now = content.querySelectorAll(kind);
+      const to = now[Math.min(i, now.length - 1)] || content.querySelector('.plate-btn');
+      if (to) to.focus();
+    };
   }
   // A plate on or off moves the middle, so the drawing slides there instead of jumping.
   function slidePlates(el, was) {
@@ -9194,7 +9215,8 @@
     if (!content) return;
     const ps = plateSet(), all = PLATE_SETS[wUnit()].sizes;
     const before = content.querySelector('.pa-move');
-    const was = before && document.getElementById('plate-panel').classList.contains('open') ? Number(before.dataset.x) : null;
+    const was = before && document.getElementById('plate-panel').classList.contains('open') ? platesAt(before) : null;
+    const refocus = plateFocus(content);
     content.className = typeClass;   // plate calculator takes the day's accent
     content.innerHTML = `
       <div class="info-panel-title">Plate Calculator</div>
@@ -9214,6 +9236,7 @@
       <button class="save-set-btn ${typeClass}" style="margin-top:14px;" onclick="FORGE.plateApply()">Use ${total} ${state.weightUnit}</button>
     `;
     slidePlates(content, was);
+    refocus();
   }
 
   // Loading or pulling plates by hand drops the target: the bar is yours now.
