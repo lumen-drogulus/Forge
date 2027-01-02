@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 30, 2026 · v0.70.8 (updates from any tab, cache v108) is built
+Last updated: January 1, 2027 · v0.71 (activities on the calendar, cache v110) is built
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -33,14 +33,14 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 ## Standing decisions (Jonny's own words or rulings)
 
 - Both Android and iPhone, with a phone-restores-itself backup: "I don't want limitations like that." No Drive sync. No accounts until testers ask for them (Dec 21, replaces a Dec 19 yes): the phone's own backup restores, an anonymous install ID measures retention, and feedback has a name box.
-- Feature freeze (Dec 21, full review accepted; loosened by Jonny Dec 23): the new logo and pinned exercise notes ship now (v0.62), and bug fixes go on. The quiz, tutorial, swapping moves, new splits and other features still wait until two strangers have used the app on the web version; what they trip on picks the next build. Check date January 6: if nobody has tested alone by then, the store app's native storage starts anyway.
+- Feature freeze (ended January 1, 2027, after two outside testers had used the app; this is the record of Dec 21, loosened by Jonny Dec 23): the new logo and pinned exercise notes ship now (v0.62), and bug fixes go on. The quiz, tutorial, swapping moves, new splits and other features still wait until two strangers have used the app on the web version; what they trip on picks the next build. Check date January 6: if nobody has tested alone by then, the store app's native storage starts anyway.
 - Swap a move is free and built (v0.70). Jonny opened the freeze for it on December 29: "We'll go ahead and add that today." The quiz, tutorial, new splits and other features still wait.
 - Injury coaching waits until after launch, or until the attorney has looked at it: it moves toward what Google calls a medical app.
 - Capacitor is a go (Dec 17). Android is tested first, Apple soon after (Dec 18). A friend's Mac does iPhone builds.
 - "It needs to be a fully fledged app before testers" (Dec 17): no testers on the web app. The two people in the stranger test are the one exception.
 - "I don't care about the offline pitch." Offline still works; it just isn't sold.
 - Export and restore stay, for moving between Android and iPhone. Since v0.67 they are at the top of Settings, always open (before that, hidden under Advanced).
-- Calendar shows a mark only on days worked out; tap shows that day's stats. No editing past days, no adding missed workouts (open in the ledger, point 10).
+- Calendar shows a mark only on days something was done; tap shows that day's stats. Rest days stay blank. No editing past workouts, no adding missed ones (open in the ledger, point 10). Since v0.71 today and past days also take an activity.
 - Day codes (A/B, P1) are gone from every screen; days are named by focus and main lift. Carries are timed sets.
 - Free core is never paywalled: split picker, schedule and swap-a-move stay free. Pro is $39.99, one time (Dec 19). An AI coach would only ever be a separate add-on subscription. Nothing for sale during the beta.
 - Figures: no paid license. Since v0.69 every move is a video of him or her, picked in the quiz or in Settings (this closes ledger 26).
@@ -91,6 +91,8 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 29, v0.70.6): Plates only on moves loaded with plates; a workout that runs past midnight is on the day it was started; Settings says an iPhone's silent switch can mute the rest sound.
 - Fix release (Dec 29, v0.70.7), Jonny: "ok". The recap says a heavier top set is up when the volume is down 20% or less, instead of a red volume beside a PR. The Trend card leaves out an easy day, by the same rule as the "Back to 185 lb?" question.
 - Fix release (Dec 30, v0.70.8): a phone with the new release saved stayed on the old one after coming back. FORGE now opens it from any tab (the same tab, after a minute away), with What's new or Welcome back on screen, and up to 15 seconds after coming back. Never with anything open, typed or half done.
+- Fix release (Dec 30, v0.70.9): on Jonny's phone the PR screen showed its text and sparks but no logo, three times in one workout. Not seen anywhere else, so the cause is a best guess. The logo no longer fades in by itself, and a still one sits behind it on the PR screen and the recap, seen only if a phone doesn't draw the moving one.
+- Activities (Jan 1, v0.71), after a web tester asked to put a hike on a past day: "Need to have several active rest day activities to choose from. Metrics for each and an option to add an unnamed activity that you can type a name in the text and choose what metrics it keeps." Hike, walk, run, bike, swim, yoga or stretching, sport, and your own; he passed the list ("Looks good"). Nothing is required. They have their own mark and never count as a workout: plan, records, weights, recaps, Trend and the welcome back don't see them. Whether a streak should count them is open, because streaks aren't built. No calories.
 - Swap a move (Dec 29, v0.70), from his approved mockup. Swap sits where Demo was ("agreed"), the demo video stays in Tips; also from a tap on a row on Home, and offered on the second skip in a row. Up to four of the closest moves, each with one line on why and the lifter's own last time. "Give them the choice when they make the swap. this time or going forward." The plan's sets and effort stay, reps are the plan's where they make sense on the new move, and the weight comes from that move's own history, never a guess. Sets already done stay under the move they were done on. From now on covers every workout in the plan with that move (Claude's default, told to him). Moves can be taken off the plan, and everything is undone in Settings, Plan.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
@@ -141,7 +143,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 | `tests/*.spec.js` | Playwright tests: smoke, backup, program, quiz, calendar, units, bodyweight, carry, v052 fixes, v053 progression and arm moves, one file per release since |
 | `.github/workflows/smoke.yml` | Runs the tests on every pull request |
 
-Storage keys (`forge_` prefix): `logs` (source of truth), `prs`, `settings`, `completedDays` (rebuilt from logs each boot), `activeWorkout`, `lastBackup`, `seenRelease`, `coachNo` (weight suggestions turned down, v0.61.1; not in backups), `notes` (one pinned note per move id, v0.62; in backups), `dayOrder` (the lifter's own order per workout, v0.66; in backups), `swaps` (moves swapped from now on, v0.70; in backups), `todaySwaps` (Just today from Home, v0.70; not in backups). Weights are stored in lb and converted for display. Full shapes are in `FORGE_STATE.md`, State shape.
+Storage keys (`forge_` prefix): `logs` (source of truth), `prs`, `settings`, `completedDays` (rebuilt from logs each boot), `activeWorkout`, `lastBackup`, `seenRelease`, `coachNo` (weight suggestions turned down, v0.61.1; not in backups), `notes` (one pinned note per move id, v0.62; in backups), `dayOrder` (the lifter's own order per workout, v0.66; in backups), `swaps` (moves swapped from now on, v0.70; in backups), `todaySwaps` (Just today from Home, v0.70; not in backups), `activities` (hikes, runs and the like, and the ones the lifter typed, v0.71; in backups). Weights are stored in lb and converted for display. Full shapes are in `FORGE_STATE.md`, State shape.
 
 ## For a Neon consult
 
