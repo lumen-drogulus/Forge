@@ -243,6 +243,17 @@ const COACH_TEXT = {
   plates: {
     label: 'Smallest plate',
     help: (pair, unit, bar, step) => `The lightest plates you can load, in pairs. Barbell suggestions stay on weights you can make with them, so the smallest barbell jump is ${pair} ${unit}. Below the ${bar} ${unit} bar it\u2019s ${step} ${unit}. Dumbbells and machines keep their usual steps, and a weight you type is kept as you typed it.`
+  },
+  // The EZ bar's weight (v0.72). The range is from makers' own pages (Body-Solid's
+  // standard curl bar 11 lb, Rogue's 30) and a list of 14 bars, 11 to 35 lb.
+  ez: {
+    label: 'EZ bar',
+    picture: 'An EZ bar: a short bar with a zigzag grip in the middle and a straight end on each side for plates',
+    what: (range) => `A short bar with a zigzag grip, easier on the wrists. They weigh from about ${range}, so FORGE asks instead of guessing.`,
+    how: 'Look for a number on the end, or ask the gym. Nobody knows? Weigh yourself with it and without it.',
+    ask: 'What does yours weigh?',
+    need: (lo, hi, unit) => `Type a weight from ${lo} to ${hi} ${unit}.`,
+    help: 'What the EZ bar you use weighs. Plates and weight suggestions on EZ bar moves go by it. Sets you already logged stay as they are.'
   }
 };
 

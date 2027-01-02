@@ -17,7 +17,7 @@
 //     That is why the cache before this one is kept.
 const CACHE_VERSION = 'v139';
 // The release app.js must say it is (APP_VERSION there), or it isn't saved.
-const APP_VERSION = 'v0.71.1';
+const APP_VERSION = 'v0.72';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
