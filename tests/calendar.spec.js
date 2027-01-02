@@ -1,5 +1,6 @@
-// The calendar (v0.48): one marker, a check for a day worked out. A marked
-// day shows its stats, read only. Everything else is blank and does nothing.
+// The calendar (v0.48): one marker for training, a check for a day worked out. A
+// marked day shows its stats, read only. Since v0.71 a blank day up to today opens
+// the activities (tests/v071.spec.js); days ahead still do nothing.
 // A rest mark stored before v0.48 stays in the data but isn't shown.
 const { test, expect } = require('./no-splash');
 const folder = require('./folder.js');
@@ -64,24 +65,27 @@ test('a workout day shows its stats only', async ({ page }) => {
   await expect(sheet).toContainText('185 × 5, 185 × 5');
   await expect(sheet).toContainText('95 × 6');
   await expect(sheet).not.toContainText(/rest day/i);
-  // Read only: no delete, no adding.
+  // A workout is read only: no delete, no adding one.
   await expect(sheet.locator('.sheet-del, .sheet-add, .ti-trash')).toHaveCount(0);
   await sheet.locator('.day-stat-recap').click();
   await expect(page.locator('#info-panel-content')).toContainText('Barbell Flat Bench Press');
 });
 
-test('blank, rest-marked and future days do nothing when tapped', async ({ page }) => {
+test('a blank or rest-marked day opens the activities and a future day does nothing; looking changes nothing', async ({ page }) => {
   await seeded(page);
   const before = await page.evaluate(() => localStorage.getItem('forge_completedDays'));
-  for (const ds of [TODAY, REST, AHEAD]) {
-    await weekCell(page, ds).click();
+  const look = async (cell, ds) => {
+    await cell.click();
+    if (ds === AHEAD) { await expect(page.locator('#info-panel.open')).toHaveCount(0); return; }
+    await expect(page.locator('#info-panel.open .act-tile').first()).toBeVisible();
+    await page.evaluate(() => FORGE.dismissPanel());
     await expect(page.locator('#info-panel.open')).toHaveCount(0);
-  }
+  };
+  for (const ds of [TODAY, REST, AHEAD]) await look(weekCell(page, ds), ds);
   await page.click('.nav-item[data-tab="tracker"]');
   for (const ds of [TODAY, REST, AHEAD]) {
     if (!(await monthCell(page, ds).count())) continue;
-    await monthCell(page, ds).click();
-    await expect(page.locator('#info-panel.open')).toHaveCount(0);
+    await look(monthCell(page, ds), ds);
   }
   expect(await page.evaluate(() => localStorage.getItem('forge_completedDays'))).toBe(before);
 });

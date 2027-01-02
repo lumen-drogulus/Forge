@@ -1,10 +1,10 @@
-# FORGE: current state (v0.70.9)
+# FORGE: current state (v0.71)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 30, 2026 (v0.70.9, cache v109). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: January 1, 2027 (v0.71, cache v110). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
-No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
+The feature freeze of December 21 ended on January 1, 2027: two outside testers have used the app. Exceptions made while it held: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
 A big redesign is coming (Jonny, December 16): much of the layout and many features will change. Don't spend time polishing, documenting or fixing things on the current screens unless they hurt someone now.
 
@@ -272,8 +272,8 @@ The Add exercise search box is `position: sticky` (top −10 px, the panel's top
 
 Jonny's call (December 17): markers on the calendar instead of codes, tap a marked day for its stats, keep the lists below for detail. He first asked for a rest marker too (the cell crossed out) and "add a rest day" on blank days, then dropped rest days from the calendar entirely: "No rest marker, no crossed-out cells, and no add a rest day. An empty day stays blank and tapping it does nothing."
 
-- Marker (`dayMark(entries)`): a day with any workout entry gets `.worked` and `.day-mark <tone>`, a check in the day's colour. Rest entries are skipped (`workEntries()`); any stored from before stay in `forge_completedDays`, untouched, and still keep the cycle logic as it was. Month grid and Home week strip. Only marked cells are tappable (`onclick` only on them; the rest are plain divs with `data-date`).
-- Day sheet (`openDaySheet()`): returns unless the day has a workout. Shows name, size, minutes, sets, each move's sets (`showSet`, so units apply) and Full recap. No delete, no add.
+- Marker (`dayMark(entries)`): a day with any workout entry gets `.worked` and `.day-mark <tone>`, a check in the day's colour. Rest entries are skipped (`workEntries()`); any stored from before stay in `forge_completedDays`, untouched, and still keep the cycle logic as it was. Month grid and Home week strip. Until v0.71 only marked cells were tappable; now today and every past day are (see v0.71).
+- Day sheet (`openDaySheet()`): a day with nothing on it opens the activities (v0.71). Shows name, size, minutes, sets, each move's sets (`showSet`, so units apply) and Full recap. A workout can't be deleted or added here.
 - Gone from the calendar: adding a workout or rest day by hand, deleting a logged workout (Settings → Clear today's workout still deletes today's). Old hand-added workout marks still show, as "added by hand". Settings' Next up help now points at Swap instead of the calendar.
 - Home's REST button is gone (Jonny, December 17), with `logRestToday()`, `markDay()`, `addDayEntry()`, `clearDayEntry()` and `refreshView()`, which nothing calls any more. Rest entries already in people's data stay as they are: hidden on the calendar, still read by the cycle logic as before, and still shown by name in Home's "Already logged today" if one is dated today.
 - Names must tell days apart on their own (Jonny: the recap and the choose-your-workout screen): `program.spec.js` fails if two days in a program share a name or a name ends in a bare A/B/C; `calendar.spec.js` checks the picker and a recap.
@@ -322,7 +322,7 @@ Frame cost (headless Chromium, 360×800, 4× CPU throttle, 4 s per move): main-t
 Jonny, December 17: export "should be hidden behind advance settings or something like that". Replaced on December 28 (v0.67): Back up, Restore and the last backup date are always open at the top. Phase 3 is Capacitor for both stores, so the phone's own backup will restore data; export stays for moving between Android and iPhone.
 
 - Settings, top to bottom: the sandbox box (sandbox only), Your data, the folders, Start over. The version line (from `APP_VERSION`) is in Help and privacy. See v0.67 under Function list changes.
-- What a backup holds: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest), `completedDays`, and since v0.62 `notes`. There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
+- What a backup holds: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest), `completedDays`, since v0.62 `notes`, then `dayOrder` (v0.66), `swaps` (v0.70), `ownMoves` (your own moves), `answers` (v0.70.3) and `activities` (v0.71). There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
 - Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did. A backup holding only the old 180 lb default counts as having none (v0.67.1).
 - The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
 
@@ -420,6 +420,7 @@ endedWorkout   the start time of the last workout finished, ended or thrown away
 preRestore     what was on the phone before the last restore, for Undo; gone once a workout is finished (v0.69.3). unfinished: true after a restore that broke halfway
 dayOrder       { [dayId]: [slot key] }   the lifter's own order for a workout (v0.66). Only days that differ from the program
 swaps          { [dayId]: { [slot key]: { id, from } } }   moves swapped from now on (v0.70). from = the program's move there; id null = taken off the plan. In backups
+activities     { done: [ { id, on: 'YYYY-MM-DD', at (ms, last saved), src ('hand'), kind, name?, secs?, dist? (m), up? (m), effort? (1 to 3), note? } ], own: [ { id, at, name, has: ['time' | 'dist' | 'up' | 'effort' | 'note'] } ] }   (v0.71) kind = a key of ACT_KINDS or an id in own. In backups
 todaySwaps     { date, days: { [dayId]: { [slot key]: { id, from } } } }   Just today from Home, for that date only (v0.70). Not in backups
 ownMoves       { [own-id]: { id, name, way, cat, load, each, big, sets, lo, hi, far (METERS), long, boxes, video, days: [dayId], off? } }   moves the lifter added; days = the workouts each comes up in every time; off = removed, its history kept. In backups
 lastBackup     ISO time of the last share or download
@@ -668,6 +669,23 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.71 (activities on the calendar)
+
+Backlog 164. A tap on today or a past day adds a hike, walk, run, bike, swim, yoga or stretching, a sport, or one the lifter types. This replaces the part of the December 17 ruling that said a blank day does nothing; rest days still stay blank.
+
+- **Apart from the training.** Everything is in `forge_activities`, and only the calendar reads it (`renderWeekStrip()`, `renderCalendar()`, `openDaySheet()`). Never put an activity in `completedDays` or `logs`: both are read by the plan's place, records, weights, recaps, the welcome back and the backup nudge. The tests compare all of those with and without activities, on PH-PPL and a preset.
+- **Streaks** (backlog 149) aren't built. Whether an activity keeps one alive is Jonny's call then.
+- **Kinds.** `ACT_KINDS` says what each one asks for. A new kind is one line there. Every box is optional, and only what was filled in is saved and shown. Pace on a run is worked out, never saved.
+- **Their own.** Typed once, kept in `own` with what it tracks (up to 20), one tap after that. Renaming it renames it on the days too. Off the list, the days keep it: each one carries its name.
+- **Units.** Distance and height are saved in meters and shown by the Distance setting: mi and ft, or km and m; a swim is in yd or m. A box nobody touched keeps the exact stored number.
+- **Ready for a watch** (Jonny, January 1: "This could be great data to track when we integrate smart watch connections later."). Each line has its own id, a fixed `kind` that isn't the label, seconds and meters, and `src`, 'hand' for now. Fields FORGE doesn't know stay on the line through a change, a backup and a restore. Nothing reads `src` yet.
+- **Mark.** `.act-mark`, a walking figure in the text color with no fill. On Home a blank day that can be tapped has a faint plus (`.day-add`); the month has one line under it instead (`.cal-hint`).
+- **Reading and writing.** `Store.getActivities()` only hands out whole lines (`cleanActivities()`; ids go into the page, so they are letters, digits, - and _). `saveActivities(change)` reads afresh first, so two open copies add to one list. `redrawMarks()` draws only the calendar that is on screen.
+- **Undo last restore** keeps activities saved since the restore (`keepNewActivities()`).
+- `sheetGone`: what to say once a sheet has closed. Going back answers No to any question that is up, so a message after `dismissPanel()` has to wait for it.
+- **Draft PR #84 (store app storage):** `activities` must join its typed list of saved keys, like `answers` and `swaps`. **Draft PR #95 (own moves):** it adds to the same backup, restore, erase and privacy lines; keep both sides.
+- Tests: `tests/v071.spec.js`.
 
 ### v0.70.9 (fix release: the logo on the PR screen)
 
