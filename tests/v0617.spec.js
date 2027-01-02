@@ -79,7 +79,7 @@ test('no text in the app\'s stylesheet is under 10 px, and only tags are under 1
   const sizes = [...css.matchAll(/font-size: (?:([\d.]+)px|var\(--([tdni]\d+(?:_5)?)\))/g)].map(m => m[1] ? Number(m[1]) : named[m[2]]);
   expect(sizes.length).toBeGreaterThan(150);
   expect(sizes.filter(n => n < 10)).toEqual([]);
-  expect(sizes.filter(n => n < 11).length).toBe(2);   // PRIMER and FINISHER, and the numbers on the drawn plates
+  expect(sizes.filter(n => n < 11).length).toBe(1);   // PRIMER and FINISHER
 });
 
 for (const [width, height, theme] of [[360, 800, 'dark'], [390, 664, 'light'], [320, 568, 'dark']]) {
