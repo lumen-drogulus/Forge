@@ -247,7 +247,7 @@ test('activities live in the files, and one added on a full phone is saved once 
   const both = [[['hike', true, 5400], ['yoga', true, 1200]], 2];
   expect(await kept()).toEqual(both);
   await open(page);
-  await expect(page.locator(`.wk-day[aria-label="${day}"] .act-mark`)).toHaveCount(1);
+  await expect(page.locator(`.wk-day[aria-label="${day}"] .act-more`)).toHaveText('+2');   // beside that day's workout
   expect(await kept()).toEqual(both);
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('forge_')))).toEqual([]);
 });

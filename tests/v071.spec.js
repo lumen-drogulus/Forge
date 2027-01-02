@@ -658,6 +658,6 @@ test('during a workout it can be added from Home, and the workout goes on', asyn
 test('the key and the What\u2019s new note say what the mark is', async ({ page }) => {
   await open(page);
   await page.evaluate(() => FORGE.openKeySheet());
-  await expect(page.locator('#info-panel-content .act-mark')).toHaveCount(1);
+  await expect(page.locator('#info-panel-content .act-mark')).toHaveCount(8);   // one for each kind since v0.72.1
   await expect(page.locator('#info-panel-content')).toContainText('never count as a workout');
 });
