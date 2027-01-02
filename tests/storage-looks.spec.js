@@ -113,3 +113,32 @@ for (const view of ['classic', 'ez']) for (const theme of ['dark', 'light']) for
     await check(page, '#cant-open', 'closed');
   });
 }
+
+// v0.73: the tour's question is the first thing a new phone sees, and setup
+// opens on Who's training? after the tour. Both have "I already use FORGE".
+test.describe('with the tour', () => {
+  test.use({ tourAsks: true });
+  for (const view of ['classic', 'ez']) for (const theme of ['dark', 'light']) for (const [w, h] of [[320, 568], [360, 740], [390, 844]]) {
+    test(`${view}, ${theme}, ${w} x ${h}: the question and the setup after the tour have room for the file button (layout)`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      const look = [view, theme, w].join('-');
+      const seen = async (box, n, where) => {
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.locator(box + ' #have-forge')).toBeVisible();
+        await picture(page, look + n);
+        await check(page, box, where);
+        if (h > 600) await expect.soft(page.locator('#have-forge')).toBeInViewport({ ratio: 1 });
+      };
+      await open(page);
+      await page.evaluate(([v, t]) => {
+        if (v === 'ez') document.documentElement.setAttribute('data-view', 'ez');
+        if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      }, [view, theme]);
+      await seen('#offer-overlay', '-0-offer', 'the question');
+      await page.evaluate(a => sessionStorage.setItem('forge_tour_after', JSON.stringify(a)), { view, theme });
+      await open(page);
+      await expect(page.locator('#quiz-title')).toHaveText(/training/);
+      await seen('#quiz-overlay', '-9-after', 'setup after the tour');
+    });
+  }
+});

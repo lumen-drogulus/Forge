@@ -221,6 +221,76 @@ test('answers to suggestions live in the files, and one given on a full phone is
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('forge_')))).toEqual([]);
 });
 
+// v0.73: the tour's question comes before setup, so the way in for someone who
+// used FORGE before is on it too, and nothing of the sample may reach the files.
+test.describe('the tour in the store app', () => {
+  test.use({ tourAsks: true });
+  const web = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('forge_')));
+  async function through(page) {
+    await expect(page.locator('#tour')).toBeVisible({ timeout: 10000 });
+    for (let i = 0; i < 10 && !(await page.locator('#turn-overlay').count()); i++) { await page.locator('#tour-next').click(); await page.waitForTimeout(300); }
+    await expect(page.locator('#turn-overlay')).toBeVisible();
+  }
+
+  test('a new phone: the sample stays out of the files, and setup still has the way in for a backup file', async ({ page }, info) => {
+    await open(page);
+    await expect(page.locator('#offer-overlay')).toBeVisible();
+    await expect.poll(async () => (await onPhone(page)).seenRelease).toBeTruthy();
+    const before = await onPhone(page);
+    await page.locator('#offer-yes').click();
+    await through(page);
+    await expect.poll(async () => (await onPhone(page)).tour).toBe('seen');   // closed here, the question doesn't come back
+    expect(await onPhone(page)).toEqual(Object.assign({}, before, { tour: 'seen' }));
+    await page.locator('#turn-view button', { hasText: 'EZ' }).click();
+    await page.locator('#turn-go').click();
+    await expect(page.locator('#quiz-title')).toHaveText(/training/, { timeout: 10000 });
+    await expect(page.locator('#have-forge')).toBeVisible();   // setup opens past its first screen, which had it
+    const p = await onPhone(page);
+    expect([p.settings.view, p.settings.program, p.logs, p.activeWorkout]).toEqual(['ez', undefined, undefined, undefined]);
+    expect(await web(page)).toEqual([]);
+    const file = info.outputPath('mine.json');
+    fs.writeFileSync(file, JSON.stringify({ logs: LOGS(4), prs: {}, settings: PPL, completedDays: [] }));
+    await page.setInputFiles('#door-file', file);
+    expect(await sayOK(page)).toMatch(/4 workouts, last on/);
+    await expect(page.locator('#quiz-overlay')).toHaveCount(0);
+  });
+
+  test('someone with a backup file never has to take the tour or start setup', async ({ page }, info) => {
+    await open(page);
+    await page.locator('#offer-overlay #have-forge').click();
+    expect(await sayNo(page)).toMatch(/Bring your workouts over/);
+    await expect(page.locator('#offer-overlay')).toBeVisible();
+    const file = info.outputPath('mine.json');
+    fs.writeFileSync(file, JSON.stringify({ logs: LOGS(4), prs: {}, settings: PPL, completedDays: [] }));
+    await page.setInputFiles('#door-file', file);
+    expect(await sayOK(page)).toMatch(/4 workouts, last on/);
+    await expect(page.locator('#offer-overlay, #quiz-overlay')).toHaveCount(0);
+    expect(count(await onPhone(page))).toBe(4);
+    await open(page);
+    await expect(page.locator('#offer-overlay, #quiz-overlay')).toHaveCount(0);
+  });
+
+  test('a phone in use: the tour leaves the files as they were, and a slow phone still saves that What\'s new was read', async ({ page }) => {
+    await fill(page, Object.assign(ME(2), { seenRelease: 'v0.1' }));
+    await setFault(page, { slow: 400 });
+    await open(page);
+    await expect(page.locator('#release-tour')).toBeVisible();
+    await page.waitForTimeout(2500);   // what opening writes has landed
+    const before = await onPhone(page);
+    await page.locator('#release-tour').click();
+    await expect(page.locator('#tour')).toBeVisible({ timeout: 15000 });
+    const during = await onPhone(page);
+    expect(during.seenRelease).not.toBe('v0.1');
+    expect(Object.assign({}, during, { seenRelease: 'v0.1' })).toEqual(before);
+    await page.locator('#tour-x').click();
+    await expect(page.locator('#tour')).toHaveCount(0, { timeout: 15000 });
+    await expect(page.locator('#sandbox-pill')).toHaveCount(0, { timeout: 15000 });
+    await expect.poll(async () => (await onPhone(page)).tour).toBe('seen');
+    expect(Object.assign({}, await onPhone(page), { seenRelease: 'v0.1', tour: undefined })).toEqual(Object.assign({}, before, { tour: undefined }));
+    expect(await web(page)).toEqual([]);
+  });
+});
+
 // v0.71: a hike and the like are in the history file, with no list to add them to.
 test('activities live in the files, and one added on a full phone is saved once there is room', async ({ page }) => {
   await fill(page, ME(2));

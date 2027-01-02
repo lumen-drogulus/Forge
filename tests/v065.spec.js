@@ -144,7 +144,7 @@ function measure() {
   const rel = {}, cut = {}, shown = {};
   const vis = e => { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const at = e => { const p = []; while (e && e !== document.body) { p.unshift(e.tagName + (e.parentElement ? [...e.parentElement.children].indexOf(e) : 0)); e = e.parentElement; } return p.join('/'); };
-  for (const root of [document.getElementById('app'), ...document.querySelectorAll('.info-panel.open, .release-overlay')]) {
+  for (const root of [document.getElementById('app'), ...document.querySelectorAll('.info-panel.open, .release-overlay, #tour')]) {
     for (const e of [root, ...root.querySelectorAll('*')]) {
       if (e.closest('svg, .app-bg, .scroll-cue') || !vis(e)) continue;
       const k = at(e), s = getComputedStyle(e);
@@ -202,6 +202,28 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
     await page.evaluate(() => { FORGE.goToWarmup(); FORGE.openBreathing(); }); await page.waitForTimeout(400); await same(page, 'How to breathe'); await close();
   });
 }
+
+// v0.73: the question, the strip at every stop, the last card, and the sample's own lines.
+test.describe('the tour', () => {
+test.use({ tourAsks: true });
+for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 320, height: 568 }]) {
+  test(`both views have the same tour at ${size.width} x ${size.height}`, async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize(size);
+    await seed(page);
+    await page.goto('/index.html?try');
+    await expect(page.locator('#offer-overlay')).toBeVisible();
+    await same(page, 'the question');
+    await page.locator('#offer-yes').click();
+    await expect(page.locator('#tour')).toBeVisible({ timeout: 10000 });
+    for (let i = 1; i < 7; i++) { await page.waitForTimeout(450); await same(page, 'tour, step ' + i); await page.locator('#tour-next').click(); }
+    await expect(page.locator('#turn-overlay')).toBeVisible();
+    await same(page, 'Your turn');
+    await page.locator('#turn-stay').click();
+    for (const t of ['home', 'tracker', 'prs', 'settings']) { await page.locator(`.nav-item[data-tab="${t}"]`).click(); await same(page, 'sample, ' + t); }
+  });
+}
+});
 
 test('ez.css only paints: nothing moved, reordered or hidden', async () => {
   const ez = css('ez.css');

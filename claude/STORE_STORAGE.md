@@ -34,13 +34,15 @@ Each file starts with one readable line: the format number, a save number, when,
 
 **Activities (v0.71, `activities`)** go in the history file too, and work the same way: the sheet closes, the Not saved line shows on a full phone, and it is saved once there is room. The web version says so on the sheet instead.
 
+**The tour (v0.73, `tour`)** plays in the sandbox, so its made-up lifter never reaches the files. Only `tour` is saved, through `Disk` and never straight to `localStorage`. It opens FORGE again on the way in and out, and `openAgain()` waits for the files first. Use it for any reload that comes right after a save.
+
 **When saved data changes shape:** raise `FORMAT`, add a step to `UPGRADES` (it gets one file's data and says which file), and add a test. Never rewrite old data in place without a new format number: the spare copy is only made when the number changes.
 
 **The backup file** has a number of its own, `BACKUP_FORMAT` in `js/app.js`. Raise it only when an older FORGE could misread the file. New extra parts don't need it.
 
 ## Screens that show only in the store app
 
-- "I already use FORGE" on the first setup screen, which opens a backup file and skips setup.
+- "I already use FORGE", which opens a backup file and skips setup. It is on whichever screen a new phone sees first (`doorHtml()`): the tour's question (v0.73), setup's first screen, and the screen setup opens on after the tour. Changing phones? tells people to look for it there.
 - "Is your phone's own backup on?", once, after the third workout. On means no reminders. Off, or not sure, brings back the 14-day reminder.
 - "Changing phones?" in Settings, under Your data.
 - The two screens for data that can't be opened (rules 3 and 4).
@@ -54,7 +56,7 @@ They reuse the app's own parts, and were looked at in all four looks on Dec 28 (
 - **Privacy page:** the lines on where data lives, where the app loads from and how to delete it describe the web version. They have to change in the same release, and mention the copy in the person's own Google or iCloud account.
 - **What's new:** "Quicker updates" (v0.70.4 and v0.70.8) is about the web version. The store app never looks for a release itself (`registerSW()` returns first), so leave those notes out there.
 - **The web version needs this too:** the backup file with its date, number and open workout is made in the web version, so this has to ship there before people move over.
-- Bump `CACHE_VERSION` and `?v=` again if another release took v114 first.
+- Bump `CACHE_VERSION` and `?v=` again if another release took v115 first.
 
 ## What only a real phone can prove
 

@@ -12,12 +12,12 @@
 //     over. The next open is the new release, and so is coming back to FORGE
 //     with nothing going on (openNewer() in app.js, v0.70.4).
 //   - Old and new files never mix. A release's files come only from its own
-//     cache, and a page asks for its css and js by version (?v=114), so a page
+//     cache, and a page asks for its css and js by version (?v=115), so a page
 //     caught loading during a takeover still gets the version it started with.
 //     That is why the cache before this one is kept.
-const CACHE_VERSION = 'v114';
+const CACHE_VERSION = 'v115';
 // The release app.js must say it is (APP_VERSION there), or it isn't saved.
-const APP_VERSION = 'v0.72.1';
+const APP_VERSION = 'v0.73';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -49,6 +49,7 @@ const ASSETS = [
   './js/figplay.js',
   './js/logo.js',
   './js/app.js',
+  './js/sample.json',
   './manifest.json',
   './icon-v4-192.png',
   './img/facets-lit.png',
