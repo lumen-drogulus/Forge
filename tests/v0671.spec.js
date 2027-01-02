@@ -224,7 +224,7 @@ test('calories and the volume note with and without a body weight', async ({ pag
   const logs = { 'push-a': [{ dayId: 'push-a', slotId: 'push-a', size: 'light', date: yesterday, completedAt: yesterday, durationMin: 60, exercises: [{ id: 'weighted-dips-a', name: 'Weighted Dips', completed: true, sets: dips }] }] };
   for (const [set, none] of [[Object.assign({}, PLAN, { bodyWeight: undefined, bwSet: undefined }), true], [BARE, true], [PLAN, false]]) {
     await seeded(page, { set, logs });
-    await page.locator('.wk-day.worked, .wk-day[onclick]').first().click();
+    await page.locator('.wk-day.worked').first().click();
     await page.locator('#info-panel-content .day-stat-recap').first().click();
     await expect(page.locator('#info-panel-content .rc-banner')).toBeVisible();
     await expect(page.locator('#info-panel-content .rc-kcal')).toHaveCount(none ? 0 : 1);

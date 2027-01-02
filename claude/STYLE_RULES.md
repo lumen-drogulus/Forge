@@ -94,6 +94,8 @@ FORGE has one layout painted two ways (v0.65). Classic View is the default. EZ V
 - **Exercise screen:** button order is Tips, Swap, Note, Plates (Swap took Demo's place in v0.70, "agreed"; the video button is at the end of Tips). Short names like OHP stay. RPE stays.
 - **Up and down (v0.70.1):** green, red or an arrow only between sessions at the same reps. The Trend card names the reps on a second line only when a move has been run at others too, and shows a lone dash with "Need 2+ logs" when there is nothing fair to compare. The history chart has one line for each rep range.
 - **Swap a move (v0.70):** a row is a 68 px picture of the move in the lifter's own figure, theme and day color, then the name, one line on what the move is, and their own last time. The line says what it is, never that it is easier, better or safer. Home's rows are 44 px tall in both views, because a tap on one swaps it. The main button is Just today; From now on is the outlined one under it.
+- **Calendar (v0.71):** a workout is a filled check in its day's color. An activity is a bare walking figure in the text color, never a day color and never a check. A day with both shows both, side by side. Rest days stay blank. On Home a blank day up to today has a faint plus; the month has none, only the line under it.
+- **Activities (v0.71):** every kind on one screen, in two columns, Something else last. Each box is optional and says its unit. Picks use the same buttons as Settings.
 - **Long names:** they run to a second line on Home and PRs. EZ View never cuts a name that Classic View shows whole.
 - **Pop-ups:** FORGE's own, never the browser's. A list always opens at its top.
 - **Blur:** "Soft looks best", behind slide-up sheets only, not the centered pop-ups.
