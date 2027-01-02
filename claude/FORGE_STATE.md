@@ -90,6 +90,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `js/tips.js` | `MOVE_TIPS`, one tip per move, and `BREATHING`, the How to breathe page (v0.68) |
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/swaps.js` | Which moves stand in for which, the line beside each one, and the order of the swap list's pictures (v0.70) |
+| `js/own.js` | Your own moves (backlog 139): what a saved one holds, how it becomes a move like the ones in `data.js`, what FORGE fills in from a name, which of its moves are the same one, and distances |
 | `js/sample.json` | The tour's made-up lifter (v0.73): `{ settings, logs, prs, notes, coachNo }`, as FORGE saved them |
 | `js/app.js` | Everything the app does, about 9,300 lines |
 | `figs/` | The figures since v0.69: an mp4 and a webp of its first frame per move, body (m, f), theme (dark, light) and day color (power, hyper, cal, core, kb); holds are the webp alone |
@@ -245,6 +246,19 @@ Rows show what an added copy starts with (`exDef()`, the first day's numbers), n
 
 Declined: an equipment filter (Jonny, December 15).
 
+## Your own moves (backlog 139)
+
+A move FORGE doesn't have, added by name, no limit. Rules in `js/own.js`, screens in `js/app.js` under YOUR OWN MOVES, words in `COACH_TEXT.own`.
+
+- `ownRegister()` puts every saved one into `MOVES` and the library, so anything that looks a move up by id works on it. A program change builds a new library, so call `useProgram()`, never `applyProgram()`, from the app.
+- Always read them through `ownAll()`, which checks each one. A name or a link from a file is printed inside markup, and `ownTidy()` is what keeps it harmless.
+- Nine ways to log. The way is locked once there are sets, so a number never changes meaning. Two dumbbells is locked the same way, because its sets count double.
+- From now on is `days` on the move itself, not a swap: `dayMoves(workout)` is the program's moves and then these. Every workout size shows them.
+- Distance sets carry `far` (meters), `long` and maybe `secs`; `display` is stored in yards or miles, as weights are in pounds. The number box keeps the exact value behind the rounded one. A distance record is `{ mode: 'far', weight, entered, far, long, secs?, perHand?, date, prVersion: 3 }`: heavier first, then farther, then faster.
+- Removing one that was ever logged only hides it (`off`). Its swaps go, the plan's own moves come back, and Add exercise and Settings can bring it back.
+- `ownHeal()` makes a move again from its logged sets when only the sets are there: an older backup, or a phone that ran an older FORGE. An older FORGE shows such a move by the name in the log and leaves its sets alone.
+- Not there: a figure, form steps, a swap match, going-up advice for time and distance, records for cardio, photos (they wait for the store app).
+
 ## Sheets and the phone keyboard (v0.38.2)
 
 Android's keyboard slides over the page without shrinking it, so anything pinned to the bottom of the screen ends up under the keys. The Add exercise sheet did exactly that once a search narrowed the list.
@@ -309,7 +323,7 @@ Frame cost (headless Chromium, 360×800, 4× CPU throttle, 4 s per move): main-t
 Jonny, December 17: export "should be hidden behind advance settings or something like that". Replaced on December 28 (v0.67): Back up, Restore and the last backup date are always open at the top. Phase 3 is Capacitor for both stores, so the phone's own backup will restore data; export stays for moving between Android and iPhone.
 
 - Settings, top to bottom: the sandbox box (sandbox only), Your data, the folders, Start over. The version line (from `APP_VERSION`) is in Help and privacy. See v0.67 under Function list changes.
-- What a backup holds: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest), `completedDays`, since v0.62 `notes`, then `dayOrder` (v0.66), `swaps` (v0.70), `answers` (v0.70.3) and `activities` (v0.71). There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
+- What a backup holds: `logs`, `prs`, `settings` (body weight, units, program, figure and the rest), `completedDays`, since v0.62 `notes`, then `dayOrder` (v0.66), `swaps` (v0.70), `ownMoves` (your own moves), `answers` (v0.70.3) and `activities` (v0.71). There is no separate body data; a weight log over time is Phase 2 and must be added to the backup when it lands.
 - Restore: a backup without body weight or units keeps this phone's (before v0.51 it fell back to 180 lb), as program and figure already did. A backup holding only the old 180 lb default counts as having none (v0.67.1).
 - The Home nudge ("Not backed up yet" / "No backup in N days", Back up now) still shows when a backup is overdue. Its future is a call for when the phone backup arrives with Capacitor.
 
@@ -409,6 +423,7 @@ dayOrder       { [dayId]: [slot key] }   the lifter's own order for a workout (v
 swaps          { [dayId]: { [slot key]: { id, from } } }   moves swapped from now on (v0.70). from = the program's move there; id null = taken off the plan. In backups
 activities     { done: [ { id, on: 'YYYY-MM-DD', at (ms, last saved), src ('hand'), kind, name?, secs?, dist? (m), up? (m), effort? (1 to 3), note? } ], own: [ { id, at, name, has: ['time' | 'dist' | 'up' | 'effort' | 'note'] } ] }   (v0.71) kind = a key of ACT_KINDS or an id in own. In backups
 todaySwaps     { date, days: { [dayId]: { [slot key]: { id, from } } } }   Just today from Home, for that date only (v0.70). Not in backups
+ownMoves       { [own-id]: { id, name, way, cat, load, each, big, sets, lo, hi, far (METERS), long, boxes, video, days: [dayId], off? } }   moves the lifter added; days = the workouts each comes up in every time; off = removed, its history kept. In backups
 tour           'seen' once "show you around?" was answered or the tour was left (v0.73). Not in backups
 lastBackup     ISO time of the last share or download
 seenRelease    "v0.43"   (v0.38.1, v0.38.2 and v0.42 had no card)

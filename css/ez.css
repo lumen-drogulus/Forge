@@ -86,4 +86,10 @@
 @media(max-width:389px){[data-view=ez] .exercise-actions:has(.action-btn:nth-child(4)) .action-btn{font-size:14px;gap:3px;padding:0 5px}[data-view=ez] .exercise-actions:has(.action-btn:nth-child(4)) .ti{font-size:15px}}
 /* 4. Locked: the opening logo and the PR celebration look the same in every view. */
 [data-view=ez] :is(.splash,.pr-overlay){--font-display:'Barlow Condensed','Arial Narrow',sans-serif;--font-body:'Barlow','Helvetica Neue',Arial,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--text-primary:#E6E8EB;--text-secondary:#B4BAC2;--text-muted:#A3A9B2}
+/* Your own moves: only the shapes, on the lists that are there */
+[data-view=ez] .own-plate{border-color:transparent;border-radius:26px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+[data-view=ez] .own-plate i{border-color:var(--text-muted)}
+[data-view=ez] .own-grid .action-btn{border-radius:22px}[data-view=ez] .own-dup .action-btn{border-radius:22px}
+[data-view=ez] .own-way.selected{border-radius:16px;box-shadow:inset 0 0 0 1.5px var(--acc-line)}
+[data-view=ez] .own-grid .vib-toggle{white-space:normal}
 [data-view=ez] :is(.stat-tap,.swap-row).tour-ring::after{border-radius:22px}   /* v0.73: these two have no corners of their own for the tour's glow to follow */
