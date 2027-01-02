@@ -18,18 +18,18 @@
 --glass-edge:inset 0 1.5px 1px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.15),inset 0 -10px 14px -9px rgba(255,255,255,.34),0 6px 13px -6px rgba(0,0,0,.55);
 --pane:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.045));--pane-edge:inset 0 1px 1px rgba(255,255,255,.26),inset 0 0 0 1px rgba(255,255,255,.1);
 --well:rgba(0,0,0,.28);--well-edge:inset 0 2px 6px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.12);--track-bg:rgba(255,255,255,.18);
---bg-sheet:#222428;--bg-elevated:rgba(255,255,255,.13);--bar:linear-gradient(#383B41,#222428);--rule:rgba(255,255,255,.13);--border:rgba(255,255,255,.2);--glow:1}
+--pa-iron:#5F6773;--pa-line:#222428;--pa-frame:#59606B;--pa-lit:1;--bg-sheet:#222428;--bg-elevated:rgba(255,255,255,.13);--bar:linear-gradient(#383B41,#222428);--rule:rgba(255,255,255,.13);--border:rgba(255,255,255,.2);--glow:1}
 :root[data-view=ez][data-theme=light]{
 --box-w:1px;--text-primary:#121417;--text-soft:#1C2025;--text-secondary:#333940;--text-muted:#3B414A;--text-faint:#50565F;
 --glass:radial-gradient(110% 80% at 50% -12%,#fff,rgba(255,255,255,.72) 62%,rgba(255,255,255,.55));
 --glass-edge:inset 0 1.5px 1px #fff,inset 0 0 0 1px rgba(60,70,84,.3),inset 0 -10px 14px -9px rgba(90,100,116,.26),0 6px 13px -7px rgba(40,48,60,.5);
 --pane:linear-gradient(rgba(255,255,255,.66),rgba(255,255,255,.4));--pane-edge:inset 0 1px 1px #fff,inset 0 0 0 1px rgba(60,70,84,.2);
 --well:rgba(255,255,255,.75);--well-edge:inset 0 2px 5px rgba(40,48,60,.22),inset 0 0 0 1px rgba(60,70,84,.3);--track-bg:rgba(40,48,60,.2);
---bg-sheet:#ECEEF1;--bg-elevated:rgba(255,255,255,.85);--bar:linear-gradient(#F6F7F9,#DEE1E6);--rule:rgba(40,48,60,.2);--border:rgba(40,48,60,.3);--glow:.8}
+--pa-iron:#424953;--pa-line:#ECEEF1;--pa-frame:#7B828C;--pa-lit:1;--bg-sheet:#ECEEF1;--bg-elevated:rgba(255,255,255,.85);--bar:linear-gradient(#F6F7F9,#DEE1E6);--rule:rgba(40,48,60,.2);--border:rgba(40,48,60,.3);--glow:.8}
 @media(max-width:389px){:root[data-view=ez]{--t12:14px;--t13:15px;--t14:16px;--t14_5:16px;--t15:16.5px;--t16:17px;--d14:15px;--d15:16px;--d17:18px;--d20:20px;--d21:21px;--d34:27px;--d46:33px;--d68:45px}}
 
 /* 2. The shapes: four kinds of thing, each painted once. */
-[data-view=ez] :is(.action-btn,.skip-btn,.back-btn,.info-panel-video-btn,.day-picker-btn,.counts-toggle,.calendar-nav-btn,.legend-key-btn,.sheet-del,.sheet-add,.start-cancel,.load-adj,.reps-adj,.rest-extend,.rest-timer-badge,.stopwatch-widget,.bw-sign-btn,.angle-btn,.plate-btn,.plate-bar-row .bw-btn,.hist-seg-btn,.hist-pill,.add-ex-btn,.quiz-opt,.rc-fb-btn,.rc-fb-addr button,.ffig-views button,.backup-nudge,.wo-num,.wo-nudge,.sandbox-pill){border-color:transparent;border-radius:99px;background:var(--glass);box-shadow:var(--glass-edge)}
+[data-view=ez] :is(.action-btn,.skip-btn,.back-btn,.info-panel-video-btn,.day-picker-btn,.counts-toggle,.calendar-nav-btn,.legend-key-btn,.sheet-del,.sheet-add,.start-cancel,.load-adj,.reps-adj,.rest-extend,.rest-timer-badge,.stopwatch-widget,.bw-sign-btn,.angle-btn,.plate-bar-row .bw-btn,.hist-seg-btn,.hist-pill,.add-ex-btn,.quiz-opt,.rc-fb-btn,.rc-fb-addr button,.ffig-views button,.backup-nudge,.wo-num,.wo-nudge,.sandbox-pill){border-color:transparent;border-radius:99px;background:var(--glass);box-shadow:var(--glass-edge)}
 @supports (color:color-mix(in srgb,red 50%,blue)){[data-view=ez] :is(.start-btn,.save-set-btn,.warmup-done-btn,.complete-btn,.release-btn,.resume-btn,.wo-num.done){border-radius:99px;--c:var(--acc);background:radial-gradient(90% 70% at 50% -8%,rgba(255,255,255,.85),transparent 70%),linear-gradient(color-mix(in srgb,var(--c) 80%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 92%,#000));box-shadow:inset 0 2px 1.5px rgba(255,255,255,.9),inset 0 -12px 16px -8px rgba(255,255,255,.5),0 10px 20px -10px var(--c)}}
 [data-view=ez] :is(.warmup-card,.release-card,.rc-banner,.rc-feedback,.resume-card,.size-picker,.empty-state,.full-warning,.coach-why,.stats-row){border-color:transparent;border-radius:26px;background:var(--pane);box-shadow:var(--pane-edge)}
 [data-view=ez] :is(.set-indicator,.wk-day,.cal-day){border-color:transparent;border-radius:16px;background:var(--pane);box-shadow:var(--pane-edge)}[data-view=ez] .cal-day.empty{background:none;box-shadow:none}
@@ -52,7 +52,7 @@
 [data-view=ez] :is(.quiz-opt,.sheet-add,.backup-nudge){border-radius:28px}
 [data-view=ez] :is(.rest-bar,.rest-bar-fill,.rc-bar,.rc-bar>div,.quiz-dot,.ex-progress span){border-radius:9px}
 [data-view=ez] :is(.rest-bar,.ex-progress span:not(.done,.current),.quiz-dot:not(.on)){background:var(--track-bg)}
-[data-view=ez] :is(.cal-code,.primer-tag,.finisher-tag,.rc-pr,.rc-added,.plate-viz-plate,.key-cell){border-radius:8px}
+[data-view=ez] :is(.cal-code,.primer-tag,.finisher-tag,.rc-pr,.rc-added,.key-cell){border-radius:8px}
 [data-view=ez] .tip-note{border-left:0;border-radius:20px;padding:13px 16px}
 [data-view=ez] .stats-row{padding:0 4px 0 14px}
 [data-view=ez] .ffig-box{width:calc(100% + 16px);max-width:none;margin:0 -8px;padding:8px;box-sizing:border-box;aspect-ratio:1/1;border:0;border-radius:26px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
