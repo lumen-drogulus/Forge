@@ -1631,53 +1631,91 @@ button { font: inherit; color: inherit; }
 .action-btn.danger { color: var(--red-ink); border-color: var(--danger-line); }
 
 /* ===== PLATE CALCULATOR ===== */
+/* Clear has a full-size tap area (44 px) without making the title line taller. */
+.plate-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.plate-head .info-panel-title { margin: 0; }
+.plate-clear { flex: none; height: 44px; min-width: 64px; margin: -9px -12px -9px 0; padding: 0 12px; background: none; border: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--d15); letter-spacing: calc(1px * var(--track)); text-transform: var(--caps); text-align: right; color: var(--red-ink); cursor: pointer; }
 .plate-total { font-family: var(--font-mono); font-weight: 800; font-size: var(--n48); letter-spacing: -2px; text-align: center; line-height: 1.1; }
 .plate-total-unit { font-size: var(--n16); letter-spacing: 0; font-weight: 500; color: var(--text-muted); }
 .plate-per-side { text-align: center; font-family: var(--font-mono); font-size: var(--t13); text-transform: var(--caps); letter-spacing: calc(1px * var(--track)); color: var(--text-secondary); margin-bottom: 16px; }
-.plate-viz { display: flex; align-items: center; justify-content: center; min-height: 84px; margin-bottom: 4px; }
-.plate-viz-bar { width: 64px; height: 8px; background: var(--border-light); }
-.plate-viz-sleeve { width: 22px; height: 8px; background: var(--border-light); }
-.plate-viz-plate {
-  width: 17px;
-  margin: 0 1px;
-  background: var(--bg-elevated);
-  border: var(--box-w) solid var(--border-light);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: var(--t10);
-  color: var(--text-secondary);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.plate-viz-plate:active { background: var(--border); }
-.plate-viz-plate.p45 { height: 74px; border-color: var(--acc-line); color: var(--acc-ink); }
-.plate-viz-plate.p35 { height: 64px; }
-.plate-viz-plate.p25 { height: 54px; }
-.plate-viz-plate.p15 { height: 44px; }
-.plate-viz-plate.p10 { height: 36px; }
-.plate-viz-plate.p5  { height: 30px; }
+/* The drawn bar: plateArt() in app.js writes the shapes, the four looks are the colors here and in ez.css.
+   The largest plate is in the day's color, the rest are iron. Numbers are the same font in both views,
+   sized to their plate by the drawing. */
+:root { --pa-iron: #59616C; --pa-line: #14161A; --pa-bar: #A3ABB5; --pa-frame: #4A515B; --pa-tag: #0E0F11; --pa-lit: .8; }
+:root[data-theme="light"] { --pa-iron: #3A4049; --pa-line: #E4E7EA; --pa-bar: #9BA2AB; --pa-frame: #7B828C; --pa-tag: #121417; --pa-lit: .75; }
+.pa { display: block; width: calc(100% + 20px); height: auto; margin: 0 0 6px -20px; overflow: visible; }   /* the bar runs in from the edge of the screen */
+.pa-iron { fill: var(--pa-iron); }
+.pa-top { fill: var(--acc); }
+.pa-steel { fill: var(--pa-bar); }
+.pa-post { fill: var(--pa-frame); }
+.pa-hole { fill: var(--bg-sheet); }
+.pa-cap { fill: var(--border-light); stroke: var(--pa-bar); stroke-width: 1.4; }
+.pa-shine { opacity: var(--pa-lit); }
+.pa-knurl { fill: none; stroke: #000; stroke-opacity: .38; stroke-width: .7; }
+.pa-rim { stroke: var(--pa-line); stroke-width: 1; }
+.pa-edge { fill: none; stroke: var(--pa-line); stroke-width: 1.2; }
+.pa-dish { fill: none; stroke: #000; stroke-opacity: .32; stroke-width: 1.4; }
+.pa-num { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: var(--d20); text-anchor: middle; dominant-baseline: central; fill: #F4F5F7; pointer-events: none; }
+.pa-num.on-top { fill: #0E0F11; }
+.pa-count { font-size: var(--d17); fill: var(--text-secondary); }
+.pa-tag { fill: var(--pa-tag); }
+.pa-near, .pa-hit { fill: transparent; cursor: pointer; }
+.pa-hit:focus-visible { outline: none; stroke: var(--text-primary); stroke-width: 3; }
 .plate-hint { text-align: center; font-family: var(--font-mono); font-size: var(--t12); color: var(--text-muted); margin-bottom: 14px; }
 .plate-hint.plate-miss { color: var(--acc-ink); }
-.plate-btn-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
+.plate-btn-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
 .plate-btn-row.kg7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }   /* v0.45: the kg set has seven plates */
-.plate-btn-row.kg7 .plate-btn { font-size: var(--t14); padding: 0; }
+.plate-btn-row.kg7 .plate-btn { font-size: var(--t13); }
+/* Round, like the plates on the bar, with the same ring pressed into the face. */
 .plate-btn {
-  height: 48px;
-  background: none;
-  border: var(--box-w) solid var(--border);
-  border-radius: var(--radius);
+  --face: var(--pa-iron);
+  width: 100%;
+  max-width: 54px;
+  aspect-ratio: 1;
+  justify-self: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 60%, rgba(0,0,0,.3) 61%, rgba(0,0,0,.3) 64%, transparent 65%), linear-gradient(135deg, rgba(255,255,255,.26), transparent 50%, rgba(0,0,0,.26)), var(--face);
   font-family: var(--font-mono);
-  font-size: var(--t15);
+  font-size: var(--t16);
   font-weight: 700;
-  color: var(--text-primary);
+  color: #fff;
   cursor: pointer;
 }
-.plate-btn:active { color: var(--acc-ink); border-color: var(--acc-line); }
-.plate-bar-row { display: flex; gap: 4px; align-items: center; margin-bottom: 14px; }
-.plate-bar-row .bw-btn { flex: 1; height: 38px; border: var(--box-w) solid var(--border); border-radius: var(--radius); font-size: var(--t13); }
+.plate-btn.top { --face: var(--acc); color: #0E0F11; }
+.plate-btn:active { filter: brightness(1.25); }
+.plate-bar-row { display: flex; gap: 4px; align-items: center; }
+/* The gap above Use holds the EZ bar's Change, so picking that bar moves nothing. */
+.plate-ez-row { height: 32px; display: flex; justify-content: center; }
+.plate-ez-change { padding: 0 12px; background: none; border: 0; font-family: var(--font-mono); font-size: var(--t13); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.plate-bar-row .bw-btn { flex: auto; padding: 0 2px; white-space: nowrap; height: 38px; border: var(--box-w) solid var(--border); border-radius: var(--radius); font-size: var(--t13); }
 .plate-bar-label { font-family: var(--font-mono); font-size: var(--t12); color: var(--text-muted); letter-spacing: calc(1.5px * var(--track)); text-transform: var(--caps); margin-right: 4px; }
+/* Small phones: No bar stays on one line, 1.25 inside its circle, and Use on the screen. */
+@media (max-width: 389px) { .plate-bar-row .bw-btn { font-size: var(--t12); } }
+@media (max-width: 340px) {
+  .plate-btn-row { gap: 4px; }
+  .plate-btn-row.kg7 .plate-btn { font-size: var(--t11); }
+  .plate-bar-row { gap: 3px; }
+  .plate-bar-row .bw-btn { padding: 0; font-size: var(--t11); }
+  .plate-bar-label { display: none; }                  /* in both views: the five buttons need its room */
+  .plate-per-side { letter-spacing: 0; }
+}
+@media (max-height: 600px) { .plate-head { margin-bottom: 6px; } .plate-per-side { margin-bottom: 4px; } .plate-hint { margin-bottom: 4px; } .plate-btn-row { margin-bottom: 7px; } .plate-ez-row { height: 28px; } }
+/* The EZ bar's sheet. The question stays at the bottom, so Save and Cancel show over the keyboard. */
+.ez-art { display: block; width: 100%; height: auto; margin: 4px 0 2px; }
+:is(.ez-rim, .ez-grip, .ez-knurl, .ez-light) { fill: none; stroke-linejoin: round; }
+.ez-rim { stroke: var(--pa-line); stroke-width: 9.6; }
+.ez-grip { stroke: var(--pa-bar); stroke-width: 7.8; }
+.ez-knurl { stroke: #000; stroke-opacity: .22; stroke-width: 7.8; stroke-dasharray: .8 1.6; }
+.ez-light { stroke: #fff; stroke-opacity: .5; stroke-width: 1.6; }
+.ez-what { margin-top: 6px; }
+.ez-how { margin-top: 8px; }
+.ez-ask { --under: calc(24px + var(--sab)); position: sticky; bottom: calc(-1 * var(--under)); margin: 16px 0 calc(-1 * var(--under)); padding-bottom: var(--under); background: var(--bg-sheet); }
+.ez-ask::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; background: linear-gradient(transparent, var(--bg-sheet)); pointer-events: none; }   /* words above it fade out instead of being cut */
+.ez-box { display: flex; align-items: center; gap: 8px; width: 150px; margin: 6px 0 0; font-size: var(--t15); color: var(--text-secondary); }
+.ez-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ez-btns .action-btn { height: 52px; }
 
 
 /* ===== SPLASH SCREEN ===== */
