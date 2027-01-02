@@ -1145,7 +1145,7 @@
     if (!workoutMovedOn() && !['settings', 'swaps', 'todaySwaps', 'ownMoves'].some(k => Store.changed(k))) {
       if (Store.changed('activeWorkout')) persistWorkoutState();   // an older version was written over this one
       // v0.71: an activity added in the other copy only changes the calendar's
-      // marks. Not on a tap: what is being tapped would be drawn again under it.
+      // marks and the Tracker's list. Not on a tap: what is being tapped would be drawn again under it.
       if (Store.changed('activities') && !(e && /^(pointerdown|click)$/.test(e.type))) { Store.seen.activities = Store.raw('activities'); redrawMarks(); }
       return false;
     }
@@ -1903,6 +1903,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.71.1', items: [
+      ['Tracker list', 'Your hikes, runs and other activities now show under the calendar too.'],
+    ] },
     { id: 'v0.71', items: [
       ['Hikes, runs and more', 'Tap today or a past day on the calendar to add an activity, or type your own.'],
       ['Your plan stays put', 'Activities have their own mark and never count as a workout.'],
@@ -2255,7 +2258,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.71';
+  const APP_VERSION = 'v0.71.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -3486,7 +3489,7 @@
   // ===== ACTIVITIES (v0.71) =====
   // A hike, a run, yoga, a game: what people do on the days between workouts
   // (backlog 164). A tap on today or a past day adds one. Kept apart from the
-  // workouts in forge_activities, and read by the calendar only: the plan's
+  // workouts in forge_activities, and read by the calendar and the Tracker's list only: the plan's
   // place, streaks, recaps, Trend, records, suggested weights and the time-off
   // rules never look here, so nothing about the training can change because of one.
   //   done: { id, on: 'YYYY-MM-DD', at: when it was saved, src: 'hand', kind, name?, secs?, dist?, up?, effort?, note? }
@@ -3830,12 +3833,18 @@
     } });
   }
 
-  // Only the calendar on screen is drawn again: no jump to the top, and the
-  // Tracker stays on the month it shows.
+  // Only the calendar on screen and the Tracker's list are drawn again: no jump
+  // to the top, the Tracker stays on the month it shows, and a workout that was
+  // open in the list stays open.
   function redrawMarks() {
-    const week = document.querySelector('.week'), cal = document.querySelector('.calendar-section');
+    const week = document.querySelector('.week'), cal = document.querySelector('.calendar-section'), hist = document.getElementById('history');
     if (week) week.outerHTML = renderWeekStrip(week.className.replace(/\bweek\b/, '').trim()).trim();
     if (cal) cal.outerHTML = renderCalendar().trim();
+    if (hist) {
+      const open = [...hist.querySelectorAll('.workout-detail.open')].map(e => e.id.slice('workout-detail-'.length));
+      hist.outerHTML = renderRecent().trim();
+      open.forEach(toggleWorkoutDetail);
+    }
   }
 
   // None of a backup's is newer than the restore, whatever the clock of the
@@ -9977,7 +9986,7 @@
     el.innerHTML = `
       <h1 class="page-title">Tracker</h1>
       ${renderCalendar()}
-      ${renderRecentWorkouts()}
+      ${renderRecent()}
     `;
   }
 
@@ -9985,19 +9994,29 @@
     renderTab('tracker');
   }
 
-  function renderRecentWorkouts() {
+  // The last 10 workouts, with the activities of those days between them
+  // (v0.71.1), newest day first. Activities never take a workout's place: once
+  // there are more than 10 workouts, the list ends at the oldest one in it.
+  // None is left out between two workouts; older ones than that stop at HIST_ACTS.
+  const HIST_MAX = 10, HIST_ACTS = 60;
+  function renderRecent() {
     const logs = Store.getLogs();
     const allLogs = [];
     Object.values(logs).forEach(dayLogs => {
       dayLogs.forEach(log => allLogs.push(log));
     });
     allLogs.sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
-    const recent = allLogs.slice(0, 10);
+    const recent = allLogs.slice(0, HIST_MAX), dayOf = log => localDateOf(workoutDay(log));
+    const oldest = recent.length ? dayOf(recent[recent.length - 1]) : '9', all = allLogs.length <= HIST_MAX;
+    // A day reads as its sheet does: the workout, then what was added, in order.
+    const acts = Store.getActivities().done.sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0)).filter((a, i) => a.on >= oldest || (all && i < HIST_ACTS));
 
-    if (recent.length === 0) return '<div class="empty-state"><div class="empty-state-icon"><i class="ti ti-chart-bar"></i></div><div class="empty-state-text">Complete a workout to see history here.</div></div>';
+    if (!recent.length && !acts.length) return '<div class="empty-state" id="history"><div class="empty-state-icon"><i class="ti ti-chart-bar"></i></div><div class="empty-state-text">Workouts and activities you log show up here.</div></div>';
 
-    let html = '<section class="history-list"><div class="section-header">Recent workouts</div>';
+    let html = '<section class="history-list" id="history"><div class="section-header">Recent history</div>';
+    const actsAfter = day => { while (acts.length && acts[0].on > day) html += histAct(acts.shift()); };
     recent.forEach((log, idx) => {
+      actsAfter(dayOf(log));
       const date = new Date(workoutDay(log)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
       const dayInfo = dayById(log.dayId);
       const tone = dayInfo ? toneClass(dayInfo) : 'power';
@@ -10043,7 +10062,26 @@
         </div>
       `;
     });
+    actsAfter('');
     return html + '</section>';
+  }
+  // A tap opens its day, where Change is.
+  function histAct(a) {
+    const facts = actFacts(a), date = new Date(a.on + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    return `
+        <div class="workout-history-entry hist-act">
+          <button class="hist-row" data-act="${a.id}" onclick="FORGE.openDaySheet('${a.on}')">
+            <span class="hist-top">
+              ${ACT_MARK}
+              <span class="hist-name">${noteEsc(actName(a))}</span>
+              <span class="hist-date">${date}</span>
+              <i class="ti ti-chevron-right"></i>
+            </span>
+            ${facts ? `<span class="hist-meta">${facts}</span>` : ''}
+            ${a.note ? `<span class="act-note">${noteEsc(a.note)}</span>` : ''}
+          </button>
+        </div>
+      `;
   }
 
   function toggleWorkoutDetail(idx) {

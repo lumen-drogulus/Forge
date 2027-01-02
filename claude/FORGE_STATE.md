@@ -1,8 +1,8 @@
-# FORGE: current state (v0.71)
+# FORGE: current state (v0.71.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: January 1, 2027 (v0.71, cache v110). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: January 1, 2027 (v0.71.1, cache v111). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 The feature freeze of December 21 ended on January 1, 2027: two outside testers have used the app. Exceptions made while it held: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -670,11 +670,21 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.71.1 (activities in the Tracker's list)
+
+Jonny, January 1: "Shouldn't the activity show in the tracker too?" v0.71 put activities on the calendar and missed the list under it.
+
+- `renderRecent()` (was `renderRecentWorkouts()`): the 10 newest workouts as before, with activities between them by day. Within a day: the workout, then activities in the order they were added, as in the day sheet. An activity never takes a workout's place. With more than 10 workouts the list ends at the oldest one shown; with fewer, older activities follow, up to 60 in all.
+- `histAct(a)`: one row, a tap opens its day (`openDaySheet()`), where Change is.
+- `redrawMarks()` draws the list again too (`#history`), and a workout open in it stays open.
+- A new kind of record has to be looked for on every screen that lists the past: week, month, day sheet, Tracker list, recap, PRs, move history, backup, erase, privacy.
+- Tests: `tests/v0711.spec.js`. One fails if two functions in app.js share a name: JavaScript keeps the last without a word, and this list nearly broke the move history that way.
+
 ### v0.71 (activities on the calendar)
 
 Backlog 164. A tap on today or a past day adds a hike, walk, run, bike, swim, yoga or stretching, a sport, or one the lifter types. This replaces the part of the December 17 ruling that said a blank day does nothing; rest days still stay blank.
 
-- **Apart from the training.** Everything is in `forge_activities`, and only the calendar reads it (`renderWeekStrip()`, `renderCalendar()`, `openDaySheet()`). Never put an activity in `completedDays` or `logs`: both are read by the plan's place, records, weights, recaps, the welcome back and the backup nudge. The tests compare all of those with and without activities, on PH-PPL and a preset.
+- **Apart from the training.** Everything is in `forge_activities`, and only the calendar and the Tracker's list read it (`renderWeekStrip()`, `renderCalendar()`, `openDaySheet()`, `renderRecent()`). Never put an activity in `completedDays` or `logs`: both are read by the plan's place, records, weights, recaps, the welcome back and the backup nudge. The tests compare all of those with and without activities, on PH-PPL and a preset.
 - **Streaks** (backlog 149) aren't built. Whether an activity keeps one alive is Jonny's call then.
 - **Kinds.** `ACT_KINDS` says what each one asks for. A new kind is one line there. Every box is optional, and only what was filled in is saved and shown. Pace on a run is worked out, never saved.
 - **Their own.** Typed once, kept in `own` with what it tracks (up to 20), one tap after that. Renaming it renames it on the days too. Off the list, the days keep it: each one carries its name.
