@@ -1772,6 +1772,10 @@ button { font: inherit; color: inherit; }
 }
 .pr-overlay.active { visibility: visible; pointer-events: auto; }
 .pr-mark { width: 132px; height: 132px; }
+/* v0.70.9: the still logo behind the moving one, on the PR screen and the recap.
+   The moving one's black tile hides it, 4% smaller all round so the strike's jolt
+   never uncovers it. It only shows if a phone doesn't draw the moving one. */
+.pr-mark, .rc-mark { background: url(../icon-v4-192.png) center / 92% no-repeat; }
 .pr-title {
   margin-top: 32px;
   font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;

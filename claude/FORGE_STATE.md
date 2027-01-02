@@ -1,8 +1,8 @@
-# FORGE: current state (v0.70.8)
+# FORGE: current state (v0.70.9)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: December 30, 2026 (v0.70.8, cache v108). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: December 30, 2026 (v0.70.9, cache v109). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 No new features until two strangers have used the app (Jonny, December 21). Bug fixes go on. His exceptions: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). If nobody has tested alone by January 6, the store app's native storage starts anyway. Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -653,6 +653,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.70.9 (fix release: the logo on the PR screen)
+
+On an Android phone the PR screen came up three times in one workout with its text and sparks and no logo. A brightened screenshot shows nothing of `#pr-mark`: no black tile, no glow. The box had its size, since the sparks and the title sit where it puts them. It could not be made to happen anywhere else, so the cause is a best guess: the mark's own fade in (opacity 0 to 1), the only thing done to that box as a whole.
+
+- `showPRCelebration()`: that fade is gone. The screen's own fade covers it. Don't animate the opacity of a whole `.fx-mark`; animate the pieces in it.
+- `css/styles.css`: `.pr-mark` and `.rc-mark` have the still logo (`icon-v4-192.png`, saved with every release) as their background, at 92%. The moving logo's black tile covers it, also through the strike's jolt. It shows only when the moving one isn't drawn.
+- The recap's mark never had a fade of its own. It has the still logo behind it too.
+- Tests: `tests/v0709.spec.js`.
 
 ### v0.70.8 (fix release: the last step of an update)
 

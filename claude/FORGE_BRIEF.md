@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: December 30, 2026 · v0.70.8 (updates from any tab, cache v108) is built
+Last updated: December 30, 2026 · v0.70.9 (the logo on the PR screen, cache v109) is built
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
@@ -91,6 +91,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 - Fix release (Dec 29, v0.70.6): Plates only on moves loaded with plates; a workout that runs past midnight is on the day it was started; Settings says an iPhone's silent switch can mute the rest sound.
 - Fix release (Dec 29, v0.70.7), Jonny: "ok". The recap says a heavier top set is up when the volume is down 20% or less, instead of a red volume beside a PR. The Trend card leaves out an easy day, by the same rule as the "Back to 185 lb?" question.
 - Fix release (Dec 30, v0.70.8): a phone with the new release saved stayed on the old one after coming back. FORGE now opens it from any tab (the same tab, after a minute away), with What's new or Welcome back on screen, and up to 15 seconds after coming back. Never with anything open, typed or half done.
+- Fix release (Dec 30, v0.70.9): on Jonny's phone the PR screen showed its text and sparks but no logo, three times in one workout. Not seen anywhere else, so the cause is a best guess. The logo no longer fades in by itself, and a still one sits behind it on the PR screen and the recap, seen only if a phone doesn't draw the moving one.
 - Swap a move (Dec 29, v0.70), from his approved mockup. Swap sits where Demo was ("agreed"), the demo video stays in Tips; also from a tap on a row on Home, and offered on the second skip in a row. Up to four of the closest moves, each with one line on why and the lifter's own last time. "Give them the choice when they make the swap. this time or going forward." The plan's sets and effort stay, reps are the plan's where they make sense on the new move, and the weight comes from that move's own history, never a guess. Sets already done stay under the move they were done on. From now on covers every workout in the plan with that move (Claude's default, told to him). Moves can be taken off the plan, and everything is undone in Settings, Plan.
 - List, no emojis, Dark or Light (Dec 25, v0.66): the back arrow in a workout says List; "Ya, no emojis please."; Match phone is out of Appearance ("Yes, cut it"), and a phone that was on it keeps the look it had.
 - Save set is locked to the bottom of the workout screen, in both views (Dec 25, v0.65); only the rest scrolls. Next exercise and Add a set are not locked. On a short phone everything above it is a little tighter so the timer stays in view.
