@@ -208,7 +208,7 @@ test.describe('the tour', () => {
 test.use({ tourAsks: true });
 for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 320, height: 568 }]) {
   test(`both views have the same tour at ${size.width} x ${size.height}`, async ({ page }) => {
-    test.setTimeout(120000);
+    test.setTimeout(240000);
     await page.setViewportSize(size);
     await seed(page);
     await page.goto('/index.html?try');
@@ -216,7 +216,11 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { 
     await same(page, 'the question');
     await page.locator('#offer-yes').click();
     await expect(page.locator('#tour')).toBeVisible({ timeout: 10000 });
-    for (let i = 1; i < 7; i++) { await page.waitForTimeout(450); await same(page, 'tour, step ' + i); await page.locator('#tour-next').click(); }
+    for (let i = 1; i < 30 && !(await page.locator('#turn-overlay').count()); i++) {
+      // From the top: where a stop scrolls to depends on how tall the view is, and Save set is pinned over what it meets there.
+      await page.waitForTimeout(1300); await page.evaluate(() => { document.getElementById('main-content').scrollTop = 0; });
+      await same(page, 'tour, step ' + i); await page.locator('#tour-next').click();
+    }
     await expect(page.locator('#turn-overlay')).toBeVisible();
     await same(page, 'Your turn');
     await page.locator('#turn-stay').click();

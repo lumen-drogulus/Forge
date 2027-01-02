@@ -1903,8 +1903,11 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.73.1', items: [
+      ['A fuller tour', 'It starts on Home now, and covers the whole workout screen, your records and Settings.'],
+    ], tour: true },
     { id: 'v0.73', items: [
-      ['A one-minute tour', 'See what FORGE can do, with a made-up lifter. It\u2019s in Settings any time, under Help and privacy.'],
+      ['A quick tour', 'See what FORGE can do, with a made-up lifter. It\u2019s in Settings any time, under Help and privacy.'],
     ], tour: true },
     { id: 'v0.72.1', items: [
       ['Activity icons', 'Hikes, runs, yoga and the rest each have their own icon on the calendar and in the Tracker list.'],
@@ -2269,7 +2272,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.73';
+  const APP_VERSION = 'v0.73.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2653,38 +2656,76 @@
   // else in the app knows about the tour, and a sheet closed by a swipe, Back or a
   // tap above it all count the same.
   //
+  // on: the screen a beat belongs to. Home, PRs and Settings are tabs; 'any' is a tap
+  // on the tabs themselves, which are always there; 'list' is the workout's own list;
+  // the rest are on the tour's move.
+  // look: what a beat talks about without asking for a tap. It gets a steady line,
+  // and the glow stays on the one thing to tap.
+  //
+  // A NEW TAB or main screen: give it a beat here. Nobody had asked which ones the
+  // tour never visits, and Home was missing from it (Jonny, Jan 2).
+  //
   // TO ADD WHEN THEY SHIP (Jonny: both must be in the tour, and it never shows what
   // isn't there):
   //   - different reps on the left and the right (backlog 161): a beat after Add a
-  //     set if it fits the squat's screen, else one line on stop 5, whose move can
+  //     set if it fits the squat's screen, else one line on the swap's stop, whose move can
   //     be a one-sided one.
-  //   - "My gym doesn't have this" (backlog 122): on stop 5, in swapOpen and swapHow.
-  let tour = null, tourWatch = null;   // tour = { at, end, h: the strip's height, shown, till: what is being kept in view, and how long }
+  //   - "My gym doesn't have this" (backlog 122): on the swap's stop, in swapOpen and swapHow.
+  let tour = null, tourWatch = null;   // tour = { at, h: the strip's height, shown, till: what is being kept in view, and how long }
   const tourUp = id => !!document.getElementById(id);
   const sheetUp = () => document.getElementById('info-panel').classList.contains('open');
   const sheetHas = sel => sheetUp() && !!document.querySelector('#info-panel ' + sel);
   const prUp = () => document.getElementById('pr-overlay').classList.contains('active');
-  const tourMove = () => (BEATS[tour.at].stop === 5 ? TOUR_NEXT : TOUR_LIFT);
+  const tourMove = () => (BEATS[tour.at].move || TOUR_LIFT);
   const tourEntry = id => state.workoutActive && state.activeWorkoutLog ? state.activeWorkoutLog.exercises.find(e => e.id === id) : null;
-  const onTourMove = () => state.workoutActive && state.workoutPhase === 'exercise' && !!document.querySelector('#main-content .exercise-header')
-    && (state.activeWorkoutLog.exercises[state.currentExerciseIndex] || {}).id === tourMove();
+  const onTourMove = (id) => state.workoutActive && state.workoutPhase === 'exercise' && !!document.querySelector('#main-content .exercise-header')
+    && (state.activeWorkoutLog.exercises[state.currentExerciseIndex] || {}).id === (id || tourMove());
   const squat = () => tourEntry(TOUR_LIFT) || { sets: [] };
   const setRecord = () => { const p = Store.getPRs()[TOUR_LIFT]; return !!(p && p.date) && localDateOf(p.date) === todayLocal(); };
+  const swapIn = () => { const e = tourEntry(TOUR_NEXT); return state.workoutActive && (!e || !!e.cut); };
+  const onTab = t => state.currentTab === t;
+  const tabBtn = t => `.nav-item[data-tab="${t}"]`;
+  const plateUp = () => document.getElementById('plate-panel').classList.contains('open');
+  const nextOnly = () => false;   // something to read: only Next goes on
+  // inner: after a tap that Next skips. Next goes to the next beat that isn't one.
+  // quiet: no rest beeps from here on.
   const BEATS = [
-    { stop: 1, say: 'up', ring: '#coach-yes', done: () => !tourUp('coach-overlay') },
+    { stop: 1, on: 'home', say: 'home', ring: '#tour-next', look: ['.day-picker-btn[onclick*="openPickerSheet"]'], done: nextOnly },
+    { stop: 1, on: 'home', say: 'week', ring: '#tour-next', look: ['.week-strip'], done: nextOnly },
+    // Another workout picked on the way was a look around: the tour needs the squat's day.
+    { stop: 1, on: 'home', say: () => sheetHas('.start-confirm') ? 'startSize' : 'start', ring: () => sheetHas('.start-confirm') ? '.start-confirm' : '#home-dock .start-btn',
+      before: () => { if (selectedDay().id !== TOUR_DAY) pickDay(TOUR_DAY); }, done: () => state.workoutActive },
+    // Before the set.
+    { stop: 2, say: 'up', ring: '#coach-yes', done: () => !tourUp('coach-overlay') },
     { stop: 2, say: 'tips', ring: '.exercise-actions [onclick*="showInfo"]', done: () => sheetHas('ol.tip-steps') },
-    { stop: 2, say: 'tipsOpen', ring: '#tour-next', done: () => !sheetUp() },
-    { stop: 3, say: 'set', ring: '.save-set-btn', done: () => squat().sets.length > 0 && !prUp() },
+    { stop: 2, inner: true, say: 'tipsOpen', ring: '#tour-next', done: () => !sheetUp() },
+    { stop: 2, say: 'load', ring: '#tour-next', look: ['.load-block'], done: nextOnly },
+    { stop: 2, say: 'plates', ring: '.exercise-actions [onclick*="openPlateCalc"]', done: plateUp },
+    { stop: 2, inner: true, say: 'platesOpen', ring: '#tour-next', done: () => !plateUp() && !sheetUp() },   // the EZ bar's sheet can lie over it
+    // The set.
+    { stop: 3, say: 'set', ring: '#main-content .save-set-btn', done: () => squat().sets.length > 0 && !prUp() },
+    { stop: 3, say: 'rest', ring: '#tour-next', look: ['#rest-timer'], done: nextOnly },
     // Add a set only shows once the last planned set is in, and someone who used
-    // FORGE every day never found it. So the sets left are filled in, and this beat
-    // comes up after Next too.
-    { stop: 3, say: 'add', ring: '.add-set-btn', always: true, anywhere: true, before: fillSets, done: () => squat().moreSets > 0 || !!squat().completed },
-    { stop: 4, say: () => setRecord() ? 'trendRec' : 'trend', ring: '.stat-tap', done: () => sheetHas('.hist-seg-btn') },
-    { stop: 4, say: 'trendOpen', ring: '#tour-next', done: () => !sheetUp() },
-    { stop: 5, say: 'swap', ring: '#swap-btn', done: () => sheetHas('#swap-sheet') },
-    { stop: 5, say: () => tourUp('swap-today') ? 'swapHow' : 'swapOpen', ring: () => tourUp('swap-today') ? '#swap-today' : '.swap-row:not(.taken)',
-      back: () => !sheetUp(), anywhere: true, done: () => { const e = tourEntry(TOUR_NEXT); return state.workoutActive && (!e || !!e.cut); } }
+    // FORGE every day never found it. So the sets left are filled in.
+    { stop: 3, say: 'add', ring: '.add-set-btn', anywhere: true, before: fillSets, done: () => state.workoutActive && (squat().moreSets > 0 || !!squat().completed) },
+    { stop: 3, say: 'fix', ring: '#tour-next', look: ['.set-indicators'], done: nextOnly },
+    // After it.
+    { stop: 4, quiet: true, say: () => setRecord() ? 'trendRec' : 'trend', ring: '.stat-tap', done: () => sheetHas('.hist-seg-btn') },
+    { stop: 4, quiet: true, inner: true, say: 'trendOpen', ring: '#tour-next', done: () => !sheetUp() },
+    { stop: 4, quiet: true, say: 'note', ring: '#tour-next', look: ['#note-btn'], done: nextOnly },
+    { stop: 5, quiet: true, say: 'list', ring: '.back-btn', anywhere: true, done: () => tourHere({ on: 'list' }) || onTourMove(TOUR_NEXT) },
+    { stop: 5, quiet: true, inner: true, on: 'list', move: TOUR_NEXT, say: 'listOpen', ring: () => `.wo-item[onclick*="goToExercise(${state.activeWorkoutLog.exercises.indexOf(tourEntry(TOUR_NEXT))})"]`, look: ['#order-start'], anywhere: true, done: () => onTourMove(TOUR_NEXT) },
+    { stop: 5, quiet: true, move: TOUR_NEXT, say: 'swap', ring: '#swap-btn', done: () => sheetHas('#swap-sheet') },
+    { stop: 5, quiet: true, inner: true, move: TOUR_NEXT, say: () => tourUp('swap-today') ? 'swapHow' : 'swapOpen', ring: () => tourUp('swap-today') ? '#swap-today' : '.swap-row:not(.taken)',
+      back: () => !sheetUp(), anywhere: true, done: swapIn },
+    { stop: 6, quiet: true, on: 'any', say: () => swapIn() ? 'swapped' : 'prs', ring: tabBtn('prs'), done: () => onTab('prs') },
+    { stop: 6, quiet: true, on: 'prs', say: () => setRecord() ? 'prsRec' : 'prsOpen', ring: '#tour-next', look: [`.pr-item[onclick*="'${TOUR_LIFT}'"]`], anywhere: true, done: () => onTab('settings') },
+    { stop: 7, quiet: true, on: 'any', say: 'settings', ring: tabBtn('settings'), done: () => onTab('settings') },
+    { stop: 7, quiet: true, on: 'settings', say: 'backup', ring: '#tour-next', look: ['#set-data'], done: nextOnly }
   ];
+  const tourHere = b => b.on === 'any' || (b.on === 'home' ? onTab('home') && !state.workoutActive
+    : b.on === 'list' ? onTab('home') && state.workoutActive && state.workoutPhase === 'overview'
+    : b.on ? onTab(b.on) : onTourMove());
   const STOPS = BEATS[BEATS.length - 1].stop;
 
   // The rest of the squat's sets, like the one they saved, or as the box stands
@@ -2710,15 +2751,22 @@
     ['coach-down-overlay', 'ask-overlay', 'stale-overlay'].forEach(id => { if (tourUp(id)) { if (id === 'ask-overlay') askAnswer(false); else closeCoach(id); } });
     dropSheets();
     if (state.workoutPhase === 'complete') resetWorkoutState();   // they finished it on the way
-    if (state.currentTab !== 'home') renderTab('home');
-    if (!tourEntry(tourMove())) { if (state.workoutActive) resetWorkoutState(); pickDay(TOUR_DAY); startWorkout(); }
-    const offered = () => { if (i > 0 && tourUp('coach-overlay')) coachAnswer(true); };   // Next on the offer takes it
+    const b = BEATS[i];
+    const offered = () => { if (b.say !== 'up' && tourUp('coach-overlay')) coachAnswer(true); };   // Next on the offer takes it
     offered();
-    if (!onTourMove()) goToExercise(state.activeWorkoutLog.exercises.indexOf(tourEntry(tourMove())));
-    offered();
-    if (BEATS[i].before) BEATS[i].before();
-    // No rest beeps over the last two stops.
-    if (BEATS[i].stop > 3 && state.timerRunning) { stopTimer(); renderExercise(document.getElementById('main-content')); }
+    if (b.on === 'home') { if (state.workoutActive) resetWorkoutState(); renderTab('home'); }
+    else if (b.on && b.on !== 'list') { if (b.on !== 'any' && !onTab(b.on)) renderTab(b.on); }
+    else {
+      if (!onTab('home')) renderTab('home');
+      if (!tourEntry(tourMove())) { if (state.workoutActive) resetWorkoutState(); pickDay(TOUR_DAY); startWorkout(); }
+      offered();
+      if (b.on) { if (!tourHere(b)) backToOverview(); }
+      else if (!onTourMove()) goToExercise(state.activeWorkoutLog.exercises.indexOf(tourEntry(tourMove())));
+      offered();
+    }
+    if (b.before) b.before();
+    // No rest beeps once the squat is done.
+    if (b.quiet && state.timerRunning) { stopTimer(); if (onTourMove()) renderExercise(document.getElementById('main-content')); }
     sampleNote({ at: i });
     paintTour();
   }
@@ -2734,7 +2782,7 @@
       <p class="tour-say" id="tour-say" aria-live="polite"></p>`;
     document.body.prepend(el);   // first on the screen, so first for a screen reader
     document.body.classList.add('touring');
-    tour = { at: 0, end: 0, h: 0, shown: null, till: 0 };
+    tour = { at: 0, h: 0, shown: null, till: 0, pressed: 0 };
     tourTo(BEATS[at] ? at : 0);
     tourWatch = setInterval(watchTour, 200);
   }
@@ -2747,53 +2795,56 @@
     stopTimer();
     sampleNote({ at: null });
   }
-  function unring(but) { document.querySelectorAll('.tour-ring').forEach(e => { if (e !== but) e.classList.remove('tour-ring'); }); }
-  // Next goes to the next stop, or back to this one when they have wandered off.
+  function unring(but, looks) {
+    document.querySelectorAll('.tour-ring').forEach(e => { if (e !== but) e.classList.remove('tour-ring'); });
+    document.querySelectorAll('.tour-mark').forEach(e => { if (!looks || !looks.includes(e)) e.classList.remove('tour-mark'); });
+  }
+  // Next goes to the next thing to see, or back to this one when they have wandered off.
+  const NEXT_GAP = 300;   // a double tap is one: Next often stays the thing to tap, and the line under it would go unread
   function tourNext() {
-    if (!tour || prUp()) return;
-    if (tour.end) { showTurn(); return; }
+    if (!tour || prUp() || Date.now() - tour.pressed < NEXT_GAP) return;
+    tour.pressed = Date.now();
     if (tourLost()) { tourTo(tour.at); return; }
-    const stop = BEATS[tour.at].stop, i = BEATS.findIndex((b, k) => k > tour.at && (b.stop > stop || b.always));
+    const i = BEATS.findIndex((b, k) => k > tour.at && !b.inner);
     if (i < 0) showTurn(); else tourTo(i);
   }
-  const TOUR_BEAT = 2200;   // the new move is seen in its place before the last card
   function watchTour() {
     if (!tour || Sandbox.frozen) return;
     const b = BEATS[tour.at];
-    if (tour.end) { if (Date.now() - tour.end > TOUR_BEAT) { showTurn(); return; } }
-    else if (b.back && !b.done() && b.back()) tour.at--;   // closed the list without picking
-    else if (state.workoutActive && (b.anywhere || onTourMove()) && b.done()) {   // a sheet of some other move or tab isn't it
-      const next = BEATS[tour.at + 1];
-      if (!next) tour.end = Date.now();
-      else if (next.stop !== b.stop || next.before) {
-        // Quicker than this look at the screen: the next thing is done already, and
-        // setting its beat up would close the sheet they just opened.
-        tour.at++;
-        if (next.before || !onTourMove() || !next.done()) { tourTo(tour.at); return; }
-        sampleNote({ at: tour.at });
-      }
-      else { tour.at++; sampleNote({ at: tour.at }); }
+    if (b.on === 'home' && state.workoutActive) { tourTo(BEATS.findIndex(x => !x.on)); return; }   // started, from any point of Home's stop
+    if (b.back && !b.done() && b.back()) tour.at--;   // closed the list without picking
+    // Everything that is done already, in one look: no line flashes by on the way.
+    else for (let now = b; (now.anywhere || tourHere(now)) && now.done(); now = BEATS[tour.at]) {   // a sheet of some other move or tab isn't it
+      const next = BEATS[++tour.at];
+      // Quicker than this look at the screen: the next thing is done already, and
+      // setting its beat up would close the sheet they just opened.
+      if ((next.stop !== now.stop || next.before) && (next.before || !tourHere(next) || !next.done())) { tourTo(tour.at); return; }
+      sampleNote({ at: tour.at });
     }
     paintTour();
   }
   const tourVal = v => typeof v === 'function' ? v() : v;
   function tourRing() { const r = tourVal(BEATS[tour.at].ring); return document.querySelector(r); }
-  function tourLost() { return !onTourMove() || !tourRing(); }
+  function tourLost() { return !tourHere(BEATS[tour.at]) || !tourRing(); }
   function paintTour() {
-    const T = COACH_TEXT.tour, b = BEATS[tour.at], lost = !tour.end && tourLost(), t = lost || tour.end ? null : tourRing();
+    const T = COACH_TEXT.tour, b = BEATS[tour.at], lost = tourLost(), t = lost ? null : tourRing();
+    const looks = lost ? [] : (b.look || []).map(q => document.querySelector(q)).filter(Boolean);
     const put = (id, s) => { const e = document.getElementById(id); if (e && e.textContent !== s) e.textContent = s; };
-    put('tour-say', T[tour.end ? 'swapped' : lost ? 'lost' : tourVal(b.say)]);
+    put('tour-say', T[lost ? 'lost' : tourVal(b.say)]);
     put('tour-k', T.where(b.stop, STOPS));
-    unring(t);
+    unring(t, looks);
     const h = document.getElementById('tour').offsetHeight;
     if (h !== tour.h) { tour.h = h; document.body.style.setProperty('--tour-h', h + 'px'); }
     if (!t) { tour.shown = null; return; }
     t.classList.add('tour-ring');
+    looks.forEach(e => e.classList.add('tour-mark'));
     // Only for its first second (letters that load late can push it away again), and
     // not while a sheet is still on its way out over it.
-    if (sheetUp() && !t.closest('#info-panel')) return;
-    if (tour.shown !== t) { tour.shown = t; tour.till = Date.now() + 1000; }
-    if (Date.now() < tour.till && t.closest('#main-content, .release-card')) t.scrollIntoView({ block: 'nearest' });
+    const see = t.closest('#tour') && looks.length ? looks : [t].concat(looks);
+    if ((sheetUp() || plateUp()) && !see[0].closest('.info-panel')) return;
+    if (tour.shown !== see[0]) { tour.shown = see[0]; tour.till = Date.now() + 1000; }
+    // The last one wins on a short screen, and that is the thing to tap.
+    if (Date.now() < tour.till) see.slice().reverse().forEach(e => { if (e.closest('#main-content, .release-card')) e.scrollIntoView({ block: 'nearest' }); });
   }
 
   // The end: their own look, then their own plan. Light or dark is asked here and
@@ -2823,10 +2874,10 @@
     if (what === 'view') setView(v); else setTheme(v);
     paintTurn();
   }
-  // Right where they were, without the strip. The header says Sample and is the way out.
+  // On Home, without the strip. The header says Sample and is the way out.
   function turnStay() {
     closeCoach('turn-overlay');
-    if (state.workoutActive) renderWorkoutView();
+    renderTab('home');
   }
 
   // ===== NAVIGATION =====
@@ -10275,7 +10326,7 @@
     el.innerHTML = `
       <h1 class="page-title">Settings</h1>
       <div class="settings-list">
-        ${inSample() ? `
+        ${tour ? '' : inSample() ? `
         <div class="warmup-card sandbox-card">
           <span class="settings-k"><i class="ti ti-flask"></i> ${COACH_TEXT.tour.sample.pill}</span>
           <div class="settings-help">${COACH_TEXT.tour.sample.settings}</div>

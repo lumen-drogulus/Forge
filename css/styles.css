@@ -2468,7 +2468,11 @@ body:has(#pr-overlay.active) .tour { visibility: hidden; }   /* the celebration 
   box-shadow: 0 0 0 22px var(--bg-primary); -webkit-clip-path: inset(50% -5px -10px); clip-path: inset(50% -5px -10px);
 }
 .touring .add-set-btn.tour-ring { margin-bottom: 10px; }
-.tour-ring { scroll-margin: 10px; }
+.tour-ring, .tour-mark { scroll-margin: 10px; }
+/* What the strip is talking about, with nothing to tap on it: a steady line (v0.73.1). */
+.nav-item.tour-ring::after { inset: -3px; }   /* the tabs end where a small screen does */
+.load-block.tour-mark, .rest-timer.tour-mark { scroll-margin-bottom: 72px; }   /* clear of the pinned Save set */
+.tour-mark { outline: 2px solid var(--amber-line); outline-offset: 3px; }
 .tour-note { margin: 12px 0 0; text-align: center; font-size: var(--t14); color: var(--text-secondary); }
 .tour-look { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
 .tour-look .theme-pick { margin-top: 0; }

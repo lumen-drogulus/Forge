@@ -1,8 +1,8 @@
-# FORGE: current state (v0.73)
+# FORGE: current state (v0.73.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: January 1, 2027 (v0.73, cache v114). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: January 2, 2027 (v0.73.1, cache v115). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 The feature freeze of December 21 ended on January 1, 2027: two outside testers have used the app. Exceptions made while it held: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -656,6 +656,15 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.73.1 (the tour, from Home to Settings)
+
+- `BEATS` has 24 lines in seven stops. New on a beat: `on` (the screen it belongs to: 'home', 'prs', 'settings', 'list' for the workout's list, 'any' for a tap on the tabs; none = the tour's move, `move` when that isn't the squat), `look` (what the line talks about, in a steady outline, `.tour-mark`), `inner` (after a tap that Next skips), `quiet` (no rest beeps). `tourHere(b)` says whether the phone is where the beat is.
+- Next goes to the next beat that isn't `inner`, so someone who only taps Next still reads every line. Two taps within `NEXT_GAP` (0.3 s) are one.
+- `watchTour()` passes everything that is done already in one look, so no line flashes by. A set saved early or a workout started early is taken as it is.
+- Another workout picked on Home is a look around: the squat's day comes back for Start workout.
+- Time: 107 s at 238 words a minute with 1.5 s for each tap, 118 s at 200 (GitHub's browser, Jan 2), the strip's words only. `tests/v073.spec.js` fails when the sum passes 120 s, when the tabs get more time than the workout, and when a tab is added that the tour doesn't visit.
+- Keep looking around ends on Home, since the tour now ends on Settings.
 
 ### v0.73 (the tour)
 

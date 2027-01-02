@@ -1,6 +1,7 @@
-// v0.73: the tour. "Would you like us to show you around?" before setup, five
-// stops in a made-up lifter's three months, then their own look and their own
-// plan (backlog 26b, 31, 68, 155c). What matters most here: the phone's own
+// v0.73: the tour. "Would you like us to show you around?" before setup, seven
+// stops in a made-up lifter's three months (Home, the exercise screen, PRs and
+// Settings since v0.73.1), then their own look and their own plan (backlog 26b,
+// 31, 68, 155c). What matters most here: the phone's own
 // workouts are byte for byte the same afterwards, however the tour is left.
 const { test, expect } = require('./no-splash');
 const { sayYes, sayNo, sayOK } = require('./ask');
@@ -29,10 +30,21 @@ async function open(page, keys = {}, url = '/index.html') {
 }
 const phone = page => page.evaluate(() => JSON.parse(JSON.stringify(localStorage)));
 const say = page => page.locator('#tour-say');
-const stop = (page, n) => expect(page.locator('#tour-k')).toHaveText(`Sample · ${n} of 5`);
-const next = page => page.locator('#tour-next').click();
+const stop = (page, n) => expect(page.locator('#tour-k')).toHaveText(`Sample · ${n} of 7`);
+// Two taps within 0.3 s are one (NEXT_GAP in app.js), so each of these waits its turn.
+const next = async page => { await page.waitForTimeout(310); await page.locator('#tour-next').click(); };
 const ring = (page, sel) => expect(page.locator(sel + '.tour-ring')).toHaveCount(1);
 const begun = async page => { await expect(page.locator('#tour')).toBeVisible({ timeout: 10000 }); await stop(page, 1); };
+// Next until the strip says this. Every one of them counts on Next working.
+async function to(page, words) {
+  for (let i = 0; i < 20 && !(await say(page).textContent()).includes(words); i++) await next(page);
+  await expect(say(page)).toContainText(words);
+}
+const toTurn = async page => {
+  for (let i = 0; i < 24 && !(await page.locator('#turn-overlay').count()); i++) await next(page);
+  await expect(page.locator('#turn-overlay')).toBeVisible();
+};
+const mark = (page, ...sel) => Promise.all([expect(page.locator('.tour-mark')).toHaveCount(sel.length), ...sel.map(q => expect(page.locator(q + '.tour-mark')).toHaveCount(1))]);
 const prGone = page => expect(page.locator('#pr-overlay.active')).toHaveCount(0, { timeout: 8000 });
 const quizOpen = page => expect(page.locator('#quiz-overlay')).toBeVisible({ timeout: 10000 });
 const out = page => expect.poll(() => page.evaluate(() => sessionStorage.getItem('forge_sandbox')), { timeout: 10000 }).toBeNull();
@@ -40,36 +52,79 @@ const out = page => expect.poll(() => page.evaluate(() => sessionStorage.getItem
 // Every tap the strip asks for.
 async function walk(page) {
   await begun(page);
-  await expect(say(page)).toHaveText('Two good weeks at 135. Take the step up?');
+  // Home.
+  await expect(page.locator('.home-readout')).toBeVisible();
+  await expect(say(page)).toContainText('We pick your workout');
+  await mark(page, '.day-picker-btn');
+  await next(page);
+  await expect(say(page)).toContainText('Past days open');
+  await mark(page, '.week-strip');
+  await next(page);
+  await ring(page, '#home-dock .start-btn');
+  await page.locator('#home-dock .start-btn').click();
+  await expect(say(page)).toContainText('Short on time?');
+  await ring(page, '.start-confirm');
+  await page.locator('.start-confirm').click();
+  // The exercise screen, before the set.
+  await stop(page, 2);
+  await expect(page.locator('.exercise-name')).toHaveText('Barbell Back Squat');
+  await expect(say(page)).toHaveText('Two good weeks at 135 lb. Take the step up?');
   await ring(page, '#coach-yes');
   await page.locator('#coach-yes').click();
-  await stop(page, 2);
+  await expect(say(page)).toContainText('Tap Tips');
   await ring(page, '.exercise-actions button');
   await page.locator('.exercise-actions button').first().click();
   await expect(say(page)).toHaveText('Every move has one of these. Tap Next.');
   await next(page);
-  await stop(page, 3);
+  await expect(say(page)).toContainText('Plus and minus');
   await expect(page.locator('.info-panel.open')).toHaveCount(0);
   await expect(page.locator('#weight-input')).toHaveValue('145');
+  await mark(page, '.load-block');
+  await next(page);
+  await expect(say(page)).toContainText('Tap Plates');
+  await page.locator('.exercise-actions .tour-ring').click();
+  await expect(say(page)).toContainText('on each side');
+  await expect(page.locator('#plate-panel')).toHaveClass(/open/);
+  await next(page);
+  // The set.
+  await stop(page, 3);
+  await expect(page.locator('.info-panel.open')).toHaveCount(0);
   await expect(say(page)).toContainText('RPE 7-8 means 2 or 3 reps left');
-  await ring(page, '.save-set-btn');
-  await page.locator('.save-set-btn').click();
+  await ring(page, '.main .save-set-btn');
+  await page.locator('.main .save-set-btn').click();
   await expect(page.locator('#pr-overlay')).toHaveClass(/active/);
   await expect(page.locator('#pr-overlay')).toContainText('145');
   await page.evaluate(() => document.getElementById('pr-overlay').click());
   await prGone(page);
+  await expect(say(page)).toContainText('Rest starts by itself');
+  await mark(page, '#rest-timer');
+  await expect(page.locator('#timer-extend')).toBeVisible();
+  await next(page);
   await expect(say(page)).toContainText('Tap Add a set');
   await ring(page, '.add-set-btn');
   await expect(page.locator('.set-indicator.done')).toHaveCount(3);
   await page.locator('.add-set-btn').click();
-  await stop(page, 4);
+  await expect(say(page)).toContainText('Wrong number?');
   await expect(page.locator('.set-indicator')).toHaveCount(4);
+  await mark(page, '.set-indicators');
+  await next(page);
+  // After it.
+  await stop(page, 4);
   await expect(say(page)).toHaveText('A new record. Tap Trend to see the climb.');
   await ring(page, '.stat-tap');
   await page.locator('.stat-tap').click();
-  await expect(say(page)).toHaveText('95 lb to 135, one step at a time.');
+  await expect(say(page)).toHaveText('95 lb to 135, one step at a time. Tap Next.');
+  await next(page);
+  await expect(say(page)).toContainText('Note keeps it');
+  await mark(page, '#note-btn');
   await next(page);
   await stop(page, 5);
+  await ring(page, '.back-btn');
+  await page.locator('.back-btn').click();
+  await expect(say(page)).toContainText('Change order');
+  await mark(page, '#order-start');
+  await expect(page.locator('.wo-item.tour-ring')).toContainText('Dumbbell Bench Press');
+  await page.locator('.wo-item.tour-ring').click();
   await expect(page.locator('.exercise-name')).toHaveText('Dumbbell Bench Press');
   await ring(page, '#swap-btn');
   await page.locator('#swap-btn').click();
@@ -78,8 +133,24 @@ async function walk(page) {
   await expect(say(page)).toHaveText('Just today, or from now on.');
   await ring(page, '#swap-today');
   await page.locator('#swap-today').click();
+  // PRs and Settings.
+  await stop(page, 6);
+  await expect(say(page)).toHaveText('Swapped. Undo is under its name. Now tap PRs.');
+  await ring(page, '.nav-item[data-tab="prs"]');
+  await page.locator('.nav-item[data-tab="prs"]').click();
+  await expect(say(page)).toContainText('squat is here');
+  await expect(page.locator('.pr-item.tour-mark')).toContainText('Barbell Back Squat');
+  await expect(page.locator('.pr-item.tour-mark')).toContainText('145');
+  await next(page);
+  await stop(page, 7);
+  await ring(page, '.nav-item[data-tab="settings"]');
+  await page.locator('.nav-item[data-tab="settings"]').click();
+  await expect(say(page)).toContainText('back up');
+  await mark(page, '#set-data');
+  await next(page);
   await expect(page.locator('#turn-overlay')).toBeVisible({ timeout: 6000 });
   await expect(page.locator('#tour')).toHaveCount(0);
+  await expect(page.locator('.tour-mark, .tour-ring')).toHaveCount(0);
   await expect(page.locator('body')).not.toHaveClass(/touring/);
 }
 
@@ -216,35 +287,159 @@ test('their own look and figure come along into the sample', async ({ page }) =>
 });
 
 // ----- Other ways through -----
-test('only Next: nothing is locked, no record is claimed, and Add a set is still shown', async ({ page }) => {
+test('only Next: nothing is locked, no record is claimed, and every thing it teaches still comes up', async ({ page }) => {
+  await open(page);
+  await page.locator('#offer-yes').click();
+  await begun(page);
+  const seen = [];
+  for (let i = 0; i < 24 && !(await page.locator('#turn-overlay').count()); i++) {
+    await expect(page.locator('.tour-ring')).toHaveCount(1);
+    await expect(page.locator('.info-panel.open')).toHaveCount(0);
+    seen.push(await say(page).textContent());
+    await next(page);
+  }
+  const T = await page.evaluate(() => COACH_TEXT.tour);
+  expect(seen).toEqual(['home', 'week', 'start', 'up', 'tips', 'load', 'plates', 'set', 'rest', 'add', 'fix', 'trend', 'note', 'list', 'swap', 'prs', 'prsOpen', 'settings', 'backup'].map(k => T[k]));
+});
+
+// Jonny, Jan 2: "Maybe 2 minutes tops. Emphasis on the exercise page though."
+test('every tap of it fits in two minutes, and most of it is the workout', async ({ page }) => {
+  await open(page);
+  await page.locator('#offer-yes').click();
+  await begun(page);
+  const t = await page.evaluate(() => COACH_TEXT.tour);
+  const READ = 230 / 60, TAP = 1.5, PR = 3.6;   // words a second, seconds to find and tap, the record's own screen
+  const time = keys => keys.reduce((n, k) => n + t[k].split(' ').length / READ + TAP, 0);
+  const tabs = time(['home', 'week', 'start', 'startSize', 'swapped', 'prsRec', 'settings', 'backup']);
+  const workout = time(['up', 'tips', 'tipsOpen', 'load', 'plates', 'platesOpen', 'set', 'rest', 'add', 'fix', 'trendRec', 'trendOpen', 'note', 'list', 'listOpen', 'swap', 'swapOpen', 'swapHow']) + PR;
+  console.log(`tabs ${tabs.toFixed(0)} s, workout ${workout.toFixed(0)} s`);
+  expect(tabs + workout).toBeLessThan(120);
+  expect(workout).toBeGreaterThan(tabs);
+});
+
+test('the tour visits every tab there is but the Tracker', async ({ page }) => {
+  // A new tab has to be ruled on: it is in the tour, or it is named here. The week on
+  // Home stands in for the Tracker, which is the same days over a month.
+  await open(page);
+  await page.locator('#offer-yes').click();
+  await begun(page);
+  const been = new Set();
+  for (let i = 0; i < 24 && !(await page.locator('#turn-overlay').count()); i++) {
+    been.add(await page.locator('.nav-item.active').getAttribute('data-tab'));
+    await next(page);
+  }
+  const all = await page.locator('.nav-item').evaluateAll(l => l.map(e => e.dataset.tab));
+  expect(all.filter(t => !been.has(t))).toEqual(['tracker']);
+});
+
+test('another workout picked on Home, started too: the squat is still next', async ({ page }) => {
+  await open(page);
+  await page.locator('#offer-yes').click();
+  await begun(page);
+  await page.locator('.day-picker-btn').first().click();
+  await expect(page.locator('#info-panel')).toHaveClass(/open/);
+  await page.locator('.pick-row:not(.selected)').nth(1).click();
+  await expect(say(page)).toContainText('We pick your workout');
+  await page.locator('#home-dock .start-btn').click();
+  await page.locator('.start-confirm').click();
+  await stop(page, 2);
+  await expect(page.locator('.exercise-name')).toHaveText('Barbell Back Squat');
+  await expect(page.locator('#coach-yes')).toContainText('145');
+});
+
+test('a set saved ahead of time, and a double tap on Next: nothing is passed over, and no line flashes by', async ({ page }) => {
+  await open(page);
+  await page.locator('#offer-yes').click();
+  await begun(page);
+  await to(page, 'Plus and minus');
+  await page.locator('.main .save-set-btn').click();
+  await page.evaluate(() => document.getElementById('pr-overlay').click());
+  await prGone(page);
+  await expect(say(page)).toContainText('Plus and minus');
+  await page.evaluate(() => { const n = window.seen = new Set(), e = document.getElementById('tour-say'); new MutationObserver(() => n.add(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true }); });
+  await page.waitForTimeout(310);
+  await page.evaluate(() => { FORGE.tourNext(); FORGE.tourNext(); });
+  await expect(say(page)).toContainText('Tap Plates');
+  await page.locator('.exercise-actions .tour-ring').click();
+  await expect(say(page)).toContainText('on each side');
+  await next(page);
+  await expect(say(page)).toContainText('Rest starts by itself');   // the set is in already
+  const T = await page.evaluate(() => COACH_TEXT.tour);
+  expect(await page.evaluate(() => [...window.seen])).toEqual([T.plates, T.platesOpen, T.set, T.rest]);
+});
+
+test('the EZ bar opened from Plates is left alone, and the bench swapped early is put back for its stop', async ({ page }) => {
+  await open(page);
+  await page.locator('#offer-yes').click();
+  await begun(page);
+  await to(page, 'Tap Plates');
+  await page.locator('.exercise-actions .tour-ring').click();
+  await expect(say(page)).toContainText('on each side');
+  await page.locator('#plate-ez').click();
+  await expect(page.locator('#info-panel')).toHaveClass(/open/);
+  await page.waitForTimeout(600);
+  await expect(page.locator('#info-panel')).toHaveClass(/open/);
+  await expect(say(page)).toContainText('on each side');
+  await next(page);
+  await expect(page.locator('.info-panel.open')).toHaveCount(0);
+  await expect(say(page)).toContainText('Tap Save set');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => { FORGE.goToExercise(1); FORGE.openSwap(); });
+  await page.locator('.swap-row:not(.taken)').first().click();
+  await page.locator('#swap-today').click();
+  await expect(page.locator('.exercise-name')).not.toHaveText('Dumbbell Bench Press');
+  await page.waitForTimeout(600);
+  await to(page, 'Tap List');
+  await page.locator('.back-btn').click();
+  await to(page, 'Change order moves');
+  await ring(page, '.wo-item');
+  await page.locator('.wo-item.tour-ring').click();
+  await expect(page.locator('.exercise-name')).toHaveText('Dumbbell Bench Press');
+});
+
+test('Light picked at the start: the tour still has both its moves', async ({ page }) => {
+  await open(page);
+  await page.locator('#offer-yes').click();
+  await begun(page);
+  await to(page, 'Tap Start workout');
+  await page.locator('#home-dock .start-btn').click();
+  await page.locator('#info-panel .size-btn').first().click();
+  await expect(say(page)).toContainText('Short on time?');
+  await ring(page, '.start-confirm');
+  await page.locator('.start-confirm').click();
+  await to(page, 'Tap Add a set');
+  await ring(page, '.add-set-btn');
+  await to(page, 'Tap Swap');
+  await expect(page.locator('.exercise-name')).toHaveText('Dumbbell Bench Press');
+  await toTurn(page);
+});
+
+test('the sheets Home and PRs open by themselves are no trap: Next closes them and goes on', async ({ page }) => {
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
   await next(page);
-  await stop(page, 2);
-  await expect(page.locator('#coach-overlay')).toHaveCount(0);
+  await page.locator('.week-strip .wk-day').nth(1).click();
+  await expect(page.locator('#info-panel')).toHaveClass(/open/);
   await next(page);
-  await stop(page, 3);
-  await expect(say(page)).toContainText('Tap Save set');
+  await expect(say(page)).toContainText('Tap Start workout');
+  await expect(page.locator('.info-panel.open')).toHaveCount(0);
+  await to(page, 'best set on every move');
+  await page.waitForTimeout(600);
+  await page.locator('.pr-item').first().click();
+  await expect(page.locator('#info-panel')).toHaveClass(/open/);
   await next(page);
-  await stop(page, 3);
-  await expect(say(page)).toContainText('Tap Add a set');
-  await expect(page.locator('.set-indicator.done')).toHaveCount(3);
-  await next(page);
-  await stop(page, 4);
-  await expect(say(page)).toHaveText('Tap Trend to see three months.');
-  await next(page);
-  await stop(page, 5);
-  await next(page);
-  await expect(page.locator('#turn-overlay')).toBeVisible();
+  await stop(page, 7);
+  await expect(page.locator('.info-panel.open')).toHaveCount(0);
 });
 
 test('No to the step up: the tour goes on at 135', async ({ page }) => {
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
+  await to(page, 'Take the step up?');
   await page.locator('#coach-no').click();
-  await stop(page, 2);
+  await expect(say(page)).toContainText('Tap Tips');
   await expect(page.locator('#weight-input')).toHaveValue('135');
 });
 
@@ -265,8 +460,7 @@ test('wandering off: the strip says so, and Next comes back to the same stop', a
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
-  await next(page);
-  await next(page);
+  await to(page, 'Tap Save set');
   await stop(page, 3);
   for (const go of [
     () => page.locator('.nav-item[data-tab="tracker"]').click(),
@@ -284,7 +478,7 @@ test('wandering off: the strip says so, and Next comes back to the same stop', a
     await stop(page, 3);
     await expect(say(page)).toContainText('Tap Save set');
     await expect(page.locator('.exercise-name')).toHaveText('Barbell Back Squat');
-    await ring(page, '.save-set-btn');
+    await ring(page, '.main .save-set-btn');
   }
 });
 
@@ -292,15 +486,14 @@ test('ending or finishing the workout on the way: Next starts it again', async (
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
-  await next(page);
+  await to(page, 'Tap Tips');
   await page.evaluate(() => FORGE.endWorkout());
   await sayYes(page);
   await expect(say(page)).toContainText('Next picks the tour back up');
   await next(page);
-  await stop(page, 2);
+  await expect(say(page)).toContainText('Tap Tips');
   await expect(page.locator('.exercise-name')).toHaveText('Barbell Back Squat');
-  await next(page);
-  await next(page);   // the sets are in
+  await to(page, 'Tap Add a set');   // the sets are in
   await page.evaluate(() => FORGE.completeWorkout());
   await expect(page.locator('.rc-banner')).toBeVisible();
   await expect(page.locator('#rc-feedback, .rc-feedback')).toHaveCount(0);   // never a tester's email about a made-up workout
@@ -312,8 +505,7 @@ test('closing the swap list without picking goes back a step', async ({ page }) 
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
-  for (let i = 0; i < 5; i++) await next(page);
-  await stop(page, 5);
+  await to(page, 'Tap Swap');
   await page.locator('#swap-btn').click();
   await expect(say(page)).toContainText('Pick one');
   await page.evaluate(() => FORGE.dismissPanel());
@@ -325,26 +517,27 @@ test('Next while a sheet is still sliding out', async ({ page }) => {
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
-  await next(page);
+  await to(page, 'Tap Tips');
   await page.locator('.exercise-actions button').first().click();
-  await expect(say(page)).toContainText('Tap Next');
+  await expect(say(page)).toContainText('Every move has one');
   await page.evaluate(() => { FORGE.dismissPanel(); FORGE.tourNext(); });
-  await stop(page, 3);
+  await expect(say(page)).toContainText('Plus and minus');
   await expect(page.locator('.info-panel.open')).toHaveCount(0);
-  await ring(page, '.save-set-btn');
+  await mark(page, '.load-block');
 });
 
-test('a reload in the middle picks the tour up at the same stop', async ({ page }) => {
-  await open(page);
-  await page.locator('#offer-yes').click();
-  await begun(page);
-  for (let i = 0; i < 4; i++) await next(page);
-  await stop(page, 4);
-  await page.reload();
-  await expect(page.locator('#tour')).toBeVisible({ timeout: 10000 });
-  await stop(page, 4);
-  await ring(page, '.stat-tap');
-});
+for (const [words, ringed] of [['Past days open', '#tour-next'], ['Tap Trend', '.stat-tap'], ['Tap List', '.back-btn'], ['Tap PRs', '.nav-item[data-tab="prs"]'], ['back up', '#tour-next']]) {
+  test(`a reload at "${words}" picks the tour up there`, async ({ page }) => {
+    await open(page);
+    await page.locator('#offer-yes').click();
+    await begun(page);
+    await to(page, words);
+    await page.reload();
+    await expect(page.locator('#tour')).toBeVisible({ timeout: 10000 });
+    await expect(say(page)).toContainText(words);
+    await ring(page, ringed);
+  });
+}
 
 test('in the middle of a workout of their own, the tour waits', async ({ page }) => {
   await open(page, MINE);
@@ -383,7 +576,7 @@ test('Keep looking around: made up is said everywhere, and nothing of it can be 
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
-  for (let i = 0; i < 6; i++) await next(page);
+  await toTurn(page);
   await page.locator('#turn-stay').click();
   await expect(page.locator('#tour')).toHaveCount(0);
   await expect(page.locator('#sandbox-pill')).toContainText('Sample');
@@ -442,6 +635,7 @@ for (const days of [1, 40, 200]) {
     await open(page);
     await page.locator('#offer-yes').click();
     await begun(page);
+    await to(page, 'Take the step up?');
     await expect(page.locator('#coach-yes')).toContainText('145');
     await expect(page.locator('#welcome-overlay')).toHaveCount(0);
   });
@@ -463,7 +657,8 @@ test('the words: no em dash, no emoji, and every line fits two rows at 320', asy
   const t = await page.evaluate(() => COACH_TEXT.tour);
   const all = JSON.stringify(t);
   expect(all).not.toMatch(/—|\p{Extended_Pictographic}/u);
-  ['lost', 'up', 'tips', 'tipsOpen', 'set', 'add', 'trend', 'trendRec', 'trendOpen', 'swap', 'swapOpen', 'swapHow', 'swapped'].forEach(k => expect(t[k].length, k).toBeLessThanOrEqual(62));
+  ['home', 'week', 'start', 'startSize', 'lost', 'up', 'tips', 'tipsOpen', 'load', 'plates', 'platesOpen', 'set', 'rest', 'add', 'fix', 'trend', 'trendRec', 'trendOpen', 'note', 'list', 'listOpen',
+    'swap', 'swapOpen', 'swapHow', 'swapped', 'prs', 'prsRec', 'prsOpen', 'settings', 'backup'].forEach(k => expect(t[k].length, k).toBeLessThanOrEqual(62));
 });
 
 test('Show me around again, from inside the sample, starts from the beginning', async ({ page }) => {
@@ -471,10 +666,11 @@ test('Show me around again, from inside the sample, starts from the beginning', 
   const real = await phone(page);
   await page.evaluate(() => { FORGE.startTour(); });
   await begun(page);
-  for (let i = 0; i < 6; i++) await next(page);
+  await toTurn(page);
   await page.locator('#turn-stay').click();
   await page.evaluate(() => { FORGE.startTour(); });
   await begun(page);
+  await to(page, 'Take the step up?');
   await expect(page.locator('#coach-yes')).toContainText('145');
   await expect(page.locator('.set-indicator.done')).toHaveCount(0);
   await page.locator('#tour-x').click();
@@ -490,8 +686,7 @@ test('Tips, Trend and a sheet of Settings: only the right one moves the tour on'
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
-  await next(page);
-  await stop(page, 2);
+  await to(page, 'Tap Tips');
   await page.locator('.stat-tap').click();
   await page.waitForTimeout(500);
   await expect(say(page)).toContainText('Tap Tips');
@@ -509,7 +704,7 @@ test('the look picked at the end survives a reload in the middle of setup', asyn
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
-  for (let i = 0; i < 6; i++) await next(page);
+  await toTurn(page);
   await page.locator('#turn-view button').nth(1).click();
   await page.locator('#turn-go').click();
   await out(page);
@@ -524,7 +719,7 @@ test('FORGE closed while looking around: the next open goes to setup, not to the
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
-  for (let i = 0; i < 6; i++) await next(page);
+  await toTurn(page);
   await page.locator('#turn-stay').click();
   await page.evaluate(() => sessionStorage.clear());
   await page.goto('/seed.html');
@@ -581,22 +776,45 @@ for (const view of ['classic', 'ez']) {
         if (getComputedStyle(e).position === 'static') bad.push('the glow is round something else');
         if (Math.abs(parseFloat(a.width) - q.width) > 12) bad.push(`glow ${a.width}, button ${q.width}`);
         if (!e.closest('#tour') && q.top < strip) bad.push('under the strip');
-        if (!e.closest('.info-panel') && q.bottom + 5 > end) bad.push(`cut off below: ${q.bottom} of ${end}`);
+        if (!e.closest('.info-panel') && q.bottom - parseFloat(a.bottom) > end + 0.5) bad.push(`cut off below: ${q.bottom} of ${end}`);
         return bad.join('; ');
       }), { message: what, timeout: 4000 }).toBe('');
     };
+    await look('Next, on Home');
+    await next(page);
+    await look('Next, on the week');
+    await next(page);
+    await look('Start workout');
+    await page.locator('#home-dock .start-btn').click();
+    await expect(page.locator('.start-confirm')).toHaveClass(/tour-ring/);
+    await look('Start, on the sheet');
+    await page.locator('.start-confirm').click();
+    await expect(page.locator('#coach-yes')).toHaveClass(/tour-ring/);
     await look('the offer');
     await page.locator('#coach-yes').click();
     await look('Tips');
     await page.locator('.exercise-actions .tour-ring').click();
     await look('Next, over Tips');
-    await next(page);
+    const clear = () => expect.poll(() => page.evaluate(() => { const m = document.querySelector('.main .tour-mark').getBoundingClientRect(), s = document.querySelector('.main .save-set-btn').getBoundingClientRect(); return m.bottom <= s.top; }), { timeout: 4000 }).toBe(true);
+    await to(page, 'Plus and minus');
+    await clear();   // the reps too, not behind the pinned Save set
+    await to(page, 'Tap Plates');
+    await look('Plates');
+    await to(page, 'Tap Save set');
     await look('Save set');
-    await next(page);
+    await to(page, 'Rest starts by itself');
+    await clear();
+    await to(page, 'Tap Add a set');
     await look('Add a set');
-    await next(page);
+    await to(page, 'Tap Trend');
     await look('Trend');
-    await next(page);
+    await to(page, 'Tap List');
+    await look('List');
+    await page.locator('.back-btn').click();
+    await expect(page.locator('.wo-item.tour-ring')).toHaveCount(1);
+    await look('the bench press on the list');
+    await page.locator('.wo-item.tour-ring').click();
+    await expect(page.locator('#swap-btn')).toHaveClass(/tour-ring/);
     await look('Swap');
     await page.locator('#swap-btn').click();
     await look('a move on the list');
@@ -604,6 +822,10 @@ for (const view of ['classic', 'ez']) {
     await expect(page.locator('#swap-today')).toBeVisible();
     await expect(page.locator('#swap-today')).toHaveClass(/tour-ring/);
     await look('Just today');
+    await next(page);
+    await look('PRs');
+    await to(page, 'Tap Settings');
+    await look('Settings');
   });
 }
 
@@ -611,7 +833,7 @@ test('Next and the X with the EZ bar\'s sheet open over Plates: both sheets go',
   await open(page, MINE);
   await page.evaluate(() => { FORGE.startTour(); });
   await begun(page);
-  await next(page);
+  await to(page, 'Tap Tips');
   const two = async () => {
     await page.locator('.exercise-actions .action-btn', { hasText: 'Plates' }).click();
     await expect(page.locator('#plate-panel')).toHaveClass(/open/);
@@ -621,7 +843,7 @@ test('Next and the X with the EZ bar\'s sheet open over Plates: both sheets go',
   };
   await two();
   await next(page);
-  await stop(page, 3);
+  await expect(say(page)).toContainText('Plus and minus');
   await expect(page.locator('.info-panel.open')).toHaveCount(0);
   await page.waitForTimeout(600);
   await expect(page.locator('.info-panel.open')).toHaveCount(0);
@@ -637,12 +859,13 @@ test('someone quicker than the strip: Tips opened right after the offer stays op
   await open(page);
   await page.locator('#offer-yes').click();
   await begun(page);
+  await to(page, 'Take the step up?');
   await page.evaluate(() => { document.getElementById('coach-yes').click(); document.querySelector('.exercise-actions [onclick*="showInfo"]').click(); });
   await page.waitForTimeout(700);
   await expect(page.locator('#info-panel')).toHaveClass(/open/);
   await expect(say(page)).toHaveText('Every move has one of these. Tap Next.');
   await page.evaluate(() => history.back());
   await expect(page.locator('.info-panel.open')).toHaveCount(0);
-  await stop(page, 3);
+  await expect(say(page)).toContainText('Plus and minus');
   await expect(page.locator('#tour')).toBeVisible();
 });
