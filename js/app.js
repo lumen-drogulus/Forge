@@ -1898,6 +1898,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.70.9', items: [
+      ['PR screen', 'The logo shows on every new record again.'],
+    ] },
     { id: 'v0.70.8', items: [
       ['Quicker updates', 'FORGE now opens the newest version when you come back to any tab, not only Home.'],
     ] },
@@ -2243,7 +2246,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.70.8';
+  const APP_VERSION = 'v0.70.9';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -9164,7 +9167,9 @@
 
     const p = fxParts(mark);
     fxAnim(ov, [{ opacity: 0 }, { opacity: 1 }], 0, 160, 'ease-out');
-    fxAnim(mark, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }], 40, 200, 'ease-out');
+    // v0.70.9: the mark has no fade of its own. On an Android phone everything
+    // inside it stayed invisible while the rest of this screen showed, and that
+    // fade was the only thing on the whole of it. The screen's fade covers it.
     fxAnim(p.cold, [{ opacity: 0.5 }, { opacity: 0.5, offset: 700 / 980 }, { opacity: 0 }], 0, 980);
     fxStrike(mark, p);
     fxAnim(document.getElementById('pr-title'),
