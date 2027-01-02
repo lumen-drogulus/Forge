@@ -32,6 +32,8 @@ Each file starts with one readable line: the format number, a save number, when,
 
 **Answers to suggestions (v0.70.3, `answers`)** go in the history file. On the web a full phone drops one without a word. In the store app it waits with the rest of that file, and the Not saved line shows, because nothing else in the history can be saved then either.
 
+**Activities (v0.71, `activities`)** go in the history file too, and work the same way: the sheet closes, the Not saved line shows on a full phone, and it is saved once there is room. The web version says so on the sheet instead.
+
 **When saved data changes shape:** raise `FORMAT`, add a step to `UPGRADES` (it gets one file's data and says which file), and add a test. Never rewrite old data in place without a new format number: the spare copy is only made when the number changes.
 
 **The backup file** has a number of its own, `BACKUP_FORMAT` in `js/app.js`. Raise it only when an older FORGE could misread the file. New extra parts don't need it.
@@ -52,7 +54,7 @@ They reuse the app's own parts, and were looked at in all four looks on Dec 28 (
 - **Privacy page:** the lines on where data lives, where the app loads from and how to delete it describe the web version. They have to change in the same release, and mention the copy in the person's own Google or iCloud account.
 - **What's new:** "Quicker updates" (v0.70.4 and v0.70.8) is about the web version. The store app never looks for a release itself (`registerSW()` returns first), so leave those notes out there.
 - **The web version needs this too:** the backup file with its date, number and open workout is made in the web version, so this has to ship there before people move over.
-- Bump `CACHE_VERSION` and `?v=` again if another release took v110 first.
+- Bump `CACHE_VERSION` and `?v=` again if another release took v111 first.
 
 ## What only a real phone can prove
 

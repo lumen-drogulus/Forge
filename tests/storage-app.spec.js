@@ -221,6 +221,47 @@ test('answers to suggestions live in the files, and one given on a full phone is
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('forge_')))).toEqual([]);
 });
 
+// v0.71: a hike and the like are in the history file, with no list to add them to.
+test('activities live in the files, and one added on a full phone is saved once there is room', async ({ page }) => {
+  await fill(page, ME(2));
+  await open(page);
+  const d = new Date(Date.now() - DAY), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const add = async (kind, min) => {
+    await page.evaluate(ds => FORGE.openActivity(ds), day);
+    await page.locator(`.act-tile[data-kind="${kind}"]`).click();
+    await page.locator('#act-min').fill(String(min));
+    await page.waitForTimeout(400);   // past the double-tap guard
+    await page.locator('#act-save').click();
+    await expect(page.locator('#info-panel.open')).toHaveCount(0);
+  };
+  const kept = async () => { const p = await onPhone(page); return [(p.activities ? p.activities.done : []).map(a => [a.kind, a.on === day, a.secs]), count(p)]; };
+  await add('hike', 90);
+  await expect.poll(kept).toEqual([[['hike', true, 5400]], 2]);
+  await setFault(page, { full: true });
+  await add('yoga', 20);
+  await expect(page.locator('#full-warning')).toContainText('Not saved');
+  expect((await kept())[0].length).toBe(1);
+  await setFault(page, {});
+  await page.locator('#full-retry').click();
+  await expect(page.locator('#full-warning')).toHaveCount(0);
+  const both = [[['hike', true, 5400], ['yoga', true, 1200]], 2];
+  expect(await kept()).toEqual(both);
+  await open(page);
+  await expect(page.locator(`.wk-day[aria-label="${day}"] .act-mark`)).toHaveCount(1);
+  expect(await kept()).toEqual(both);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('forge_')))).toEqual([]);
+});
+
+test('a backup file with activities and no workouts says what came over', async ({ page }, info) => {
+  await open(page);
+  const file = info.outputPath('hikes.txt');
+  fs.writeFileSync(file, JSON.stringify({ logs: {}, settings: PPL, activities: { done: [{ id: 'a1', on: ago(3).slice(0, 10), at: 1, src: 'hand', kind: 'hike', secs: 5400 }], own: [] } }));
+  await page.setInputFiles('#door-file', file);
+  expect(await sayOK(page)).toMatch(/^Your activities are here\nThe file had no workouts in it, only activities and settings/);
+  await expect(page.locator('#quiz-overlay')).toHaveCount(0);
+  await expect.poll(async () => ((await onPhone(page)).activities || { done: [] }).done.map(a => [a.id, a.secs])).toEqual([['a1', 5400]]);
+});
+
 test('storage full: a set stays on screen with the warning, a finish keeps the workout open, and all of it saves once there is room', async ({ page }) => {
   await fill(page, ME(2));
   await open(page);
