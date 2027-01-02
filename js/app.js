@@ -104,7 +104,7 @@
       try { return (Sandbox.on ? Sandbox.data[key] : localStorage.getItem('forge_' + key)) || null; }
       catch (e) { return this.seen[key] || null; }   // unreadable just now: nothing new to say
     },
-    look() { ['activeWorkout', 'settings', 'swaps', 'todaySwaps'].forEach(k => { this.seen[k] = this.raw(k); }); },
+    look() { ['activeWorkout', 'settings', 'swaps', 'todaySwaps', 'activities'].forEach(k => { this.seen[k] = this.raw(k); }); },
     changed(key) { return key in this.seen && this.raw(key) !== this.seen[key]; },
     get(key) {
       let raw;
@@ -183,6 +183,8 @@
     // v0.70: moves swapped from now on, { day id: { slot key: { id, from } } }.
     // from = the move the program has there; id null = taken off the plan.
     getSwaps() { const s = this.get('swaps'); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; },
+    // v0.71: hikes, runs and the like, see ACTIVITIES.
+    getActivities() { return cleanActivities(this.get('activities')); },
     getActiveWorkout() { return this.get('activeWorkout'); },
     saveActiveWorkout(data) {
       if (data) this.set('activeWorkout', data);
@@ -1125,6 +1127,9 @@
     if (Sandbox.frozen || state.needsQuiz || document.getElementById('quiz-overlay')) return false;
     if (!workoutMovedOn() && !['settings', 'swaps', 'todaySwaps'].some(k => Store.changed(k))) {
       if (Store.changed('activeWorkout')) persistWorkoutState();   // an older version was written over this one
+      // v0.71: an activity added in the other copy only changes the calendar's
+      // marks. Not on a tap: what is being tapped would be drawn again under it.
+      if (Store.changed('activities') && !(e && /^(pointerdown|click)$/.test(e.type))) { Store.seen.activities = Store.raw('activities'); redrawMarks(); }
       return false;
     }
     state.reopening = Sandbox.frozen = true;   // nothing writes on the way out
@@ -1880,6 +1885,10 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.71', items: [
+      ['Hikes, runs and more', 'Tap today or a past day on the calendar to add an activity, or type your own.'],
+      ['Your plan stays put', 'Activities have their own mark and never count as a workout.'],
+    ] },
     { id: 'v0.70.9', items: [
       ['PR screen', 'The logo shows on every new record again.'],
     ] },
@@ -2228,7 +2237,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.70.9';
+  const APP_VERSION = 'v0.71';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2476,6 +2485,7 @@
     }
   }
 
+  let sheetGone = null;   // v0.71: what to say once the sheet has closed
   function hidePanels() {
     const info = document.getElementById('info-panel');
     const plate = document.getElementById('plate-panel');
@@ -2489,6 +2499,9 @@
     if (bd) bd.classList.remove('open');
     if (window.ForgeFigures) window.ForgeFigures.stopAll();
     state._sheetDate = null;
+    const then = sheetGone;
+    sheetGone = null;
+    if (then) then();
   }
 
   // ----- Swipe a sheet down to close it (v0.61.2) -----
@@ -2807,11 +2820,10 @@
   }
 
   // Rolling week: two days back, today, four ahead. Past days and today open
-  // the day sheet (same as the calendar) when worked out; anything else is
-  // blank and does nothing (v0.48: the projected codes went with the rest of
-  // the codes; Home says what's next).
+  // the day sheet (same as the calendar). One with nothing on it has a faint
+  // plus, which opens the activities (v0.71). Days ahead are blank and do nothing.
   function renderWeekStrip(typeClass) {
-    const byDate = entriesByDate();
+    const byDate = entriesByDate(), acted = new Set(Store.getActivities().done.map(a => a.on));
     const now = new Date();
     const DOW = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
     let cells = '';
@@ -2820,10 +2832,11 @@
       const ds = dateStrOf(d);
       const entries = byDate[ds] || [];
       const mark = dayMark(entries);
-      const codes = mark.html;
-      const cls = (off === 0 ? 'wk-day today' : off > 0 ? 'wk-day future' : 'wk-day') + mark.cls;
+      const past = off <= 0, did = past && acted.has(ds);
+      const codes = mark.html + (did ? ACT_MARK : '') || (past ? '<i class="ti ti-plus day-add"></i>' : '');
+      const cls = (off === 0 ? 'wk-day today' : off > 0 ? 'wk-day future' : 'wk-day') + mark.cls + (did ? ' acted' : '');
       const inner = `<span class="wk-dow">${DOW[d.getDay()]}</span><span class="wk-date">${String(d.getDate()).padStart(2, '0')}</span><span class="wk-codes">${codes}</span>`;
-      cells += mark.html
+      cells += past || mark.html
         ? `<button class="${cls}" onclick="FORGE.openDaySheet('${ds}')" aria-label="${ds}">${inner}</button>`
         : `<div class="${cls}" aria-label="${ds}">${inner}</div>`;
     }
@@ -3326,7 +3339,7 @@
     const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
     // A date can hold several entries (a workout plus a bonus core session, say).
-    const byDate = entriesByDate();
+    const byDate = entriesByDate(), acted = new Set(Store.getActivities().done.map(a => a.on));
 
     let grid = '<div class="calendar-grid">';
     ['S','M','T','W','T','F','S'].forEach(d => { grid += `<div class="cal-day-header">${d}</div>`; });
@@ -3346,9 +3359,12 @@
 
       const mark = dayMark(entries);
       cls += mark.cls;
-      const body = `<div class="cal-date">${d}</div>${mark.html}`;
+      const did = !isFuture && acted.has(dateStr);   // v0.71: today and every past day can be tapped
+      if (did) cls += ' acted';
+      const marks = mark.html + (did ? ACT_MARK : '');
+      const body = `<div class="cal-date">${d}</div>${marks ? `<div class="cal-marks">${marks}</div>` : ''}`;
 
-      grid += mark.html
+      grid += marks || !isFuture
         ? `<div class="${cls}" onclick="FORGE.openDaySheet('${dateStr}')" role="button" data-date="${dateStr}">${body}</div>`
         : `<div class="${cls}" data-date="${dateStr}">${body}</div>`;
     }
@@ -3362,6 +3378,7 @@
           <button class="calendar-nav-btn" onclick="FORGE.calendarNext()" aria-label="Next month"><i class="ti ti-chevron-right"></i></button>
         </div>
         ${grid}
+        <div class="cal-hint">Tap a day to add a hike or other activity.</div>
         <div class="calendar-legend">
           <div><span class="legend-dot" style="background:var(--amber)"></span>Pwr</div>
           <div><span class="legend-dot" style="background:var(--cyan)"></span>Hyp</div>
@@ -3383,6 +3400,7 @@
       <div class="info-panel-title">Calendar key</div>
       <div class="key-grid">
         <div class="key-row"><span class="key-cell"><span class="day-mark pwr"><i class="ti ti-check"></i></span></span><span>Worked out</span></div>
+        <div class="key-row"><span class="key-cell">${ACT_MARK}</span><span>Activity</span></div>
       </div>
 
       <div class="sheet-section-label">Colour</div>
@@ -3395,15 +3413,16 @@
       </div>
 
       <div class="sheet-note">
-        Tap a marked day to see what you did.
+        Tap a marked day to see what you did. Tap any other day up to today to add a hike, run or other activity. Those never count as a workout.
       </div>
     `;
     showPanel('info-panel');
   }
 
   // ===== CALENDAR DAY SHEET =====
-  // v0.48: only a day worked out opens, and shows what was done, read only.
-  // Empty days do nothing; there is no adding or deleting from the calendar.
+  // A day worked out shows what was done, read only. Since v0.71 activities are
+  // under it, with a way to add one, and a blank day opens straight on that.
+  // Workouts still can't be added, changed or deleted from the calendar.
   function openDaySheet(dateStr) {
     const todayStr = todayLocal();
     if (dateStr > todayStr) return;   // nothing to record in the future
@@ -3411,10 +3430,8 @@
     state._sheetDate = dateStr;
     const entries = workEntries(Store.getCompletedDays().filter(c => c.date === dateStr))
       .sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
-    if (!entries.length) return;
-
-    const pretty = new Date(dateStr + 'T12:00:00').toLocaleDateString('default',
-      { weekday: 'long', month: 'short', day: 'numeric' });
+    const acts = actsOn(dateStr);
+    if (!entries.length && !acts.length) { openActivity(dateStr); return; }
 
     const SIZE_WORD = { light: 'Light', normal: 'Normal', extended: 'Extended' };
     const rows = entries.map(c => {
@@ -3440,12 +3457,386 @@
     }).join('');
 
     document.getElementById('info-panel-content').innerHTML = `
-      <div class="info-panel-title">${pretty}</div>
-      ${rows}
+      <div class="info-panel-title">${prettyDay(dateStr)}</div>
+      ${rows}${actRows(acts)}
+      <button class="action-btn act-add" id="act-add" onclick="FORGE.openActivity('${dateStr}')"><i class="ti ti-plus"></i> Add ${acts.length ? 'another' : 'an'} activity</button>
     `;
     showPanel('info-panel');
+    document.getElementById('info-panel').scrollTop = 0;
   }
 
+  // ===== ACTIVITIES (v0.71) =====
+  // A hike, a run, yoga, a game: what people do on the days between workouts
+  // (backlog 164). A tap on today or a past day adds one. Kept apart from the
+  // workouts in forge_activities, and read by the calendar only: the plan's
+  // place, streaks, recaps, Trend, records, suggested weights and the time-off
+  // rules never look here, so nothing about the training can change because of one.
+  //   done: { id, on: 'YYYY-MM-DD', at: when it was saved, src: 'hand', kind, name?, secs?, dist?, up?, effort?, note? }
+  //     dist and up are in meters, effort is 1 to 3, and only what was filled in is there.
+  //     kind is one of ACT_KINDS or the id of one they typed. name is the sport, or
+  //     the typed name, kept here too so the day still reads right once it is off their list.
+  //     Anything else on a line stays on it, through a change, a backup and a restore,
+  //     so a watch can fill one in some day (src says who did) with what FORGE doesn't show.
+  //   own: { id, at, name, has: [what it keeps] }   the ones they typed, one tap the next time
+  const ACT_KINDS = {
+    hike: { name: 'Hike', has: ['time', 'dist', 'up'] },
+    walk: { name: 'Walk', has: ['time', 'dist'] },
+    run: { name: 'Run', has: ['time', 'dist'], race: true },   // seconds too, and the pace worked out
+    bike: { name: 'Bike', has: ['time', 'dist'] },
+    swim: { name: 'Swim', has: ['time', 'dist'], pool: true },   // yards or meters
+    yoga: { name: 'Yoga or stretching', has: ['time'] },
+    sport: { name: 'Sport', has: ['time'], which: 'Which sport?' }
+  };
+  const ACT_HAS = [['time', 'Time'], ['dist', 'Distance'], ['up', 'Elevation gain'], ['effort', 'Effort'], ['note', 'Note']];
+  const ACT_ON_FORM = ['kind', 'name', 'secs', 'dist', 'up', 'effort', 'note'];
+  const ACT_EFFORT = ['Easy', 'Medium', 'Hard'];
+  const ACT_SPORTS = ['Basketball', 'Pickleball', 'Tennis', 'Soccer', 'Golf'];
+  const ACT_MAX = { name: 30, note: 100, own: 20, secs: 24 * 3600, dist: 1000000, up: 15000 };
+  const M_PER_MI = 1609.344, M_PER_FT = 0.3048;
+  const actKind = id => (Object.prototype.hasOwnProperty.call(ACT_KINDS, id) ? ACT_KINDS[id] : null);
+  const actId = () => 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  // Typed text: on screen only through noteEsc() or as a box's value.
+  const actText = (t, max) => [...(typeof t === 'string' ? t : '').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
+
+  // Whatever a backup or a damaged phone holds, only whole lines come out. The
+  // ids go into the page, so they are letters, digits, - and _ only.
+  function cleanActivities(v) {
+    const ok = x => x && typeof x === 'object' && !Array.isArray(x), id = s => typeof s === 'string' && /^[\w-]{1,40}$/.test(s);
+    const list = k => (ok(v) && Array.isArray(v[k]) ? v[k] : []).filter((x, i, all) => ok(x) && id(x.id) && all.findIndex(y => ok(y) && y.id === x.id) === i);
+    const num = (x, k, top) => { if (!(Number.isFinite(x[k]) && x[k] > 0 && x[k] <= top)) delete x[k]; };
+    const text = (x, k, max) => { const t = actText(x[k], max); if (t) x[k] = t; else delete x[k]; };
+    const own = list('own').map(x => Object.assign({}, x, { has: ACT_HAS.map(h => h[0]).filter(h => Array.isArray(x.has) && x.has.includes(h)) }))
+      .filter(x => { text(x, 'name', ACT_MAX.name); return x.name && !actKind(x.id); });
+    const done = list('done').filter(x => /^\d{4}-\d\d-\d\d$/.test(x.on) && id(x.kind)).map(x => {
+      const a = Object.assign({}, x);
+      ['secs', 'dist', 'up'].forEach(k => num(a, k, ACT_MAX[k]));
+      if (![1, 2, 3].includes(a.effort)) delete a.effort;
+      text(a, 'name', ACT_MAX.name); text(a, 'note', ACT_MAX.note);
+      return a;
+    });
+    return { done: done, own: own };
+  }
+  // In a backup at all? An older one has none, so the phone's stay.
+  function hasActivities(data) { return !!data.activities && [data.activities.done, data.activities.own].some(Array.isArray); }
+  // Read afresh each time, so two open copies of FORGE add to one list.
+  function saveActivities(change) {
+    const all = Store.getActivities();
+    change(all);
+    return Store.set('activities', all);
+  }
+
+  function actsOn(ds) { return Store.getActivities().done.filter(a => a.on === ds); }   // in the order they were added
+  function actName(a) { const k = actKind(a.kind); return a.name || (k ? k.name : 'Activity'); }
+  const ACT_MARK = '<span class="act-mark" role="img" aria-label="Activity"><i class="ti ti-walk"></i></span>';
+  const prettyDay = ds => new Date(ds + 'T12:00:00').toLocaleDateString('default', { weekday: 'long', month: 'short', day: 'numeric' });
+
+  // Distance and height in the lifter's own units. f turns the shown number into meters.
+  function actUnit(has, kind) {
+    const km = state.distUnit === 'km', k = actKind(kind);
+    if (has === 'up') return km ? { u: 'm', f: 1 } : { u: 'ft', f: M_PER_FT };
+    if (k && k.pool) return km ? { u: 'm', f: 1 } : { u: 'yd', f: M_PER_YD };
+    return km ? { u: 'km', f: 1000 } : { u: 'mi', f: M_PER_MI };
+  }
+  function actShown(a, has) { const x = actUnit(has, a.kind); return distNum(a[has] / x.f, has === 'up' ? 'm' : x.u); }
+  function actTime(secs) {
+    const s = Math.round(secs), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+    return [h && `${h} hr`, m && `${m} min`, r && `${r} sec`].filter(Boolean).join(' ');
+  }
+  function actPace(a) {
+    const k = actKind(a.kind), x = actUnit('dist', a.kind);
+    if (!k || !k.race || !a.secs || !a.dist) return '';
+    const s = Math.round(a.secs / (a.dist / x.f));
+    return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} per ${x.u === 'km' ? 'km' : 'mile'}` : '';
+  }
+  // "1 hr 30 min · 4.2 mi · 850 ft up". Numbers and FORGE's own words only.
+  function actFacts(a) {
+    return [a.secs && actTime(a.secs), a.dist && `${actShown(a, 'dist').toLocaleString('en-US')} ${actUnit('dist', a.kind).u}`, actPace(a),
+      a.up && `${actShown(a, 'up').toLocaleString('en-US')} ${actUnit('up').u} up`, a.effort && `${ACT_EFFORT[a.effort - 1]} effort`].filter(Boolean).join(' \u00b7 ');
+  }
+  function actRows(list) {
+    return list.map(a => `
+          <div class="day-stat act-stat" data-id="${a.id}">
+            <div class="day-stat-head">${ACT_MARK}<span class="day-stat-name">${noteEsc(actName(a))}</span>
+              <button class="skip-btn act-change" onclick="FORGE.actChange('${a.id}')" aria-label="Change ${noteEsc(actName(a))}">Change</button></div>
+            ${actFacts(a) ? `<div class="day-stat-meta">${actFacts(a)}</div>` : ''}
+            ${a.note ? `<div class="act-note">${noteEsc(a.note)}</div>` : ''}
+          </div>`).join('');
+  }
+
+  // ----- The sheets -----
+  let act = null;   // the day being added to, and what: { on, kind, was (the one being changed), at, done }
+  function actSheet(html) {
+    document.getElementById('info-panel-content').innerHTML = `<div id="act-sheet">${html}</div>`;
+    showPanel('info-panel');
+    document.getElementById('info-panel').scrollTop = 0;
+    document.querySelectorAll('#act-sheet input').forEach(box => box.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); box.blur(); }   // puts the keyboard away, Save shows
+    }));
+    const name = document.getElementById('act-name');
+    if (name) name.addEventListener('input', () => actNeeds(''));
+    if (act) act.at = performance.now();
+  }
+  // Every kind on one screen: FORGE's, the ones they typed, and a way to type one.
+  function openActivity(ds) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(ds) || ds > todayLocal()) return;   // nothing to record in the future
+    act = { on: ds };
+    const tile = (id, name) => `<button class="sheet-add act-tile" data-kind="${id}" onclick="FORGE.actPick('${id}')">${noteEsc(name)}</button>`;
+    actSheet(`
+      <div class="info-panel-title">${prettyDay(ds)}</div>
+      <div class="act-ask">What did you do?</div>
+      <div class="sheet-add-grid">
+        ${Object.keys(ACT_KINDS).map(id => tile(id, ACT_KINDS[id].name)).join('')}
+        ${Store.getActivities().own.map(o => tile(o.id, o.name)).join('')}
+        <button class="sheet-add act-tile act-else" id="act-else" onclick="FORGE.actPick('')"><i class="ti ti-plus"></i> Something else</button>
+      </div>
+      <div class="sheet-note">This goes on your calendar. It never counts as a workout, and your plan stays where it is. Rest days stay blank.</div>`);
+  }
+  function actPick(id) {
+    if (!act || (id && !actKind(id) && !actOwn(id))) return;
+    act = { on: act.on, kind: id };
+    renderAct();
+  }
+  function actOwn(id) { return Store.getActivities().own.find(o => o.id === id) || null; }
+  function actChange(id) {
+    const was = Store.getActivities().done.find(a => a.id === id);
+    if (!was) return;
+    act = { on: was.on, kind: was.kind, was: was };
+    renderAct();
+  }
+
+  const actNum = (id, unit, val, mode, label) => `<label class="act-box"><input type="number" class="add-search act-num" id="${id}" value="${val}" data-was="${val}" inputmode="${mode}" enterkeyhint="done" min="0" step="any" placeholder="0" aria-label="${label}" oninput="FORGE.actTyped()"><span>${unit}</span></label>`;
+  const actSwitch = (on, call, label) => `<button class="action-btn vib-toggle${on ? ' on' : ''}" aria-pressed="${on}" ${call}>${label}</button>`;
+  // The rows to fill in. Each one is optional. All five are drawn for one they
+  // are typing, so turning one off and on again loses nothing.
+  function actFields(kind, has, a) {
+    const k = actKind(kind), t = a.secs ? Math.round(a.secs) : 0, sec = (k && k.race) || t % 60 > 0;
+    const row = (key, label, body) => `<div class="act-row" id="act-f-${key}"${has.includes(key) ? '' : ' hidden'}><div class="load-label">${label}</div>${body}</div>`;
+    const dist = actUnit('dist', kind), up = actUnit('up');
+    const rows = {
+      time: () => row('time', 'Time', `<div class="act-boxes">${actNum('act-hr', 'hr', t ? Math.floor(t / 3600) || '' : '', 'numeric', 'Hours')}${actNum('act-min', 'min', t ? Math.floor(t % 3600 / 60) || '' : '', 'numeric', 'Minutes')}${sec ? actNum('act-sec', 'sec', t % 60 || '', 'numeric', 'Seconds') : ''}</div>`),
+      dist: () => row('dist', 'Distance', `<div class="act-boxes">${actNum('act-dist', dist.u, a.dist ? actShown(a, 'dist') : '', dist.u === 'yd' || dist.u === 'm' ? 'numeric' : 'decimal', 'Distance')}</div>${k && k.race ? '<div class="act-pace" id="act-pace" role="status"></div>' : ''}`),
+      up: () => row('up', 'Elevation gain', `<div class="act-boxes">${actNum('act-up', up.u, a.up ? actShown(a, 'up') : '', 'numeric', 'Elevation gain')}</div>`),
+      effort: () => row('effort', 'Effort', `<div class="act-set" id="act-effort">${ACT_EFFORT.map((w, i) => actSwitch(a.effort === i + 1, `data-v="${i + 1}" onclick="FORGE.actEffort(this)"`, w)).join('')}</div>`),
+      note: () => row('note', 'Note', `<input type="text" class="add-search" id="act-note" maxlength="${ACT_MAX.note}" enterkeyhint="done" autocomplete="off" aria-label="Note">`)
+    };
+    return ACT_HAS.map(([key]) => (kind === '' || has.includes(key) ? rows[key]() : '')).join('');
+  }
+  const actToggles = has => `<div class="act-row"><div class="load-label">What to keep track of</div>
+        <div class="act-has" id="act-has">${ACT_HAS.map(([key, label]) => actSwitch(has.includes(key), `data-has="${key}" onclick="FORGE.actHas(this)"`, label)).join('')}</div></div>`;
+  const actNameBox = (label, hint) => `<div class="act-row"><label class="load-label" for="act-name">${label}</label>
+        <input type="text" class="add-search" id="act-name" maxlength="${ACT_MAX.name}" enterkeyhint="done" autocomplete="off" placeholder="${hint}"></div>`;
+  const actNeed = '<div class="load-need" id="act-need" role="alert" hidden></div>';
+
+  function renderAct() {
+    const { kind, was } = act, k = actKind(kind), own = k || !kind ? null : actOwn(kind), a = was || { kind: kind };
+    // One being changed keeps every row it has, whatever the list says now.
+    const has = k ? k.has : ACT_HAS.map(h => h[0]).filter(h => (own ? own.has.includes(h) : !was && h === 'time') || (was && was[h === 'time' ? 'secs' : h]));
+    const loose = !!was && !k && !own;   // typed once and off the list since: its name is only here
+    const title = !kind ? 'Something else' : was ? actName(was) : k ? k.name : own.name;
+    actSheet(`
+      ${was ? `<button class="rc-back" onclick="FORGE.openDaySheet('${act.on}')"><i class="ti ti-chevron-left"></i> Back</button>` : `<button class="rc-back" onclick="FORGE.openActivity('${act.on}')"><i class="ti ti-chevron-left"></i> All activities</button>`}
+      <div class="info-panel-title act-title">${noteEsc(title)}</div>
+      <div class="act-ask">${prettyDay(act.on)}</div>
+      ${!kind || loose ? actNameBox('Name', 'Kayaking, gardening, dance class') : ''}
+      ${!kind ? actToggles(has) : ''}
+      ${k && k.which ? actNameBox(k.which, 'Type it, or pick one') + `<div class="act-has act-sports" id="act-sports"></div>` : ''}
+      ${actFields(kind, has, a)}
+      <div class="sheet-note act-free">${!kind ? 'FORGE remembers it for next time. Leave blank what you don\u2019t know.' : 'Leave blank what you don\u2019t know.'}</div>
+      ${actNeed}
+      <button class="release-btn" id="act-save" onclick="FORGE.actSave()">${was ? 'Save changes' : 'Save activity'} <i class="ti ti-check"></i></button>
+      ${was ? '<button class="action-btn danger" id="act-remove" onclick="FORGE.actRemove()"><i class="ti ti-trash"></i> Remove</button>'
+        : own ? '<button class="action-btn" id="act-own" onclick="FORGE.actOwnOpen()">Change its name or what it tracks</button>' : ''}`);
+    const name = document.getElementById('act-name'), note = document.getElementById('act-note');
+    if (name) name.value = (was && was.name) || '';
+    if (note) note.value = a.note || '';
+    const sports = document.getElementById('act-sports');
+    if (sports) {
+      // Theirs first, newest first, then the common ones.
+      const seen = new Set(), mine = Store.getActivities().done.filter(x => x.kind === kind && x.name).sort((x, y) => (y.at || 0) - (x.at || 0)).map(x => x.name);
+      mine.concat(ACT_SPORTS).filter(n => { const l = n.toLowerCase(); return !seen.has(l) && seen.add(l); }).slice(0, 6).forEach(n => {
+        sports.insertAdjacentHTML('beforeend', actSwitch(false, 'onclick="FORGE.actSport(this)"', noteEsc(n)));
+      });
+      name.addEventListener('input', actSportLit);
+      actSportLit();
+    }
+    actTyped();
+    if (!kind) name.focus({ preventScroll: true });
+  }
+  function actSportLit() {
+    const now = actText(document.getElementById('act-name').value, ACT_MAX.name).toLowerCase();
+    document.querySelectorAll('#act-sports button').forEach(b => { const on = b.textContent.toLowerCase() === now; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  }
+  function actSport(btn) { document.getElementById('act-name').value = btn.textContent; actSportLit(); }
+  function actEffort(btn) {   // a second tap takes it off again
+    document.querySelectorAll('#act-effort button').forEach(b => { const on = b === btn && !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  }
+  function actHas(btn) {
+    const on = !btn.classList.contains('on'), row = document.getElementById('act-f-' + btn.dataset.has);
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on);
+    if (row) row.hidden = !on;
+    actNeeds('');
+  }
+  const actHasNow = () => [...document.querySelectorAll('#act-has .on')].map(b => b.dataset.has);
+  function actNeeds(text) {
+    const el = document.getElementById('act-need');
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = !text;
+    if (text) el.scrollIntoView({ block: 'nearest' });
+  }
+  function actTyped() {
+    actNeeds('');
+    const el = document.getElementById('act-pace');
+    if (!el) return;
+    const pace = actPace(actRead().a);
+    el.textContent = pace ? 'Pace: ' + pace : '';
+  }
+  // What the boxes say, in stored units. bad = what to check, or ''.
+  function actRead() {
+    const a = { kind: act.kind }, was = act.was;
+    let bad = '';
+    const box = id => { const el = document.getElementById(id); return el && !el.closest('[hidden]') ? el : null; };
+    const num = (id, what) => {
+      const el = box(id), t = el ? String(boxText(el)).trim() : '';
+      if (t === '') return 0;
+      const n = Number(t);
+      if (!(n >= 0) || !isFinite(n)) { bad = bad || `Check the ${what}. It has to be a number.`; return 0; }
+      return n;
+    };
+    // A box nobody touched keeps the exact stored value, whatever unit it shows in.
+    const same = id => { const el = box(id); return !!el && el.value !== '' && el.value === el.dataset.was; };
+    const secs = Math.round(num('act-hr', 'time') * 3600 + num('act-min', 'time') * 60 + num('act-sec', 'time'));
+    const far = num('act-dist', 'distance'), up = num('act-up', 'elevation gain');
+    if (secs) a.secs = secs;
+    if (was && was.dist && same('act-dist')) a.dist = was.dist; else if (far) a.dist = far * actUnit('dist', act.kind).f;
+    if (was && was.up && same('act-up')) a.up = was.up; else if (up) a.up = up * actUnit('up').f;
+    if (!bad && secs > ACT_MAX.secs) bad = 'Check the time. A day has 24 hours.';
+    if (!bad && a.dist > ACT_MAX.dist) bad = 'Check the distance. That\u2019s a very long way.';
+    if (!bad && a.up > ACT_MAX.up) bad = 'Check the elevation gain. That\u2019s higher than Everest.';
+    const eff = box('act-effort') && document.querySelector('#act-effort .on');
+    if (eff) a.effort = Number(eff.dataset.v);
+    const text = (id, max) => { const el = box(id); return el ? actText(el.value, max) : ''; };
+    const note = text('act-note', ACT_MAX.note), name = text('act-name', ACT_MAX.name);
+    if (note) a.note = note;
+    if (name) a.name = name;
+    return { a: a, bad: bad };
+  }
+  // A double tap on a tile must not land on Save, nor one on Save count twice.
+  const actTooSoon = () => !act || act.done || performance.now() - act.at < ASK_WAIT_MS;
+  const ACT_FULL = 'Not saved. This phone\u2019s storage is full. Free up some space and try again.';
+
+  function actSave() {
+    if (actTooSoon()) return;
+    const { a, bad } = actRead(), k = actKind(act.kind), was = act.was;
+    if (bad) { actNeeds(bad); return; }
+    if (!k && !a.name && document.getElementById('act-name')) {
+      actNeeds('Give it a name first.');
+      document.getElementById('act-name').focus();
+      return;
+    }
+    let left = false;   // typed, and the list is full
+    // What isn't on the form stays as it was.
+    if (was) Object.keys(was).forEach(key => { if (!ACT_ON_FORM.includes(key)) a[key] = was[key]; });
+    else a.src = 'hand';
+    a.id = was ? was.id : actId();
+    a.on = act.on;
+    a.at = Date.now();
+    const ok = saveActivities(all => {
+      if (!act.kind) {
+        // The same name again is the same activity, with anything new it is to keep.
+        const has = actHasNow(), old = all.own.find(o => o.name.toLowerCase() === a.name.toLowerCase());
+        if (old) { old.has = ACT_HAS.map(h => h[0]).filter(h => old.has.includes(h) || has.includes(h)); old.at = a.at; a.name = old.name; }
+        left = !old && all.own.length >= ACT_MAX.own;
+        a.kind = old ? old.id : actId();
+        if (!old && !left) all.own.push({ id: a.kind, at: a.at, name: a.name, has: has });
+      } else if (!k && !a.name) a.name = (all.own.find(o => o.id === act.kind) || was || { name: 'Activity' }).name;
+      const i = all.done.findIndex(x => x.id === a.id);
+      if (i < 0) all.done.push(a); else all.done[i] = a;
+    });
+    if (!ok) { actNeeds(ACT_FULL); return; }
+    // Going back closes any question that is up, so this one waits for the sheet.
+    if (left) sheetGone = () => tell('Saved on your calendar', `FORGE remembers ${ACT_MAX.own} of your own activities, and the list is full. To make room, open one you no longer do and remove it from the list.`);
+    actClose(`${actName(a)}. Saved on ${prettyDay(a.on)}.`);
+  }
+  function actRemove() {
+    if (!act || act.done || !act.was) return;
+    const { id, on } = act.was, name = actName(act.was);
+    askFirst({ title: `Remove ${name}?`, body: `It goes from ${prettyDay(on)}.`, ok: 'Remove', yes: () => {
+      if (!saveActivities(all => { all.done = all.done.filter(x => x.id !== id); })) { actNeeds(ACT_FULL); return; }
+      actClose(`${name}. Removed.`);
+    } });
+  }
+  function actClose(words) {
+    act.done = true;
+    if (document.activeElement) document.activeElement.blur();   // the keyboard goes too
+    dismissPanel();
+    redrawMarks();
+    say(words);
+  }
+
+  // One they typed: another name, other things to keep, or off the list. Days
+  // it is already on take the new name; taking it off the list leaves them be.
+  function actOwnOpen() {
+    const own = act && actOwn(act.kind);
+    if (!own) return;
+    actSheet(`
+      <button class="rc-back" onclick="FORGE.actPick('${own.id}')"><i class="ti ti-chevron-left"></i> Back</button>
+      <div class="info-panel-title act-title">${noteEsc(own.name)}</div>
+      ${actNameBox('Name', '')}
+      ${actToggles(own.has)}
+      ${actNeed}
+      <button class="release-btn" id="act-own-save" onclick="FORGE.actOwnSave()">Save changes <i class="ti ti-check"></i></button>
+      <button class="action-btn danger" id="act-own-remove" onclick="FORGE.actOwnRemove()"><i class="ti ti-trash"></i> Remove from my list</button>`);
+    document.getElementById('act-name').value = own.name;
+  }
+  function actOwnSave() {
+    if (actTooSoon()) return;
+    const id = act.kind, name = actText(document.getElementById('act-name').value, ACT_MAX.name), has = actHasNow();
+    if (!name) { actNeeds('Give it a name first.'); return; }
+    if (Store.getActivities().own.some(o => o.id !== id && o.name.toLowerCase() === name.toLowerCase())) { actNeeds('You already have one with that name.'); return; }
+    const ok = saveActivities(all => {
+      const own = all.own.find(o => o.id === id);
+      if (own) { own.name = name; own.has = has; own.at = Date.now(); }
+      all.done.forEach(x => { if (x.kind === id) x.name = name; });
+    });
+    if (!ok) { actNeeds(ACT_FULL); return; }
+    if (actOwn(id)) actPick(id); else openActivity(act.on);   // another open copy may have taken it off
+  }
+  function actOwnRemove() {
+    const own = act && actOwn(act.kind), on = act && act.on;
+    if (!own) return;
+    askFirst({ title: `Remove ${own.name} from your list?`, body: 'Days you already added it to keep it.', ok: 'Remove', yes: () => {
+      if (!saveActivities(all => { all.own = all.own.filter(o => o.id !== own.id); })) { actNeeds(ACT_FULL); return; }
+      openActivity(on);
+    } });
+  }
+
+  // Only the calendar on screen is drawn again: no jump to the top, and the
+  // Tracker stays on the month it shows.
+  function redrawMarks() {
+    const week = document.querySelector('.week'), cal = document.querySelector('.calendar-section');
+    if (week) week.outerHTML = renderWeekStrip(week.className.replace(/\bweek\b/, '').trim()).trim();
+    if (cal) cal.outerHTML = renderCalendar().trim();
+  }
+
+  // None of a backup's is newer than the restore, whatever the clock of the
+  // phone it came from said: Undo goes by that.
+  function fromBackup(v, now) {
+    const all = cleanActivities(v);
+    all.done.concat(all.own).forEach(x => { x.at = x.at > 0 && x.at < now ? x.at : now; });
+    return all;
+  }
+  // Undo last restore puts back the phone as it was. Activities saved since stay.
+  function keepNewActivities(snap) {
+    if (!('activities' in snap)) return;   // a copy kept before v0.71
+    const taken = Date.parse(snap.takenAt), now = Store.getActivities(), old = cleanActivities(snap.activities);
+    const done = now.done.filter(a => a.at > taken), twin = o => old.own.find(x => x.id !== o.id && x.name.toLowerCase() === o.name.toLowerCase());
+    // One typed again since is the one that was there before, not a second with that name.
+    now.own.forEach(o => { const t = twin(o); if (t) done.forEach(a => { if (a.kind === o.id) { a.kind = t.id; a.name = t.name; } }); });
+    const own = now.own.filter(o => o.at > taken && !twin(o) && !old.own.some(x => x.id === o.id));
+    if (done.length || own.length) snap.activities = { done: old.done.filter(a => !done.some(x => x.id === a.id)).concat(done), own: old.own.concat(own) };
+  }
 
   function calendarPrev() {
     state.calendarMonth--;
@@ -8960,7 +9351,7 @@
   // talks to the network (analytics, a font or script from another site, a
   // sync), this text has to change in the same release. So does the move to
   // a store app (Capacitor): the hosting and storage lines describe the PWA.
-  const LEGAL_UPDATED = 'December 29, 2026';
+  const LEGAL_UPDATED = 'January 1, 2027';
   function openLegal() {
     const item = (h, t) => `<li><b>${h}</b><span>${t}</span></li>`;
     document.getElementById('info-panel-content').innerHTML = `
@@ -8976,7 +9367,7 @@
         </ul>
         <div class="sheet-section-label">Privacy</div>
         <ul class="release-list legal-list">
-          ${item('Your data stays on your device', 'Your workouts, records, calendar, exercise notes, answers to FORGE\u2019s suggestions and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
+          ${item('Your data stays on your device', 'Your workouts, activities, records, calendar, exercise notes, answers to FORGE\u2019s suggestions and settings, including your age and body weight if you enter them, are saved in your browser\u2019s storage on this device. FORGE has no accounts and no server of its own that keeps them.')}
           ${item('Loading the app', 'FORGE\u2019s own files come from GitHub Pages, run by GitHub, which hosts the app. When you\u2019re online, FORGE loads its latest files from there each time it opens. Like any website host, GitHub can see basic details of those requests, such as your IP address. Your workout data is never part of them. The exercise figures load from there too, when you start a workout or open a tip, and stay on this device.')}
           ${item('Demo videos', 'Watch demo video opens YouTube, outside FORGE. YouTube\u2019s own privacy rules apply there.')}
           ${item('Backups', 'Back up data makes a file of your data, and you choose where it goes, for example your files or a message to yourself. FORGE never sends it anywhere by itself. Restore reads only the file you pick.')}
@@ -9446,7 +9837,8 @@
       notes: Store.getNotes(),
       dayOrder: Store.getDayOrder(),
       swaps: Store.getSwaps(),
-      answers: Store.getAnswers()
+      answers: Store.getAnswers(),
+      activities: Store.getActivities()
     };
     // v0.52: anything FORGE couldn't read and set aside goes along, untouched.
     const aside = {};
@@ -9569,6 +9961,8 @@
         if (data.swaps && (Object.keys(data.swaps).length || Object.keys(Store.getSwaps()).length)) parts.push('swapped exercises');
         const some = a => a.offers.length + a.plans.length > 0;
         if (hasAnswers(data) && (some(cleanAnswers(data.answers)) || some(Store.getAnswers()))) parts.push('answers to FORGE\u2019s suggestions');
+        const any = a => a.done.length + a.own.length > 0;
+        if (hasActivities(data) && (any(cleanActivities(data.activities)) || any(Store.getActivities()))) parts.push('activities');
 
         askFirst({
           title: 'Restore from backup?', ok: 'Restore',
@@ -9608,6 +10002,7 @@
     if (data.dayOrder) ok.push(Store.set('dayOrder', data.dayOrder));   // v0.66; an older backup has none, so this phone's stays
     if (data.swaps) ok.push(Store.set('swaps', data.swaps));   // v0.70: the same
     if (hasAnswers(data)) ok.push(Store.set('answers', cleanAnswers(data.answers)));   // v0.70.3: the same; a damaged line is left out
+    if (hasActivities(data)) ok.push(Store.set('activities', fromBackup(data.activities, Date.parse(before.takenAt))));   // v0.71: the same
     if (Store.get('todaySwaps')) Store.remove('todaySwaps');
     if (data.settings) {
       // A backup from before v0.43 has no program or figure: keep this phone's.
@@ -9688,7 +10083,7 @@
     return '';
   }
 
-  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder', 'swaps', 'answers'];
+  const RESTORE_KEYS = ['logs', 'prs', 'settings', 'completedDays', 'notes', 'dayOrder', 'swaps', 'answers', 'activities'];
   // The parts exactly as stored (null where the phone has none).
   function snapshotData() {
     const out = { takenAt: new Date().toISOString() };
@@ -9744,6 +10139,7 @@
             later.forEach(l => (l.exercises || []).forEach(x => since.push(x.id)));
           });
         }
+        keepNewActivities(snap);
         if (!putBack(snap)) { tell('The phone is too full to put everything back', 'Free up some space and try again.'); renderTab('settings'); return; }
         if (since.length) { migrateCompletedDays(); rebuildRecords(since, true); refreshCycle(); }
         Store.remove('preRestore');
@@ -9785,7 +10181,9 @@
     }
 
     if (!todayEntries.length) {
-      tell('Nothing logged today');
+      // v0.71: an activity isn't a workout, and goes from its own day.
+      if (actsOn(today).length) tell('No workout logged today', 'To remove an activity, tap today on the calendar, then Change.');
+      else tell('Nothing logged today');
       return;
     }
 
@@ -9818,7 +10216,7 @@
   function clearData() {
     // Two questions, one after the other, each with its own tap.
     askFirst({
-      title: 'Erase everything and start over?', body: 'This deletes all your workouts, records, exercise notes and settings.', ok: 'Erase everything',
+      title: 'Erase everything and start over?', body: 'This deletes all your workouts, activities, records, exercise notes and settings.', ok: 'Erase everything',
       first: { label: 'Back up first', run: exportData },   // v0.67: saves a backup and erases nothing
       yes: () => askFirst({ title: 'Really?', body: 'This cannot be undone.', ok: 'Yes, delete it all', yes: () => {
         const open = liveWorkout() && state.workoutStartTime;
@@ -9851,6 +10249,7 @@
     confirmStart,
     dismissPanel,
     openDaySheet,
+    openActivity, actPick, actChange, actTyped, actSport, actEffort, actHas, actSave, actRemove, actOwnOpen, actOwnSave, actOwnRemove,
     openKeySheet,
     setWorkoutSize,
     openPickerSheet,

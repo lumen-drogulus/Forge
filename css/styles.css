@@ -2335,3 +2335,46 @@ body.sandbox .header-date { display: none; }
 .swap-set { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: var(--line-w) solid var(--rule); }
 .swap-set > div { min-width: 0; }
 .swap-set .skip-btn { flex-shrink: 0; }
+
+/* ===== ACTIVITIES (v0.71) =====
+   Not a workout, so no day color: the mark is a bare walking figure in the
+   text color, beside the filled check of a workout. */
+.act-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; color: var(--text-primary); }
+.act-mark .ti { width: 20px; height: 20px; margin: 0 -2px; }
+.day-add { font-size: var(--i14); color: var(--text-muted); }   /* a blank day on Home that can be tapped */
+.wk-codes { min-height: 18px; }
+.cal-marks { display: flex; align-items: center; justify-content: center; gap: 1px; margin: 2px -3px auto; }
+.cal-day .cal-marks .day-mark { margin: 0; }
+.acted.worked .day-mark { width: 16px; height: 16px; }   /* side by side in a 38px day */
+.acted.worked .act-mark { width: 15px; }
+.acted.worked .act-mark .ti { width: 18px; height: 18px; }
+.cal-hint { font-size: var(--t13); line-height: 1.35; color: var(--text-secondary); text-wrap: balance; }
+.act-add { margin-top: 14px; }
+.act-change { margin-left: auto; }
+.act-stat .day-stat-name { min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
+.act-stat .day-stat-meta { margin-bottom: 0; line-height: 1.4; }
+.act-note { margin-top: 4px; font-size: var(--t14_5); line-height: 1.4; color: var(--text-soft); overflow-wrap: anywhere; }
+.act-ask { margin: -6px 0 10px; font-size: var(--t15); color: var(--text-secondary); }
+.act-title { overflow-wrap: anywhere; }
+#act-sheet > .rc-back { margin-top: -4px; }
+.act-tile { min-height: 52px; font-size: var(--t16); line-height: 1.2; overflow-wrap: anywhere; }
+.act-tile .ti { font-size: var(--i15); }
+.act-row { margin-bottom: 14px; }
+.act-row > .load-label { display: block; margin-bottom: 5px; }
+.act-row .add-search { margin: 0; }
+.act-boxes { display: flex; gap: 10px; }
+.act-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: var(--t15); color: var(--text-secondary); }
+.act-boxes > .act-box:only-child { flex: 0 1 190px; }
+.act-row .act-num { flex: 1; min-width: 0; width: 0; height: 50px; padding: 0 6px; text-align: center; font-family: var(--font-mono); font-weight: 700; font-size: var(--n22); -moz-appearance: textfield; appearance: textfield; }
+.act-num::placeholder { color: var(--text-faint); }
+.act-num::-webkit-outer-spin-button, .act-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.act-pace { min-height: 21px; margin-top: 5px; font-size: var(--t14_5); line-height: 21px; color: var(--text-primary); }
+.act-set { display: flex; gap: 6px; }
+.act-has { display: flex; flex-wrap: wrap; gap: 6px; }
+.act-row .vib-toggle, .act-has .vib-toggle { width: auto; min-width: 0; padding: 0 12px; letter-spacing: calc(0.5px * var(--track)); }
+.act-set .vib-toggle { flex: 1; }
+:is(.act-set, .act-has) .vib-toggle.on { background: var(--acc-tint); border-color: var(--acc-line); color: var(--acc-ink); }   /* picked has to show at a glance; EZ View has its own */
+.act-sports { margin: -6px 0 14px; }
+.act-free { margin: 0 0 12px; }
+#act-sheet .load-need { margin: 0 0 10px; }
+#act-sheet .release-btn + .action-btn { margin-top: 8px; }

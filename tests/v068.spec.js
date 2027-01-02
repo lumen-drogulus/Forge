@@ -230,7 +230,7 @@ for (const [name, settings, logs, says] of [
 ]) {
   test('Load moved says when it assumed a body weight: ' + name, async ({ page }) => {
     await open(page, { settings, logs });
-    await page.locator('.wk-day.worked, .wk-day[onclick]').first().click();
+    await page.locator('.wk-day.worked').first().click();
     await sheet(page).locator('.day-stat-recap').first().click();
     await expect(sheet(page).locator('.rc-foot')).toContainText('Load moved');
     if (says) await expect(page.locator('#rc-bw-note')).toContainText(says);
