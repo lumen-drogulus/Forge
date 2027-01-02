@@ -39,7 +39,7 @@
     stopwatchStart: 0,
     stopwatchInterval: null,
     stopwatchElapsed: 0,
-    plateCalc: { bar: 45, plates: [], target: null }
+    plateCalc: { bar: 45, ez: false, plates: [], target: null, move: null }
   };
 
   // ===== SANDBOX =====
@@ -1726,7 +1726,12 @@
               ${SMALL_PLATES[wUnit()].map(v => pickBtn(smallestPlate() === v, `FORGE.setSmallestPlate(${v})`, `${v} ${wUnit()}`)).join('')}
             </span>
           </div>
-          <div class="settings-help" id="units-plate-help">${COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), wUnit(), PLATE_SETS[wUnit()].bar, addStep())}</div>`;
+          <div class="settings-help" id="units-plate-help">${COACH_TEXT.plates.help(fmtLoad(2 * smallestPlate()), wUnit(), PLATE_SETS[wUnit()].bar, addStep())}</div>
+          <div class="settings-row">
+            <span class="settings-k">${COACH_TEXT.ez.label}</span>
+            <button class="action-btn vol-test" id="units-ez" onclick="FORGE.openEzBar()"${ezBar() === null ? '' : ` aria-label="${COACH_TEXT.ez.label}, ${fmtLoad(ezBar())} ${wUnit()}. Change"`}>${ezBar() === null ? 'Add weight' : `${fmtLoad(ezBar())} ${wUnit()}`}</button>
+          </div>
+          <div class="settings-help">${COACH_TEXT.ez.help}</div>`;
   }
 
   function setUnits(kind, val) {
@@ -1887,6 +1892,7 @@
   const RELEASES = [
     { id: 'v0.72', items: [
       ['New plate calculator', 'Round plates, with the weight on every one. Tap a plate to take it off both sides.'],
+      ['Your EZ bar', 'Tap EZ bar and type what yours weighs. FORGE remembers it.'],
     ] },
     { id: 'v0.71.1', items: [
       ['Tracker list', 'Your hikes, runs and other activities now show under the calendar too.'],
@@ -2491,16 +2497,34 @@
     }
   }
 
+  // v0.72: one sheet opened from another (the EZ bar's, from the plate calculator).
+  // It gets a history entry of its own, so Back, a swipe and a tap outside close
+  // that one and bring back the one before it, as it was left.
+  let sheetUnder = null;       // the sheet to come back to
+  function showOver(panelId, underId, day) {
+    sheetUnder = { id: underId, day: day };
+    try { history.pushState({ forgePanel: true }, ''); } catch (e) {}
+    closeSheet(underId);
+    showPanel(panelId, day);
+  }
+  function backUnder() {
+    const u = sheetUnder;
+    sheetUnder = null;
+    closeSheet('info-panel');
+    showPanel(u.id, u.day);
+  }
+  function closeSheet(panelId) {
+    const p = document.getElementById(panelId);
+    if (!p) return;
+    p.classList.remove('open');
+    p.setAttribute('inert', '');
+    settleSheet(p);            // from where a swipe left it, it slides the rest of the way out
+  }
+
   let sheetGone = null;   // v0.71: what to say once the sheet has closed
   function hidePanels() {
-    const info = document.getElementById('info-panel');
-    const plate = document.getElementById('plate-panel');
-    [info, plate].forEach(p => {
-      if (!p) return;
-      p.classList.remove('open');
-      p.setAttribute('inert', '');
-      settleSheet(p);          // from where a swipe left it, it slides the rest of the way out
-    });
+    sheetUnder = null;
+    ['info-panel', 'plate-panel'].forEach(closeSheet);
     const bd = document.getElementById('info-backdrop');
     if (bd) bd.classList.remove('open');
     if (window.ForgeFigures) window.ForgeFigures.stopAll();
@@ -2601,6 +2625,7 @@
   window.addEventListener('popstate', function() {
     askAnswer(false);          // a question over the sheet goes with it, as a No
     panelLeaving = 0;
+    if (sheetUnder) { backUnder(); return; }
     if (panelPushed) {
       panelPushed = false;
       hidePanels();
@@ -4723,8 +4748,9 @@
     if (kind === 'up') {
       const T = COACH_TEXT.up;
       let note = '';
-      if (isBarbell(ex)) {
-        const per = (Math.round(shownW(s.to) * 100) / 100 - PLATE_SETS[wUnit()].bar) / 2;
+      const bar = loadGrid(ex, shownW(prog.work)).base;   // 0 where the bar's weight isn't known, or that bar isn't the one in use
+      if (bar) {
+        const per = (Math.round(shownW(s.to) * 100) / 100 - bar) / 2;
         if (per > 0) note = T.barNote(to, String(Math.round(per * 100) / 100), wUnit());
       }
       body = s.bwStrength ? `
@@ -7096,13 +7122,34 @@
   const PLATE_MOVES = new Set(['ez-skull-crusher', 'ez-reverse-curl', 'preacher-curl', 'leg-press', 'leg-press-calf-raise', 'hack-squat',
     'hip-thrust', 'tbar-row', 'seated-calf-raise', 'machine-chest-press', 'machine-shoulder-press']);
   function loadsPlates(ex) { return isBarbell(ex) || PLATE_MOVES.has(ex.id); }
+  // ----- The EZ bar's own weight (v0.72) -----
+  // EZ bars weigh anywhere from about 10 to 35 lb, so FORGE asks and never offers
+  // a number. Kept as typed, with its unit ({ w: 21, unit: 'lb' }): the other unit
+  // is worked out from that each time, so switching back and forth can't drift.
+  const EZ_LIMITS = { lb: [5, 60], kg: [2.5, 27] };
+  function usesEzBar(ex) {
+    const m = ex && typeof MOVES !== 'undefined' ? MOVES[ex.id] : null;
+    return !!(m && Array.isArray(m.equip) && m.equip.indexOf('ez-bar') >= 0);
+  }
+  // In the shown unit, or null where none is saved.
+  function ezBar() {
+    const b = Store.getSettings().ezBar;
+    const lim = b && EZ_LIMITS[b.unit], w = b && Number(b.w);
+    if (!lim || !(w >= lim[0] && w <= lim[1])) return null;
+    return b.unit === wUnit() ? w : Math.round((isKg() ? w / LB_PER_KG : w * LB_PER_KG) * 10) / 10;
+  }
   // The grid a move loads on, in the shown unit: base + k * step. v: the weight
   // it is on now. v0.69.3: a barbell move under the bar's own weight is on a
   // lighter or a fixed bar, and moves 5 lb (2.5 kg) like everything else. It
   // used to go straight to the bar, so a 20 lb wrist curl was told to try 45.
+  // v0.72: an EZ bar move goes by the weight saved for that bar, but only from a
+  // weight that bar can make. EZ bars with fixed weights and preacher machines go
+  // up 5 lb (2.5 kg) as before.
   function loadGrid(ex, v) {
-    const bar = PLATE_SETS[wUnit()].bar;
-    if (isBarbell(ex) && !(v < bar - 1e-9)) return { base: bar, step: 2 * smallestPlate() };
+    const bar = PLATE_SETS[wUnit()].bar, pair = 2 * smallestPlate();
+    if (isBarbell(ex) && !(v < bar - 1e-9)) return { base: bar, step: pair };
+    const ez = usesEzBar(ex) ? ezBar() : null;
+    if (ez !== null && v > ez - 0.05 && Math.abs(ez + Math.round((v - ez) / pair) * pair - v) < 0.051) return { base: ez, step: pair };
     return { base: 0, step: isKg() ? PROGRESSION.stepKg : PROGRESSION.stepLb };
   }
   const r2 = v => Math.round(v * 100) / 100;
@@ -7119,8 +7166,9 @@
     return k >= 0 && to > 0 && to < v - 1e-9 ? to : null;
   }
   // The loadable weight at or below v, for a worked-out start (never under the bar).
-  function loadFloor(ex, v) {
-    const g = loadGrid(ex);   // under the bar isn't asked about here, so no weight is passed
+  // from: the weight it was worked out from, which says if an EZ bar was loaded.
+  function loadFloor(ex, v, from) {
+    const g = loadGrid(ex, isBarbell(ex) ? undefined : from);   // under a barbell's own weight isn't asked about here
     const k = Math.floor((v - g.base) / g.step + 1e-9);
     if (k < 0) return Math.round(v * 2) / 2;   // under the bar: never rounds up (v0.55, Neon review)
     const to = r2(g.base + k * g.step);
@@ -7355,7 +7403,7 @@
       // day asks for several sets. So more reps than last time open 10% under it:
       // 225 x 5 going to 10-12 opens on 175, not 195. Fewer reps are left alone.
       const room = range.lo > s.best ? PROGRESSION.moreReps : 1;
-      if (!bwLoad && !added && top > 0) plan.weight = storedW(loadFloor(ex, shown(top) * room * e(s.best) / e(range.lo)));
+      if (!bwLoad && !added && top > 0) plan.weight = storedW(loadFloor(ex, shown(top) * room * e(s.best) / e(range.lo), shown(top)));
       plan.note = bwLoad || added ? `New rep range: starting at ${range.lo}`
         : `New rep range: worked out from ${fmtLoad(shown(top))} ${unit} \u00d7 ${s.best} last time`;
       return plan;
@@ -9032,14 +9080,18 @@
   // v0.55: the plates on offer stop at the smallest plate in Settings (5 lb
   // or 2.5 kg unless changed), so the calculator and the suggested weights
   // agree. 2.5 lb plates show only when that's picked.
+  // v0.72: 'ez' is the EZ bar's own button, so nobody takes the 35 lb (15 kg) bar
+  // for it: that is a lighter straight bar. 10 is a loadable dumbbell's handle.
+  // With an EZ bar of that same weight the plain button (light) goes: two buttons
+  // would do one thing.
   const PLATE_SETS = {
-    lb: { sizes: [45, 35, 25, 15, 10, 5, 2.5], bars: [45, 35, 10], bar: 45 },
-    kg: { sizes: [25, 20, 15, 10, 5, 2.5, 1.25], bars: [20, 15, 10], bar: 20 }
+    lb: { sizes: [45, 35, 25, 15, 10, 5, 2.5], bars: [45, 35, 'ez', 10], bar: 45, light: 35 },
+    kg: { sizes: [25, 20, 15, 10, 5, 2.5, 1.25], bars: [20, 15, 'ez', 10], bar: 20, light: 15 }
   };
   function plateSet() {
     const all = PLATE_SETS[wUnit()];
     const min = smallestPlate();
-    return Object.assign({}, all, { sizes: all.sizes.filter(p => p >= min - 1e-9) });
+    return Object.assign({}, all, { sizes: all.sizes.filter(p => p >= min - 1e-9), bars: all.bars.filter(b => b !== all.light || b !== ezBar()) });
   }
 
   // Opens loaded to the number in the weight box (v0.36), which is last time's
@@ -9048,12 +9100,20 @@
   function openPlateCalc() {
     const input = document.getElementById('weight-input');
     const target = input ? parseFloat(input.value) : NaN;
-    const ps = plateSet();
-    // A bar from the other unit (the units were switched) starts over.
-    if (state.plateCalc.bar !== 0 && ps.bars.indexOf(state.plateCalc.bar) === -1) {
-      state.plateCalc.bar = ps.bar;
-      state.plateCalc.plates = [];
+    const ps = plateSet(), pc = state.plateCalc, ez = ezBar();
+    const ex = activeExercises()[state.currentExerciseIndex], move = ex ? ex.id : null;
+    // v0.72: an EZ bar move opens with the EZ bar on once its weight is saved, and
+    // the next move doesn't inherit it. Within a move, the bar you picked stays.
+    if (move !== pc.move) {
+      if (ez !== null && usesEzBar(ex)) pc.ez = true;
+      else if (pc.ez) { pc.ez = false; pc.bar = ps.bar; }
+      pc.move = move;
     }
+    // A bar from the other unit (the units were switched) starts over.
+    const bar = pc.ez ? ez === null ? ps.bar : ez : pc.bar === 0 || PLATE_SETS[wUnit()].bars.indexOf(pc.bar) >= 0 ? pc.bar : ps.bar;
+    if (ez === null) pc.ez = false;
+    if (bar === ez && ps.bars.indexOf(ez) < 0) pc.ez = true;   // the plain 35 was on and its button is gone: same load, on the EZ bar
+    if (bar !== pc.bar) { pc.bar = bar; pc.plates = []; }
     if (state.plateCalc.plates.some(p => ps.sizes.indexOf(p) === -1)) state.plateCalc.plates = [];
     state.plateCalc.target = target > 0 ? target : null;
     if (state.plateCalc.target) solvePlates();
@@ -9061,40 +9121,32 @@
     showPanel('plate-panel');
   }
 
-  // v0.55 (Neon review): an exact load first, fewest plates, heaviest
-  // first. Greedy alone missed some once small plates could be left out
-  // (30 a side with no 5s is 15 + 15, not 25 + nothing). Otherwise the
-  // closest load below, as before.
-  function solvePlates() {
-    const pc = state.plateCalc;
-    const sizes = plateSet().sizes;
-    const left = (pc.target - pc.bar) / 2;
-    const exact = exactPlates(left, sizes);
-    if (exact) { pc.plates = exact; return; }
-    let rest = left;
-    const plates = [];
-    for (const p of sizes) {
-      while (rest >= p - 1e-9) { plates.push(p); rest -= p; }
-    }
-    pc.plates = plates;
-  }
-  // Plates (heaviest first) that make exactly perSide, fewest of them; null if none.
-  function exactPlates(perSide, sizes) {
-    const n = Math.round(perSide * 100);
-    if (!(n > 0) || Math.abs(n - perSide * 100) > 1e-6 || n > 100000) return null;
-    const units = sizes.map(p => Math.round(p * 100));
+  // v0.55 (Neon review): an exact load first, fewest plates, heaviest first. Greedy
+  // alone missed some once small plates could be left out (30 a side with no 5s is
+  // 15 + 15, not 25 + nothing). v0.72: the closest load below and the one above are
+  // worked out the same way, since a bar that weighs 21 misses most round numbers.
+  // want: what one side should carry. Gives the plates at or under it (heaviest
+  // first) and the smallest load over it.
+  function sideLoads(want) {
+    const U = 1.25, sizes = plateSet().sizes, units = sizes.map(p => Math.round(p / U));
+    const k = Math.max(0, Math.floor(Math.min(want, 1000) / U + 1e-6)), n = k + units[0];   // a typo like 99999 stops at 1000 a side
     const best = new Array(n + 1).fill(Infinity), pick = new Array(n + 1).fill(-1);
     best[0] = 0;
     for (let a = 1; a <= n; a++) {
-      for (let i = 0; i < units.length; i++) {
-        const u = units[i];
+      units.forEach((u, i) => {
         if (u <= a && best[a - u] + 1 < best[a]) { best[a] = best[a - u] + 1; pick[a] = i; }
-      }
+      });
     }
-    if (!isFinite(best[n])) return null;
-    const out = [];
-    for (let a = n; a > 0; a -= units[pick[a]]) out.push(sizes[pick[a]]);
-    return out.sort((x, y) => y - x);
+    let down = k, up = k + 1;
+    while (!isFinite(best[down])) down--;
+    while (!isFinite(best[up])) up++;
+    const plates = [];
+    for (let a = down; a > 0; a -= units[pick[a]]) plates.push(sizes[pick[a]]);
+    return { plates: plates.sort((x, y) => y - x), up: up * U };
+  }
+  function solvePlates() {
+    const pc = state.plateCalc;
+    pc.plates = sideLoads((pc.target - pc.bar) / 2).plates;
   }
 
   // The line under the bar when the plates can't hit the weight box exactly.
@@ -9102,9 +9154,7 @@
     if (!pc.target || Math.abs(total - pc.target) < 1e-9) return '';
     const t = fmtLoad(pc.target);
     if (pc.target < pc.bar) return `${t} ${unit} is lighter than the bar`;
-    const sizes = plateSet().sizes;
-    const step = sizes[sizes.length - 1] * 2;
-    return `No exact match for ${t} ${unit}. Closest: ${fmtLoad(total)} or ${fmtLoad(total + step)}`;
+    return `No exact match for ${t} ${unit}. Closest: ${fmtLoad(total)} or ${fmtLoad(pc.bar + sideLoads((pc.target - pc.bar) / 2).up * 2)}`;
   }
 
   function closePlateCalc() {
@@ -9217,6 +9267,7 @@
 
   function renderPlateCalc() {
     const pc = state.plateCalc;
+    if (pc.ez && ezBar() !== null) pc.bar = ezBar();   // saved again in another window
     const perSide = Math.round(pc.plates.reduce((s, p) => s + p, 0) * 100) / 100;
     const total = Math.round((pc.bar + perSide * 2) * 100) / 100;
     const day = activeDay();
@@ -9225,27 +9276,32 @@
 
     const content = document.getElementById('plate-panel-content');
     if (!content) return;
-    const ps = plateSet(), all = PLATE_SETS[wUnit()].sizes;
+    const ps = plateSet(), all = PLATE_SETS[wUnit()].sizes, ez = ezBar();
+    const barBtn = b => b === 'ez'
+      ? `<button class="bw-btn ${pc.ez ? 'active' : ''} ${typeClass}" id="plate-ez" onclick="FORGE.plateEz()">${ez === null ? 'EZ bar' : `EZ ${fmtLoad(ez)} ${wUnit()}`}</button>`
+      : `<button class="bw-btn ${!pc.ez && pc.bar === b ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(${b})">${b ? `${b} ${wUnit()}` : 'No bar'}</button>`;
     const before = content.querySelector('.pa-move');
     const was = before && document.getElementById('plate-panel').classList.contains('open') ? platesAt(before) : null;
     const refocus = plateFocus(content);
     content.className = typeClass;   // plate calculator takes the day's accent
     content.innerHTML = `
-      <div class="info-panel-title">Plate Calculator</div>
+      <div class="plate-head">
+        <div class="info-panel-title">Plate Calculator</div>
+        <button class="plate-clear" id="plate-clear" onclick="FORGE.plateClear()">Clear</button>
+      </div>
       <div class="plate-total font-mono">${total} <span class="plate-total-unit">${state.weightUnit}</span></div>
-      <div class="plate-per-side">${perSide} ${state.weightUnit} per side · ${pc.bar} ${state.weightUnit} bar</div>
+      <div class="plate-per-side">${perSide} ${state.weightUnit} per side · ${pc.bar} ${state.weightUnit} ${pc.ez ? 'EZ ' : ''}bar</div>
       ${plateArt(pc.plates, pc.bar, all)}
       ${miss ? `<div class="plate-hint plate-miss">${miss}</div>` : `<div class="plate-hint">${pc.plates.length > 0 ? 'Tap a plate to remove it from both sides' : 'Tap a weight below to load the bar'}</div>`}
       <div class="plate-btn-row${ps.sizes.length > 6 ? ' kg7' : ''}">
         ${ps.sizes.map(p => `<button class="plate-btn ${typeClass}${p === all[0] ? ' top' : ''}" onclick="FORGE.plateAdd(${p})">${p}</button>`).join('')}
       </div>
-      <div class="plate-bar-row">
-        <span class="plate-bar-label">Bar</span>
-        ${ps.bars.map(b => `<button class="bw-btn ${pc.bar === b ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(${b})">${b} ${wUnit()}</button>`).join('')}
-        <button class="bw-btn ${pc.bar === 0 ? 'active' : ''} ${typeClass}" onclick="FORGE.plateBar(0)">No bar</button>
-        <button class="bw-btn" style="color:var(--red-ink);" onclick="FORGE.plateClear()">Clear</button>
+      <div class="plate-bar-row" role="group" aria-label="Bar">
+        <span class="plate-bar-label" aria-hidden="true">Bar</span>
+        ${ps.bars.concat(0).map(barBtn).join('')}
       </div>
-      <button class="save-set-btn ${typeClass}" style="margin-top:14px;" onclick="FORGE.plateApply()">Use ${total} ${state.weightUnit}</button>
+      <div class="plate-ez-row">${pc.ez ? `<button class="plate-ez-change" id="plate-ez-change" onclick="FORGE.openEzBar(true)">Change EZ bar weight</button>` : ''}</div>
+      <button class="save-set-btn ${typeClass}" onclick="FORGE.plateApply()">Use ${total} ${state.weightUnit}</button>
     `;
     slidePlates(content, was);
     refocus();
@@ -9266,10 +9322,70 @@
   }
 
   // Switching bars re-solves for the same weight while it's still the target.
-  function plateBar(w) {
+  function plateBar(w, ez) {
     state.plateCalc.bar = w;
+    state.plateCalc.ez = ez === true;
     if (state.plateCalc.target) solvePlates();
     renderPlateCalc();
+  }
+
+  // The EZ bar's button: asks what the bar weighs the first time, picks it after that.
+  function plateEz() {
+    if (ezBar() === null) openEzBar(true);
+    else plateBar(ezBar(), true);
+  }
+
+  // The sheet that asks. fromPlates: it comes up over the calculator, and closing it
+  // any way but Save leaves the bar, the plates and the total as they were.
+  function openEzBar(fromPlates) {
+    const T = COACH_TEXT.ez, ez = ezBar(), over = fromPlates === true;
+    document.getElementById('info-panel-content').innerHTML = `
+      <div class="info-panel-title">EZ bar</div>
+      ${ezBarArt(T.picture)}
+      <div class="sheet-note ez-what">${T.what(isKg() ? '5 to 16\u00a0kg' : '10 to 35\u00a0lb')}</div>
+      <div class="sheet-note ez-how">${T.how}</div>
+      <div class="ez-ask">
+        <label class="load-label" for="ez-input">${T.ask}</label>
+        <div class="act-row ez-box"><input class="add-search act-num" id="ez-input" type="number" inputmode="decimal" enterkeyhint="done" autocomplete="off" step="any" aria-describedby="ez-need"><span>${wUnit()}</span></div>
+        <div class="load-need" id="ez-need" role="alert"></div>
+        <div class="ez-btns">
+          <button class="action-btn" id="ez-cancel" onclick="FORGE.dismissPanel()">Cancel</button>
+          <button class="release-btn" id="ez-save" onclick="FORGE.saveEzBar()">Save <i class="ti ti-check"></i></button>
+        </div>
+      </div>`;
+    const box = document.getElementById('ez-input');
+    box.value = ez === null ? '' : fmtLoad(ez);
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveEzBar(); } });
+    if (over) showOver('info-panel', 'plate-panel', activeDay()); else showPanel('info-panel');
+  }
+  function saveEzBar() {
+    const box = document.getElementById('ez-input'), need = document.getElementById('ez-need');
+    if (!box || Date.now() - panelLeaving < 500) return;   // a second tap while it closes
+    const u = wUnit(), lim = EZ_LIMITS[u], was = ezBar();
+    const w = Math.round(parseFloat(boxText(box)) * 10) / 10;   // one decimal, as shown
+    // The number already shown is fine as it is: nothing is written, or rounding for
+    // the other unit would move it, and 5 lb is 2.3 kg, just under the kilo limit.
+    if (w !== was && !(w >= lim[0] && w <= lim[1])) { need.textContent = COACH_TEXT.ez.need(lim[0], lim[1], u); box.focus(); return; }
+    if (w !== was) {
+      const settings = Store.getSettings();
+      settings.ezBar = { w: w, unit: u };
+      if (!Store.saveSettings(settings)) { need.textContent = 'Not saved. This phone\u2019s storage is full. Free up some space, then tap Save again.'; return; }
+    }
+    box.blur();
+    if (sheetUnder) plateBar(w, true);   // picked, as the tap asked
+    else if (state.currentTab === 'settings') redrawSettingsInPlace();
+    dismissPanel();
+  }
+  // An EZ bar from the front, empty: a sleeve at each end and the zigzag between
+  // them (two bends up, two down, a short straight in the middle). Drawn to a real
+  // one's proportions: 54 inches long, 31 between the sleeves.
+  function ezBarArt(label) {
+    const grip = 'M73 27H77C87 27 92 14 104 14S118 38 130 38C141 38 143 27 153 27H187C197 27 199 38 210 38C222 38 224 14 236 14S253 27 263 27H267';
+    const sleeve = x => `<rect x="${x}" y="20.5" width="64" height="13" rx="1.5" class="pa-steel"/><rect x="${x}" y="20.5" width="64" height="13" rx="1.5" fill="url(#ez-tube)" class="pa-shine"/>`;
+    const collar = x => `<rect x="${x}" y="16" width="7" height="22" rx="1.5" class="pa-steel"/><rect x="${x}" y="16" width="7" height="22" rx="1.5" fill="url(#ez-tube)" class="pa-shine"/>`;
+    return `<svg class="ez-art" viewBox="0 0 340 54" role="img" aria-label="${label}"><defs><linearGradient id="ez-tube" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".2" stop-color="#fff" stop-opacity=".42"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".62" stop-color="#000" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient></defs>
+      <path d="${grip}" class="ez-rim"/><path d="${grip}" class="ez-grip"/><path d="${grip}" class="ez-knurl"/><path d="${grip}" class="ez-light" transform="translate(0 -1.8)"/>
+      ${sleeve(3)}${sleeve(273)}${collar(67)}${collar(266)}</svg>`;
   }
 
   function plateClear() {
@@ -9280,7 +9396,7 @@
 
   function plateApply() {
     const pc = state.plateCalc;
-    const total = pc.bar + pc.plates.reduce((s, p) => s + p, 0) * 2;
+    const total = r2(pc.bar + pc.plates.reduce((s, p) => s + p, 0) * 2);   // 9.5 kg and its plates can add up to 29.500000000000004
     const input = document.getElementById('weight-input');
     if (input) input.value = total;
     updatePairTotal();
@@ -10164,7 +10280,7 @@
       // v0.51: one without body weight or units keeps this phone's. A 180 lb
       // default nobody typed is no body weight (v0.67.1).
       keepBodyWeight(data.settings, bwGiven(data.settings) || bwGiven(mine));
-      ['weightUnit', 'distUnit', 'age', 'smallestPlate', 'restPreset'].forEach(k => {   // v0.55: age and smallest plate too; v0.59: rest preset
+      ['weightUnit', 'distUnit', 'age', 'smallestPlate', 'restPreset', 'ezBar'].forEach(k => {   // v0.55: age and smallest plate too; v0.59: rest preset; v0.72: EZ bar
         if (data.settings[k] === undefined && mine[k] !== undefined) data.settings[k] = mine[k];
       });
       ok.push(Store.saveSettings(data.settings));
@@ -10476,6 +10592,7 @@
     plateBar,
     plateClear,
     plateApply,
+    plateEz, openEzBar, saveEzBar,
     updatePairTotal,
     exitSandbox, sandboxNewUser, setTheme, setRestPreset, cancelSettings, pickAngle,
     setView, viewSlide, viewSlid, quizView, quizAnswer, quizBack, quizFinish, quizSkip, quizCancel, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, pickProgramDays, startProgramDays, retakeQuiz, setFigure, setUnits
