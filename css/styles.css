@@ -2214,13 +2214,14 @@ body.sandbox .header-date { display: none; }
 }
 
 /* Save set is locked to the bottom of the workout screen, in both views. Everything above it scrolls when it has to.
+   On an added set too, where Cancel extra set comes up under it at the end of the page (v0.73.1).
    Only while there is a set to save: Next exercise and Update set stay where they are, because Add a set would
    otherwise land right under a thumb that taps Save twice. */
 @media (min-height:501px){
 .main-wrap:has(.exercise-header){margin-bottom:8px}
 .main:has(.exercise-header){display:flex;flex-direction:column;padding-bottom:0}
 .main:has(.exercise-header)>*{flex-shrink:0}
-.main:has(.exercise-header)>.save-set-btn:last-child{position:sticky;bottom:0;z-index:2;margin-top:auto}
+.main:has(.exercise-header)>.save-set-btn:is(:last-child,:has(+ .cancel-set-btn)){position:sticky;bottom:0;z-index:2;margin-top:auto}
 .main-wrap:has(.main .order-bar){margin-bottom:8px}
 .main:has(.order-bar){padding-bottom:0}   /* Done in Change order sits where Save set does */
 }
@@ -2471,7 +2472,7 @@ body:has(#pr-overlay.active) .tour { visibility: hidden; }   /* the celebration 
 .tour-ring, .tour-mark { scroll-margin: 10px; }
 /* What the strip is talking about, with nothing to tap on it: a steady line (v0.73.1). */
 .nav-item.tour-ring::after { inset: -3px; }   /* the tabs end where a small screen does */
-.load-block.tour-mark, .rest-timer.tour-mark { scroll-margin-bottom: 72px; }   /* clear of the pinned Save set */
+.load-block.tour-mark, .rest-timer.tour-mark, .set-indicators.tour-mark { scroll-margin-bottom: 72px; }   /* clear of the pinned Save set */
 .tour-mark { outline: 2px solid var(--amber-line); outline-offset: 3px; }
 .tour-note { margin: 12px 0 0; text-align: center; font-size: var(--t14); color: var(--text-secondary); }
 .tour-look { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }

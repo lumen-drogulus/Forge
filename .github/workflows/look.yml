@@ -1,0 +1,38 @@
+name: Look at the tour (temporary, never merged)
+on:
+  push:
+    branches: [claude/tutorial-b8wsbv]
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install && npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright test --shard=${{ matrix.part }}/4 --retries=0 --reporter=list || echo "SOFT-FAIL"
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    strategy: { fail-fast: false, matrix: { w: [390, 360, 320] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install && npx playwright install --with-deps --only-shell chromium
+      - run: (node tests/server.js & sleep 1; W=${{ matrix.w }} timeout 540 node .github/look/shots.js) || echo "SOFT-FAIL"
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy: { fail-fast: false, matrix: { v: [live, new] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install && npx playwright install --with-deps --only-shell chromium
+      - run: |
+          cp .github/look/save.js /tmp/save.js; if [ ${{ matrix.v }} = live ]; then git checkout -q 97361d6 -- js css index.html sw.js tests; fi
+          cp /tmp/save.js ./save.js; (node tests/server.js & sleep 1; B=http://localhost:4173 V=${{ matrix.v }} timeout 960 node save.js) || echo "SOFT-FAIL"

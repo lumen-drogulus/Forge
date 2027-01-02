@@ -57,7 +57,7 @@ async function walk(page) {
   await expect(say(page)).toContainText('We pick your workout');
   await mark(page, '.day-picker-btn');
   await next(page);
-  await expect(say(page)).toContainText('Past days open');
+  await expect(say(page)).toContainText('Tap a past day');
   await mark(page, '.week-strip');
   await next(page);
   await ring(page, '#home-dock .start-btn');
@@ -526,7 +526,7 @@ test('Next while a sheet is still sliding out', async ({ page }) => {
   await mark(page, '.load-block');
 });
 
-for (const [words, ringed] of [['Past days open', '#tour-next'], ['Tap Trend', '.stat-tap'], ['Tap List', '.back-btn'], ['Tap PRs', '.nav-item[data-tab="prs"]'], ['back up', '#tour-next']]) {
+for (const [words, ringed] of [['Tap a past day', '#tour-next'], ['Tap Trend', '.stat-tap'], ['Tap List', '.back-btn'], ['Tap PRs', '.nav-item[data-tab="prs"]'], ['back up', '#tour-next']]) {
   test(`a reload at "${words}" picks the tour up there`, async ({ page }) => {
     await open(page);
     await page.locator('#offer-yes').click();
@@ -826,6 +826,32 @@ for (const view of ['classic', 'ez']) {
     await look('PRs');
     await to(page, 'Tap Settings');
     await look('Settings');
+  });
+}
+
+// The button the line isn't about: with two rows in the strip, Save set on an added
+// set hung half behind the tabs (v0.73.1, found in the pictures).
+for (const view of ['classic', 'ez']) for (const size of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }]) {
+  test(`${view} at ${size.width} x ${size.height}: Save set is whole at every line of the tour (browser)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, { settings: { view } });
+    await page.locator('#offer-yes').click();
+    await begun(page);
+    const bad = [];
+    for (let i = 0; i < 40 && !(await page.locator('#turn-overlay').count()); i++) {
+      await page.waitForTimeout(500);
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('#main-content > .save-set-btn');
+        if (!b || !/Save set/.test(b.textContent)) return '';
+        const q = b.getBoundingClientRect(), top = document.getElementById('tour').getBoundingClientRect().bottom, end = document.getElementById('bottom-nav').getBoundingClientRect().top;
+        return q.top >= top && q.bottom <= end + 1 ? 'ok' : `${document.getElementById('tour-say').textContent}: ${Math.round(q.top)} to ${Math.round(q.bottom)}, tabs at ${Math.round(end)}`;
+      });
+      if (r && r !== 'ok') bad.push(r);
+      // Add a set is the tap that matters here; the rest goes by Next.
+      const add = page.locator('.add-set-btn.tour-ring');
+      if (await add.count()) { await add.click(); await page.waitForTimeout(400); } else await next(page);
+    }
+    expect(bad).toEqual([]);
   });
 }
 

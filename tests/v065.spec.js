@@ -290,6 +290,16 @@ for (const v of ['classic', 'ez']) {
     for (let i = 0; i < 4; i++) { await save.click(); await page.evaluate(() => document.getElementById('pr-overlay').classList.remove('active')); await page.waitForTimeout(700); }
     const add = await page.locator('.add-set-btn').boundingBox();
     expect(add.y + add.height).toBeLessThan(was.y);
+    // v0.73.1: an added set is a set to save like any other. Cancel extra set under it used to unlock
+    // the button, which then hung half behind the tabs on a phone too short for the page.
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.locator('.add-set-btn').click();
+    await expect(page.locator('.cancel-set-btn')).toHaveCount(1);
+    await page.evaluate(() => { document.getElementById('main-content').scrollTop = 0; });
+    const low = await gap();
+    expect(low).toBeGreaterThanOrEqual(0); expect(low).toBeLessThan(20);
+    await page.evaluate(() => { const m = document.getElementById('main-content'); m.scrollTop = m.scrollHeight; });
+    expect(await page.evaluate(() => { const c = document.querySelector('.cancel-set-btn').getBoundingClientRect(), s = document.querySelector('#main-content > .save-set-btn').getBoundingClientRect(); return [c.top >= s.bottom, c.bottom <= document.getElementById('bottom-nav').getBoundingClientRect().top + 1, s.top > 0]; })).toEqual([true, true, true]);
   });
 }
 

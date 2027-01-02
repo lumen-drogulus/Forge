@@ -5074,7 +5074,7 @@
           <span class="save-sub">${state.editingSetIndex !== null ? `SET ${state.editingSetIndex + 1}` : `${currentSet + 1} / ${numSets}`}</span>
         </button>
         ${state.editingSetIndex !== null ? `<div class="edit-row"><button class="skip-btn" onclick="FORGE.cancelEdit()">Cancel edit</button><button class="skip-btn delete-set-btn" id="delete-set" onclick="FORGE.deleteSet()"><i class="ti ti-trash"></i> Delete set</button></div>` : ''}
-        ${openExtra && state.editingSetIndex === null ? `<button class="skip-btn add-set-btn" onclick="FORGE.cancelExtraSet()">Cancel extra set</button>` : ''}
+        ${openExtra && state.editingSetIndex === null ? `<button class="skip-btn add-set-btn cancel-set-btn" onclick="FORGE.cancelExtraSet()">Cancel extra set</button>` : ''}
       `}
     `;
     // v0.55: a step up or a deload to offer, once per move per workout, before the first set.

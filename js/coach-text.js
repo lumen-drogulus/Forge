@@ -24,7 +24,7 @@ const COACH_TEXT = {
     where: (n, of) => `Sample \u00b7 ${n} of ${of}`,
     next: 'Next', leave: 'Leave the tour',
     home: 'We pick your workout. Change workout has the rest. Tap Next.',
-    week: 'Past days open, to look back or to add a hike. Tap Next.',
+    week: 'Tap a past day to look back or add a hike.',
     start: 'Now start today\u2019s. Tap Start workout.',
     startSize: 'Short on time? Pick Light. Then tap Start.',
     lost: 'Look around all you like. Next picks the tour back up.',
