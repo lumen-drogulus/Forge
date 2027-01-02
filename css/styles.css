@@ -2421,17 +2421,20 @@ body.sandbox .header-date { display: none; }
 .stat-value.wraps .nowrap { display: block; }   /* "180 lb" over "40 yd" */
 
 /* ===== ACTIVITIES (v0.71) =====
-   Not a workout, so no day color: the mark is a bare walking figure in the
+   Not a workout, so no day color: the mark is a bare icon in the
    text color, beside the filled check of a workout. */
 .act-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; color: var(--text-primary); }
 .act-mark .ti { width: 20px; height: 20px; margin: 0 -2px; }
+/* +2: more than a day has room for. */
+.act-more { font-family: var(--font-mono); font-size: var(--t12); font-weight: 700; line-height: 18px; letter-spacing: -1px; color: var(--text-primary); }
 .day-add { font-size: var(--i14); color: var(--text-muted); }   /* a blank day on Home that can be tapped */
 .wk-codes { min-height: 18px; }
+.acted .wk-codes { gap: 1px; }
 .cal-marks { display: flex; align-items: center; justify-content: center; gap: 1px; margin: 2px -3px auto; }
 .cal-day .cal-marks .day-mark { margin: 0; }
-.acted.worked .day-mark { width: 16px; height: 16px; }   /* side by side in a 38px day */
-.acted.worked .act-mark { width: 15px; }
-.acted.worked .act-mark .ti { width: 18px; height: 18px; }
+.acted .day-mark { width: 16px; height: 16px; }   /* side by side in a 38px day */
+.acted .act-mark:not(:only-child) { width: 16px; }
+.acted .act-mark:not(:only-child) .ti { width: 17px; height: 17px; margin: 0 -1px; }
 .cal-hint { font-size: var(--t13); line-height: 1.35; color: var(--text-secondary); text-wrap: balance; }
 .act-add { margin-top: 14px; }
 .act-change { margin-left: auto; }
@@ -2447,7 +2450,9 @@ body.sandbox .header-date { display: none; }
 .act-title { overflow-wrap: anywhere; }
 #act-sheet > .rc-back { margin-top: -4px; }
 .act-tile { min-height: 52px; font-size: var(--t16); line-height: 1.2; overflow-wrap: anywhere; }
-.act-tile .ti { font-size: var(--i15); }
+.act-tile { display: flex; align-items: center; gap: 9px; }
+.act-tile .ti { width: 20px; height: 20px; }
+@media (max-width: 345px) { .act-more { font-weight: 500; letter-spacing: -1.5px; } .act-tile { gap: 7px; padding: 8px; } .act-tile .ti { width: 18px; height: 18px; } }   /* "Something" stays in one piece */
 .act-row { margin-bottom: 14px; }
 .act-row > .load-label { display: block; margin-bottom: 5px; }
 .act-row .add-search { margin: 0; }
