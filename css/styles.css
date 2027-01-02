@@ -2181,6 +2181,10 @@ body.sandbox .header-date { display: none; }
 .legal .legal-list { margin-bottom: 6px; }
 .legal .legal-list b { font-size: var(--d15); }
 .legal .legal-list span { font-size: var(--t14); }
+/* Changing phones (store app): the button reads like the same one in Settings, and the last part gets air */
+#moving-sheet .start-btn { justify-content: center; gap: 12px; }
+#moving-sheet .settings-help { margin-top: 10px; }
+#moving-sheet .settings-row { margin-top: 12px; }
 
 
 /* v0.56.1: Cancel sits under Save */
@@ -2240,6 +2244,11 @@ body.sandbox .header-date { display: none; }
   scroll-snap-align: center; border-radius: 12px; border: var(--box-w) solid var(--border-light);
 }
 #view-pick .action-btn, #theme-pick .action-btn, #fig-pick .action-btn { flex: 1; }
+
+/* Store app only: "I already use FORGE" under the main button. It keeps its
+   full height, and the pictures give up the room it needs. */
+#have-forge { flex: none; }
+.quiz-card:has(#have-forge) .view-slider img { height: clamp(250px, calc(100vh - 424px), 470px); height: clamp(250px, calc(100dvh - 424px), 470px); }
 
 /* ===== v0.56: LIGHT MODE =====
    Settings, Look: Dark (default) or Light. app.js (and a
@@ -2315,7 +2324,7 @@ body.sandbox .header-date { display: none; }
 .set-body > .settings-help + .settings-k, .set-body > .settings-help + .settings-row, .set-body > .settings-help + .action-btn { margin-top: 12px; }
 .set-body > .settings-row + .settings-row { margin-top: 4px; }
 .set-body #rest-pick-help { margin-bottom: 0; }
-#quiz-unit .action-btn, .set-body .settings-row .fig-pick .action-btn { min-width: 60px; }   /* lb and kg were 28 px wide in EZ View */
+#quiz-unit .action-btn, #phone-backup-pick .action-btn, .set-body .settings-row .fig-pick .action-btn { min-width: 60px; }   /* lb and kg were 28 px wide in EZ View */
 #settings-save-row { margin-top: 8px; }
 #settings-save-row[hidden] { display: none; }
 .set-more { margin-top: -8px; }

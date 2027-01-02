@@ -671,7 +671,7 @@ Backlog 26b, 31, 68, 155c. The section THE TOUR in `js/app.js`; its words are `C
 - **After any release that changes coaching:** `tests/v073.spec.js` fails if the sample no longer offers 145. The sample is then typed again with build.js and next.js (project files, forge/mockups/try-it).
 - In the sample there is no back up, restore, Start over or feedback email, and a workout left open never asks.
 - `?try` on the address asks the question on any phone, for a link in a post.
-- **Draft PR #84 (store app storage):** `tour` joins its list of saved keys. The sample has to stay out of the native store, like the sandbox.
+- **The store app:** `tour` is saved through `Disk`, the sample stays out of the files like the sandbox, and "I already use FORGE" is on the question too. More in STORE_STORAGE.md.
 - Tests: `tests/v073.spec.js`. Every other file says No to the question by itself (`tests/no-splash.js`, `tourAsks`).
 
 ### v0.72.1 (an icon for each activity)
@@ -731,7 +731,7 @@ Backlog 164. A tap on today or a past day adds a hike, walk, run, bike, swim, yo
 - **Reading and writing.** `Store.getActivities()` only hands out whole lines (`cleanActivities()`; ids go into the page, so they are letters, digits, - and _). `saveActivities(change)` reads afresh first, so two open copies add to one list. `redrawMarks()` draws only the calendar that is on screen.
 - **Undo last restore** keeps activities saved since the restore (`keepNewActivities()`).
 - `sheetGone`: what to say once a sheet has closed. Going back answers No to any question that is up, so a message after `dismissPanel()` has to wait for it.
-- **Draft PR #84 (store app storage):** `activities` must join its typed list of saved keys, like `answers` and `swaps`. **Draft PR #95 (own moves):** it adds to the same backup, restore, erase and privacy lines; keep both sides.
+- **The store app:** `js/disk.js` keeps any key it is given, so `activities` needed nothing there. On a full phone one waits in memory with the rest of the history file, and the Not saved line shows. **Draft PR #95 (own moves):** it adds to the same backup, restore, erase and privacy lines; keep both sides.
 - Tests: `tests/v071.spec.js`.
 
 ### v0.70.9 (fix release: the logo on the PR screen)
@@ -850,7 +850,7 @@ Jonny opened the freeze for it on December 29. Rulings (December 28): Swap is wh
 - **A move is in a workout once.** History, records and the recap read one entry per move id in a workout. The sheet greys out what is already there, and `addExercise()` gives a second key when a slot still holds the old one.
 - **Skipped again (backlog 14).** `skipAsk()` before a skip: two on purpose in a row, three if one of them was a workout that ended early. `asked: true` on the entry keeps it quiet for the next 3 of that workout.
 - **Which moves.** `js/swaps.js`: `FAMILY`, `SWAP` (every move: its family and its line), `swapsFor()`. Muscle groups in data.js are too broad for this (arms holds biceps and triceps). A new move needs a line there and a picture: `claude/figs-src/thumbs.py`, which writes `figs/swap-1-*.webp`, one sheet per look. A changed sheet gets a new name.
-- **The store app (draft PR #84):** its list of saved keys in `js/disk.js` is typed by hand. `swaps` and `todaySwaps` must join it when that branch is brought up to date.
+- **The store app:** `js/disk.js` keeps any key it is given, so `swaps` and `todaySwaps` needed nothing there. A finish that can't reach the phone puts `todaySwaps` back.
 - Not in it, on purpose: adding your own moves (139), an equipment list (122), holds (28a).
 - Tests: `tests/v070.spec.js`. The ones with "(browser)" in the title need a real browser.
 

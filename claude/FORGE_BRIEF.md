@@ -131,6 +131,7 @@ Exit test for Phase 1: two people who have never used FORGE each set up and fini
 | `js/data.js` | `MOVES` (each exercise once: name, video, muscles, equipment), the library, cardio machines |
 | `js/tips.js` | `MOVE_TIPS` (one per move, same ids) and `BREATHING`, the How to breathe page (v0.68) |
 | `js/programs.js` | Program format, goals, quiz goals, warmups, the six presets, `buildProgram()` and `applyProgram()` |
+| `js/disk.js` | The one place saved data goes in and out: `localStorage` in the browser, files inside the store app. Read `claude/STORE_STORAGE.md` before changing it or the shape of anything saved |
 | `js/swaps.js` | Which moves stand in for which, and the line beside each (v0.70) |
 | `js/sample.json` | The made-up lifter the tour opens on (v0.73): 39 workouts typed into the real app by a script. Never a results claim |
 | `js/app.js` | Everything the app does: state, `Store` (most storage reads and writes; `programs.js` and the sandbox read localStorage directly), screens, logging, records, calendar, backup, sandbox. About 5,500 lines |

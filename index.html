@@ -11,11 +11,11 @@
   <link rel="icon" type="image/png" href="favicon-v4-32.png">
   <link rel="apple-touch-icon" href="apple-touch-icon-v4.png">
   <!-- v0.56: paint light mode before the first frame, so there is no dark flash -->
-  <script>if(navigator.standalone===true)document.documentElement.setAttribute('data-app','ios');try{var sb=sessionStorage.getItem('forge_sandbox'),sd=sb?JSON.parse(sb)||{}:null,raw=sd?sd.settings:localStorage.getItem('forge_settings'),st=JSON.parse(raw||'null')||{},t=st.theme;var ta=sessionStorage.getItem('forge_tour_after');if((sd&&sd.sample)||ta!==null)document.documentElement.setAttribute('data-quiet','');ta=JSON.parse(ta)||{};if(ta.view&&!st.program){st.view=ta.view;t=ta.theme;}if(st.view==='ez')document.documentElement.setAttribute('data-view','ez');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
-  <link rel="stylesheet" href="css/styles.css?v=114">
-  <link rel="stylesheet" href="css/figures.css?v=114">
-  <link rel="stylesheet" href="css/icons.css?v=114">
-  <link rel="stylesheet" href="css/ez.css?v=114">
+  <script>if(navigator.standalone===true)document.documentElement.setAttribute('data-app','ios');try{var sb=sessionStorage.getItem('forge_sandbox'),raw=sb?(JSON.parse(sb)||{}).settings:localStorage.getItem('forge_settings'),st=JSON.parse(raw||'null')||{},t=st.theme;if(st.view==='ez')document.documentElement.setAttribute('data-view','ez');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
+  <link rel="stylesheet" href="css/styles.css?v=115">
+  <link rel="stylesheet" href="css/figures.css?v=115">
+  <link rel="stylesheet" href="css/icons.css?v=115">
+  <link rel="stylesheet" href="css/ez.css?v=115">
   <title>FORGE</title>
 </head>
 <body>
@@ -132,15 +132,16 @@
   <!-- v0.66: read out by a screen reader, never seen: say() in app.js -->
   <div id="sr-say" class="sr-only" role="status"></div>
 
-  <script src="js/config.js?v=114"></script>
-  <script src="js/data.js?v=114"></script>
-  <script src="js/tips.js?v=114"></script>
-  <script src="js/programs.js?v=114"></script>
-  <script src="js/swaps.js?v=114"></script>
-  <script src="js/coach-text.js?v=114"></script>
-  <script src="js/figlist.js?v=114"></script>
-  <script src="js/figplay.js?v=114"></script>
-  <script src="js/logo.js?v=114"></script>
-  <script src="js/app.js?v=114"></script>
+  <script src="js/config.js?v=115"></script>
+  <script src="js/data.js?v=115"></script>
+  <script src="js/tips.js?v=115"></script>
+  <script src="js/disk.js?v=115"></script>
+  <script src="js/programs.js?v=115"></script>
+  <script src="js/swaps.js?v=115"></script>
+  <script src="js/coach-text.js?v=115"></script>
+  <script src="js/figlist.js?v=115"></script>
+  <script src="js/figplay.js?v=115"></script>
+  <script src="js/logo.js?v=115"></script>
+  <script src="js/app.js?v=115"></script>
 </body>
 </html>
