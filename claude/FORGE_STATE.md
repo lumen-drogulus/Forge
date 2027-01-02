@@ -1,8 +1,8 @@
-# FORGE: current state (v0.71.1)
+# FORGE: current state (v0.72.1)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: January 1, 2027 (v0.71.1, cache v111). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: January 1, 2027 (v0.72.1, cache v113). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 The feature freeze of December 21 ended on January 1, 2027: two outside testers have used the app. Exceptions made while it held: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -655,6 +655,17 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
 
+### v0.72.1 (an icon for each activity)
+
+Jonny, January 1: "What about different calendar logos for the different activities?" Every activity was the same walking figure.
+
+- `ACT_KINDS[kind].icon`: hike mountain, walk footprints, run a sprinter with speed lines, bike, swim, yoga someone sitting cross-legged (`.ti-sitting`, drawn for FORGE), sport a jersey. One they typed is a star. `ACT_ICONS` gives basketball, tennis, soccer, football, pickleball (and table tennis) and golf their own, by the name typed, under Sport or Something else. Volleyball and baseball share the jersey: at 15 px they look like a basketball.
+- `actIcon(a)` picks it, `actMarkOf(icon, label)` draws it. On the calendar its label is the activity's name; `actMark(a)`, for rows that show the name beside it, says Activity. Week, month, day sheet, picker, key and Tracker list all use them. `.ti-walk` is gone.
+- `actMarks(list, worked)`: two marks at most in a day. The same icon twice is one mark. Three or more: the first and "+2"; beside a workout, the check and "+2". The number counts activities, not icons ("9+" past nine).
+- Key: a row for each kind, two to a line, and what +2 means.
+- Saved data didn't change: the icon is worked out from `kind` and `name`.
+- Tests: `tests/v0721.spec.js`.
+
 ### v0.71.1 (activities in the Tracker's list)
 
 Jonny, January 1: "Shouldn't the activity show in the tracker too?" v0.71 put activities on the calendar and missed the list under it.
@@ -675,7 +686,7 @@ Backlog 164. A tap on today or a past day adds a hike, walk, run, bike, swim, yo
 - **Their own.** Typed once, kept in `own` with what it tracks (up to 20), one tap after that. Renaming it renames it on the days too. Off the list, the days keep it: each one carries its name.
 - **Units.** Distance and height are saved in meters and shown by the Distance setting: mi and ft, or km and m; a swim is in yd or m. A box nobody touched keeps the exact stored number.
 - **Ready for a watch** (Jonny, January 1: "This could be great data to track when we integrate smart watch connections later."). Each line has its own id, a fixed `kind` that isn't the label, seconds and meters, and `src`, 'hand' for now. Fields FORGE doesn't know stay on the line through a change, a backup and a restore. Nothing reads `src` yet.
-- **Mark.** `.act-mark`, a walking figure in the text color with no fill. On Home a blank day that can be tapped has a faint plus (`.day-add`); the month has one line under it instead (`.cal-hint`).
+- **Mark.** `.act-mark`, a walking figure in the text color with no fill (an icon for each kind since v0.72.1). On Home a blank day that can be tapped has a faint plus (`.day-add`); the month has one line under it instead (`.cal-hint`).
 - **Reading and writing.** `Store.getActivities()` only hands out whole lines (`cleanActivities()`; ids go into the page, so they are letters, digits, - and _). `saveActivities(change)` reads afresh first, so two open copies add to one list. `redrawMarks()` draws only the calendar that is on screen.
 - **Undo last restore** keeps activities saved since the restore (`keepNewActivities()`).
 - `sheetGone`: what to say once a sheet has closed. Going back answers No to any question that is up, so a message after `dismissPanel()` has to wait for it.
