@@ -26,10 +26,21 @@ function skipSplash() {
 // v0.61.8: alert() is blocked the same way and shows nothing at all.
 function blockPopups() { window.confirm = () => false; window.alert = () => {}; }
 
+// v0.73: a phone with nothing on it is asked "Would you like us to show you
+// around?" before setup. Every test says no to it, with a tap on its button, so
+// setup opens as it always did. test.use({ tourAsks: true }) leaves the question
+// up (tests/v073.spec.js).
+function noTour() {
+  const look = () => { const no = document.getElementById('offer-no'); if (no) no.click(); };
+  new MutationObserver(look).observe(document, { childList: true, subtree: true });
+}
+
 const test = base.extend({
   realSplash: [false, { option: true }],
-  page: async ({ page, realSplash }, use) => {
+  tourAsks: [false, { option: true }],
+  page: async ({ page, realSplash, tourAsks }, use) => {
     if (!realSplash) await page.addInitScript(skipSplash);
+    if (!tourAsks) await page.addInitScript(noTour);
     await page.addInitScript(blockPopups);
     await use(page);
   }

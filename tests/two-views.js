@@ -14,7 +14,7 @@ function measure() {
   const rel = {}, cut = {}, shown = {};
   const vis = e => { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const at = e => { const p = []; while (e && e !== document.body) { p.unshift(e.tagName + (e.parentElement ? [...e.parentElement.children].indexOf(e) : 0)); e = e.parentElement; } return p.join('/'); };
-  for (const root of [document.getElementById('app'), ...document.querySelectorAll('.info-panel.open, .release-overlay')]) {
+  for (const root of [document.getElementById('app'), ...document.querySelectorAll('.info-panel.open, .release-overlay, #tour')]) {
     for (const e of [root, ...root.querySelectorAll('*')]) {
       if (e.closest('svg, .app-bg, .scroll-cue') || !vis(e)) continue;
       const k = at(e), s = getComputedStyle(e);

@@ -163,6 +163,28 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
   });
 }
 
+// v0.73: the question, the strip at every stop, the last card, and the sample's own lines.
+test.describe('the tour', () => {
+test.use({ tourAsks: true });
+for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 320, height: 568 }]) {
+  test(`both views have the same tour at ${size.width} x ${size.height}`, async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize(size);
+    await seed(page);
+    await page.goto('/index.html?try');
+    await expect(page.locator('#offer-overlay')).toBeVisible();
+    await same(page, 'the question');
+    await page.locator('#offer-yes').click();
+    await expect(page.locator('#tour')).toBeVisible({ timeout: 10000 });
+    for (let i = 1; i < 7; i++) { await page.waitForTimeout(450); await same(page, 'tour, step ' + i); await page.locator('#tour-next').click(); }
+    await expect(page.locator('#turn-overlay')).toBeVisible();
+    await same(page, 'Your turn');
+    await page.locator('#turn-stay').click();
+    for (const t of ['home', 'tracker', 'prs', 'settings']) { await page.locator(`.nav-item[data-tab="${t}"]`).click(); await same(page, 'sample, ' + t); }
+  });
+}
+});
+
 test('ez.css only paints: nothing moved, reordered or hidden', async () => {
   const ez = css('ez.css');
   expect(ez).not.toMatch(/(^|[;{\s])(order|position|float|flex-direction|grid-template-(areas|columns|rows)|visibility)\s*:/);

@@ -1,8 +1,8 @@
-# FORGE: current state (v0.72.1)
+# FORGE: current state (v0.73)
 
 Read this first. It is what is true right now. Update it in the same pull request as every release; keep it short enough to read in one sitting.
 
-Last updated: January 1, 2027 (v0.72.1, cache v113). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
+Last updated: January 1, 2027 (v0.73, cache v114). The function notes per release are further down; sections that name an older version were true then and are kept as the record.
 
 The feature freeze of December 21 ended on January 1, 2027: two outside testers have used the app. Exceptions made while it held: the web testers' feedback button (v0.61.4), the new logo and pinned exercise notes (v0.62, December 23), any workout on any program (v0.64) and EZ View (v0.65, December 25: he wants to hear which view people like) and Change order (v0.66, December 25) and Settings in folders (v0.67, December 28) and the new tips with the How to breathe page (v0.68, December 28) and the new figures (v0.69, December 28) and swap a move (v0.70, December 29). Open work lives in Jonny's backlog, outside the repo, and nowhere else.
 
@@ -91,6 +91,7 @@ Jonny's collaboration notes: confirm intent before building; plain language; no 
 | `js/programs.js` | The program format, `GOALS`, `QUIZ_GOALS`, `WARMUPS`, all six programs, `buildProgram()` and `applyProgram()` (v0.42, presets v0.43), about 880 lines |
 | `js/swaps.js` | Which moves stand in for which, the line beside each one, and the order of the swap list's pictures (v0.70) |
 | `js/own.js` | Your own moves (backlog 139): what a saved one holds, how it becomes a move like the ones in `data.js`, what FORGE fills in from a name, which of its moves are the same one, and distances |
+| `js/sample.json` | The tour's made-up lifter (v0.73): `{ settings, logs, prs, notes, coachNo }`, as FORGE saved them |
 | `js/app.js` | Everything the app does, about 9,300 lines |
 | `figs/` | The figures since v0.69: an mp4 and a webp of its first frame per move, body (m, f), theme (dark, light) and day color (power, hyper, cal, core, kb); holds are the webp alone |
 | `js/figplay.js` | The figure player (v0.69), `window.ForgeFigures`: `mount`, `stopAll`, `has`, `fetchDay` |
@@ -423,6 +424,7 @@ swaps          { [dayId]: { [slot key]: { id, from } } }   moves swapped from no
 activities     { done: [ { id, on: 'YYYY-MM-DD', at (ms, last saved), src ('hand'), kind, name?, secs?, dist? (m), up? (m), effort? (1 to 3), note? } ], own: [ { id, at, name, has: ['time' | 'dist' | 'up' | 'effort' | 'note'] } ] }   (v0.71) kind = a key of ACT_KINDS or an id in own. In backups
 todaySwaps     { date, days: { [dayId]: { [slot key]: { id, from } } } }   Just today from Home, for that date only (v0.70). Not in backups
 ownMoves       { [own-id]: { id, name, way, cat, load, each, big, sets, lo, hi, far (METERS), long, boxes, video, days: [dayId], off? } }   moves the lifter added; days = the workouts each comes up in every time; off = removed, its history kept. In backups
+tour           'seen' once "show you around?" was answered or the tour was left (v0.73). Not in backups
 lastBackup     ISO time of the last share or download
 seenRelease    "v0.43"   (v0.38.1, v0.38.2 and v0.42 had no card)
 ```
@@ -669,6 +671,23 @@ Removed: `mountFigure()` (the rebuilt figures print the move id alone). Figures:
 ### v0.49
 
 Added: `isBwBase(ex)`, `isBwMove(ex)`, `bwZeroMode(ex)`, `bwStartOf(set)`, `bwTexts(b, shown)`, `bwRefresh(flash)`, `bwTyped()`, `bwPickSign(sign)` (both on FORGE), `bwCommit(ex)`. Removed: `setBWMode()` and the `.bw-toggle` (`.bw-btn` stays for the plate bar picker). Changed: `applyBwModes()` sets `baseMode` and drops Free picks on bodyweight moves; `adjWeight()` steps through zero on them; `saveSet()` and `updateSet()` call `bwCommit()` first; `captureDraft()` keeps `state.bw`. CSS: `.bw-readout`, `.bw-sign`, `.bw-sign-btn`.
+
+### v0.73 (the tour)
+
+Backlog 26b, 31, 68, 155c. The section THE TOUR in `js/app.js`; its words are `COACH_TEXT.tour`.
+
+- **It runs in the sandbox.** `startTour()` loads `js/sample.json`, slides its dates so the last workout was yesterday (`slideSample()`), puts it in `forge_sandbox` and opens FORGE again. So nothing of it can reach the phone's own keys; the tests compare them before and after. Only `tour` is written on the phone.
+- **`sample`** in the copy is `{ own, at, picked }` and tells it from a plain sandbox (`inSample()`): own = there is a plan to go back to, at = the beat the tour is on (a reload picks it up; null once it is over), picked = the look was offered.
+- **sessionStorage:** `forge_tour_back` keeps a plain sandbox that was open before, so Start as a new user shows the whole first run and ends in that sandbox. `forge_tour_after` tells the next open it comes from the tour, with the look picked; `backFromTour()` reads it once. Setup then starts after its view step.
+- **No second logo.** The line in `index.html` that paints light mode also sets `data-quiet` on the way in and out of the sample, and `init()` skips the strike.
+- **The strip.** `BEATS` is the whole tour: stop, line, what glows, when it is done. `watchTour()` looks at the screen five times a second, so no other code knows about the tour and a sheet closed by a swipe or Back counts too. `tourTo()` puts the app where a beat starts, whatever was tapped before. Next after wandering off comes back to the same stop.
+- **Add a set** only shows after the last planned set, so `fillSets()` puts the others in, also after a Next. No record is claimed for those. Stop 5 is on the next move for the same reason.
+- **Places kept** for different reps per side (161) and "My gym doesn't have this" (122): the comment above `BEATS`. Add the line in the release that ships each one.
+- **After any release that changes coaching:** `tests/v073.spec.js` fails if the sample no longer offers 145. The sample is then typed again with build.js and next.js (project files, forge/mockups/try-it).
+- In the sample there is no back up, restore, Start over or feedback email, and a workout left open never asks.
+- `?try` on the address asks the question on any phone, for a link in a post.
+- **Draft PR #84 (store app storage):** `tour` joins its list of saved keys. The sample has to stay out of the native store, like the sandbox.
+- Tests: `tests/v073.spec.js`. Every other file says No to the question by itself (`tests/no-splash.js`, `tourAsks`).
 
 ### v0.72.1 (an icon for each activity)
 

@@ -151,7 +151,7 @@ test('Settings, Help and privacy opens the same page', async ({ page }) => {
   await open(page);
   await page.locator('.nav-item[data-tab="settings"]').click();
   await folder(page, 'about');
-  await expect(page.locator('#set-about .action-btn')).toHaveText([/How to breathe/, /Disclaimer and privacy/]);
+  await expect(page.locator('#set-about .action-btn')).toHaveText([/Show me around/, /How to breathe/, /Disclaimer and privacy/]);
   await page.locator('#breathe-open').click();
   await expect(page.locator('#info-panel')).toHaveClass(/open/);
   await expect(page.locator('#breathe-sheet .tip-note').last()).toContainText('Stop if you feel dizzy or light-headed.');

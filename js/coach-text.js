@@ -9,6 +9,54 @@
 
 const COACH_TEXT = {
 
+  // ----- The tour (v0.73): "Would you like us to show you around?" (Jonny, Dec 19)
+  // A made-up lifter, three months in. The strip on top says one short line: two
+  // lines at most at 320 wide. The sample's results are made up and never a
+  // claim. Words for features that aren't built yet stay out (see BEATS). -----
+  tour: {
+    offer: {
+      tag: 'New here?', title: 'Would you like us to show you around?',
+      body: 'About a minute, with a made-up lifter three months in. You do the tapping. Nothing is saved.',
+      yes: 'Show me around', no: 'Set up my plan', noOwn: 'Not now', note: 'It\u2019s in Settings any time.', wait: 'Getting it ready'
+    },
+    noSignal: 'The tour didn\u2019t load', noSignalBody: 'It needs a signal the first time. Try again in a moment, or find it later in Settings, under Help and privacy.',
+    noRoom: 'The tour can\u2019t open on this device',
+    where: (n, of) => `Sample \u00b7 ${n} of ${of}`,
+    next: 'Next', leave: 'Leave the tour',
+    lost: 'Look around all you like. Next picks the tour back up.',
+    up: 'Two good weeks at 135. Take the step up?',
+    tips: 'Not sure how? Tap Tips.',
+    tipsOpen: 'Every move has one of these. Tap Next.',
+    set: 'Tap Save set. RPE 7-8 means 2 or 3 reps left.',
+    add: 'We filled in the other sets. Want one more? Tap Add a set.',
+    trend: 'Tap Trend to see three months.',
+    trendRec: 'A new record. Tap Trend to see the climb.',
+    trendOpen: '95 lb to 135, one step at a time.',
+    swap: 'Next move. Bench taken? Tap Swap.',
+    swapOpen: 'Same muscles, different move. Pick one.',
+    swapHow: 'Just today, or from now on.',
+    swapped: 'Swapped. Undo is under its name.',
+    turn: {
+      tag: 'Your turn', title: 'That lifter was made up. You\u2019re not.',
+      body: 'Your weights, your plan, your own line going up. None of the sample comes with you.',
+      look: 'Pick your look', fresh: 'Set up my plan', own: 'Back to my workouts', stay: 'Keep looking around'
+    },
+    again: {
+      btn: 'Show me around', help: 'A one-minute tour with a made-up lifter. Your own workouts aren\u2019t touched.',
+      busy: 'Finish your workout first', busyBody: 'The tour will be here when you\u2019re done.'
+    },
+    // ----- Looking around the sample without the strip -----
+    sample: {
+      pill: 'Sample', line: 'Made-up workouts',
+      go: (own) => own ? 'Back to mine' : 'Start my own',
+      title: 'Done looking around?', no: 'Keep looking',
+      fresh: 'The sample goes away and FORGE opens ready for you. None of it ends up in your workouts.',
+      own: 'The sample goes away. Your own workouts are just as you left them.',
+      settings: 'This lifter and these workouts are made up. Nothing you do here is saved, and it all goes away when you leave or close FORGE.',
+      data: 'Backing up and restoring wait until you\u2019re out of the sample, so made-up workouts never mix with yours.'
+    }
+  },
+
   // ----- Change order (v0.66): under the main lift, once something meant for
   // later is in front of it. A note, never a block. -----
   order: {

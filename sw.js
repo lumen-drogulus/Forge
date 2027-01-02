@@ -17,7 +17,7 @@
 //     That is why the cache before this one is kept.
 const CACHE_VERSION = 'v139';
 // The release app.js must say it is (APP_VERSION there), or it isn't saved.
-const APP_VERSION = 'v0.72.1';
+const APP_VERSION = 'v0.73';
 const CACHE_NAME = 'forge-' + CACHE_VERSION;
 
 const ASSETS = [
@@ -49,6 +49,7 @@ const ASSETS = [
   './js/figplay.js',
   './js/logo.js',
   './js/app.js',
+  './js/sample.json',
   './manifest.json',
   './icon-v4-192.png',
   './img/facets-lit.png',
