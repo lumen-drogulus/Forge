@@ -51,6 +51,7 @@
     on: false,
     data: null,      // { key: JSON string }, mirrors how localStorage holds it
     frozen: false,   // set just before a reload so nothing writes on the way out
+    tryIt: false,    // opened from a ?try link: ask "show you around?" (v0.73)
     load() {
       try {
         const raw = sessionStorage.getItem('forge_sandbox');
@@ -64,10 +65,10 @@
     // cleaned straight away so a reload or a shared link doesn't re-trigger it.
     fromLink() {
       let asked = false;
-      try { asked = new URLSearchParams(location.search).has('sandbox'); } catch (e) {}
-      if (!asked) return;
+      try { const q = new URLSearchParams(location.search); asked = q.has('sandbox'); this.tryIt = !asked && q.has('try'); } catch (e) {}
+      if (!asked && !this.tryIt) return;
       try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
-      if (this.on) return;   // already in: keep the copy you were playing with
+      if (this.on || this.tryIt) return;   // already in: keep the copy you were playing with
       const copy = {};
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -969,7 +970,11 @@
 
   // ===== INIT =====
   function init() {
-    playSplash();   // start the logo strike right away
+    // v0.73: the tour opens FORGE again on its way in and out. No second and third
+    // logo for that: index.html hides it before the first frame.
+    if (document.documentElement.hasAttribute('data-quiet')) { closeCoach('splash'); splashOver = true; }
+    else playSplash();   // start the logo strike right away
+    backFromTour();
     fitInstalled();
     // v0.43: a phone with history and no program choice ran PH-PPL: say so,
     // so nothing about it ever changes. A phone with nothing gets the quiz.
@@ -1184,7 +1189,13 @@
       // v0.52: never let unreadable history look like no history.
       // v0.61.8: the message comes first, and the rest waits until it's read.
       const open = () => {
-        if (state.needsQuiz) { Store.set('seenRelease', RELEASE.id); showQuiz(); }
+        const s = sampleState();
+        if (s && s.at !== null) { beginTour(s.at); return; }
+        if (state.needsQuiz) {
+          Store.set('seenRelease', RELEASE.id);
+          if (Store.get('tour') && !Sandbox.tryIt) showQuiz(fromTour && fromTour.view); else showOffer();   // v0.73
+        }
+        else if (Sandbox.tryIt && !s && !state.workoutActive) showOffer(() => { maybeShowRelease(); maybeShowWelcome(); });
         else { maybeShowRelease(); maybeShowWelcome(); }   // v0.55: welcome waits for What's new, and so does a workout left open (v0.61.3)
       };
       if (Store.moved.length) tell('FORGE couldn\u2019t read some of your saved data', 'It kept a copy and set it aside. Back up data at the top of Settings now: the backup includes that copy. If you have an earlier backup, Restore from backup brings your history back.', open);
@@ -1297,11 +1308,13 @@
       opts: QUIZ_GOALS.map(g => [g.id, g.label, g.sub]) }
   ];
 
-  function showQuiz() {
+  // view: picked at the end of the tour already, so setup starts after that step (v0.73).
+  function showQuiz(view) {
     if (document.getElementById('quiz-overlay')) return;
     // v0.55: a retake starts from the age and body weight already saved.
     const saved = Store.get('settings') || {};
     state.quiz = { step: 0, retake: !!saved.program, answers: { unit: saved.weightUnit === 'kg' ? 'kg' : 'lb', age: saved.age > 0 ? saved.age : undefined, bodyWeight: bwGiven(saved) || undefined } };
+    if (view && !state.quiz.retake) { state.quiz.answers.view = view; state.quiz.step = 1; applyTheme(); }
     const el = document.createElement('div');
     el.className = 'release-overlay quiz-overlay';
     el.id = 'quiz-overlay';
@@ -1890,6 +1903,9 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.73', items: [
+      ['A one-minute tour', 'See what FORGE can do, with a made-up lifter. It\u2019s in Settings any time, under Help and privacy.'],
+    ], tour: true },
     { id: 'v0.72.1', items: [
       ['Activity icons', 'Hikes, runs, yoga and the rest each have their own icon on the calendar and in the Tracker list.'],
       ['Busy days', '+2 means two more activities that day.'],
@@ -2253,7 +2269,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.72.1';
+  const APP_VERSION = 'v0.73';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2303,6 +2319,7 @@
         ${groups.some(g => g.pickView) ? viewPickerHtml() + `
         <button class="release-btn" id="release-ack" onclick="FORGE.ackRelease(true)"><span id="view-go-name"></span> <i class="ti ti-check"></i></button>`
           : '<button class="release-btn" id="release-ack" onclick="FORGE.ackRelease()">Got it <i class="ti ti-check"></i></button>'}
+        ${groups.some(g => g.tour) && !state.workoutActive && !inSample() ? `<button class="action-btn quiz-own" id="release-tour" onclick="FORGE.startTour(this)"><span>${COACH_TEXT.tour.again.btn}</span></button>` : ''}
       </div>`;
     document.body.appendChild(el);
     openViewSlider();
@@ -2377,7 +2394,7 @@
     return document.visibilityState === 'visible' && !state.reopening && !Sandbox.on && !Sandbox.frozen
       && (state.currentTab === 'home' || away >= AWAY) && !state.needsQuiz && !state.pickedDayId
       && !state.workoutActive && !Store.raw('activeWorkout') && !state.timerRunning
-      && !Store.unsaved.size && !handedOff && !youTyped()
+      && !Store.unsaved.size && !handedOff && !youTyped() && !tourComing
       // The first What's new with the two views asks for a pick (#view-slider).
       && !document.querySelector('#splash, .release-overlay:not(#release-overlay):not(#welcome-overlay), #view-slider, #pr-overlay.active, .info-panel.open')
       && !(document.activeElement && document.activeElement.matches('input:not([type="range"]), textarea, select'));
@@ -2468,9 +2485,348 @@
     const pill = document.createElement('button');
     pill.id = 'sandbox-pill';
     pill.className = 'sandbox-pill';
-    pill.innerHTML = '<i class="ti ti-flask"></i> Sandbox <span class="sandbox-x"><i class="ti ti-x"></i> Exit</span>';
-    pill.addEventListener('click', exitSandbox);
+    pill.innerHTML = '<i class="ti ti-flask"></i> ' + (inSample() ? COACH_TEXT.tour.sample.pill : 'Sandbox') + ' <span class="sandbox-x"><i class="ti ti-x"></i> Exit</span>';
+    pill.addEventListener('click', inSample() ? leaveSample : exitSandbox);
     header.appendChild(pill);
+  }
+
+  // ===== THE TOUR, IN A SAMPLE (v0.73, backlog 26b, 31, 68 and 155c) =====
+  // "Would you like us to show you around?" (Jonny, Dec 19). A yes opens a made-up
+  // lifter's three months (js/sample.json) in the sandbox, so nothing of it can
+  // reach the phone's own workouts, and it goes when the app is closed. The lifter
+  // does every tap in the real app; a strip on top says one short thing and the
+  // thing to tap glows. Nothing is ever locked: Next and the X are always there.
+  //
+  // In the sandbox copy, `sample` = { own, at, picked }: it is the sample and not a
+  // plain sandbox; whether the phone has a plan of its own to go back to; which beat
+  // the tour is on, so a reload picks it up (null once it is over); and whether the
+  // look was offered at the end. In sessionStorage, forge_tour_back keeps a plain
+  // sandbox that was open before, and forge_tour_after tells the next open that it
+  // comes from the tour. On the phone itself only `tour` is kept: the question was
+  // answered, so it isn't asked again.
+  const SAMPLE_WAIT = 12000;
+  const TOUR_LIFT = 'bb-back-squat', TOUR_NEXT = 'db-bench-press', TOUR_DAY = 'fb3-a';
+  function sampleState() { return Sandbox.on ? Store.get('sample') : null; }
+  function inSample() { return !!sampleState(); }
+  function sampleNote(o) { Store.set('sample', Object.assign({}, sampleState(), o)); }
+  // Something of their own to go back to: workouts, or a plan already picked.
+  function hasOwn() { const s = sampleState(); return s ? !!s.own : !isFreshPhone(); }
+
+  // The sample's dates move so its last workout was always yesterday: after ten
+  // days it would open on Welcome back, and nothing would offer more weight.
+  function slideSample(s, now) {
+    const noon = t => { const d = new Date(t); d.setHours(12, 0, 0, 0); return d.getTime(); };
+    const last = Math.max(...Object.values(s.logs).flat().map(e => Date.parse(e.completedAt)));
+    const days = Math.round((noon(now) - noon(last)) / 864e5) - 1;
+    const moved = t => { const d = new Date(t); d.setDate(d.getDate() + days); return d; };
+    const walk = v => Array.isArray(v) ? v.map(walk)
+      : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]))
+      : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? moved(v).toISOString()
+      : typeof v === 'number' && v > 1e12 ? moved(v).getTime() : v;
+    return walk(s);
+  }
+  async function loadSample() {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), SAMPLE_WAIT);
+    try {
+      const r = await fetch('js/sample.json?v=' + pageRelease(), { signal: stop.signal });
+      if (r.status !== 200) throw new Error('sample ' + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+
+  // The question, before setup on a phone with nothing on it, and from a ?try link.
+  // A phone in use is never stopped by it: there the tour is a button on the
+  // What's new card and in Settings.
+  function showOffer(then) {
+    const T = COACH_TEXT.tour.offer, own = hasOwn();
+    offerThen = then || null;
+    const el = coachOverlay('offer-overlay', `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="offer-overlay-title">${T.title}</h2>
+      <p class="quiz-sub coach-body">${T.body}</p>
+      <button class="release-btn" id="offer-yes" onclick="FORGE.startTour(this)"><span>${T.yes}</span> <i class="ti ti-arrow-right"></i></button>
+      <button class="action-btn quiz-own" id="offer-no" onclick="FORGE.offerNo()">${own ? T.noOwn : T.no}</button>
+      <p class="tour-note">${T.note}</p>`);
+    if (el) el.classList.add('quiz-overlay');
+  }
+  let offerThen = null, tourComing = false;
+  function offerNo() {
+    if (tourComing) return;
+    closeCoach('offer-overlay');
+    Store.set('tour', 'seen');
+    const then = offerThen;
+    offerThen = null;
+    if (then) then(); else if (state.needsQuiz) showQuiz();
+  }
+
+  async function startTour(btn) {
+    const T = COACH_TEXT.tour, was = sampleState();
+    if (tourComing) return;
+    if (!was && state.workoutActive) { tell(T.again.busy, T.again.busyBody); return; }
+    tourComing = true;
+    const word = btn && btn.querySelector && btn.querySelector('span'), said = word && word.textContent;
+    const slow = setTimeout(() => { if (word) word.textContent = T.offer.wait; }, 300);
+    let s = null;
+    try { s = slideSample(await loadSample(), Date.now()); } catch (e) { s = null; }
+    clearTimeout(slow);
+    if (word) word.textContent = said;
+    // A weak signal can take seconds. If they went on to something else, that wins.
+    const left = btn && btn.isConnected === false;
+    if (!s || left || Sandbox.frozen || youTyped() || (!was && state.workoutActive)) {
+      tourComing = false;
+      if (!s && !left) tell(T.noSignal, T.noSignalBody);
+      return;
+    }
+    // Their own look and sounds, on someone else's workouts.
+    const mine = Store.getSettings();
+    ['view', 'theme', 'figure', 'restVolume', 'restVibrate', 'celebrationSound'].forEach(k => { if (k in mine) s.settings[k] = mine[k]; });
+    s.seenRelease = RELEASE.id;
+    s.sample = { own: hasOwn(), at: 0 };
+    const copy = {};
+    Object.keys(s).forEach(k => { copy[k] = JSON.stringify(s[k]); });
+    try {
+      if (Sandbox.on && !was) sessionStorage.setItem('forge_tour_back', JSON.stringify(Sandbox.data));
+      sessionStorage.setItem('forge_sandbox', JSON.stringify(copy));
+    } catch (e) {
+      try { if (!was) sessionStorage.removeItem('forge_tour_back'); if (!Sandbox.on) sessionStorage.removeItem('forge_sandbox'); } catch (x) {}
+      tourComing = false;
+      tell(T.noRoom);
+      return;
+    }
+    if (!Sandbox.on && tourUp('release-overlay')) Store.set('seenRelease', RELEASE.id);   // from What's new: it has been read
+    Sandbox.frozen = true;   // the reload below must not write anything
+    location.reload();
+  }
+
+  // Out of the sample, to what was there before: a plan of their own, or setup.
+  function leaveTour() {
+    const s = sampleState();
+    if (!s) return;
+    const after = !s.own && s.picked ? { view: viewSetting(), theme: themeSetting() } : {};
+    Sandbox.frozen = true;   // freeze first, as exitSandbox() does
+    try {
+      // Removed before anything is put back: a full sessionStorage must never keep
+      // someone in the sample.
+      const back = sessionStorage.getItem('forge_tour_back');
+      sessionStorage.removeItem('forge_tour_back');
+      sessionStorage.removeItem('forge_sandbox');
+      sessionStorage.setItem('forge_tour_after', JSON.stringify(after));
+      if (back !== null) sessionStorage.setItem('forge_sandbox', back);
+    } catch (e) {}
+    if (!document.querySelector('.info-panel.open')) { location.reload(); return; }
+    dropSheets();   // its step back goes first, or the phone's Back would have one too many
+    setTimeout(() => location.reload(), 150);
+  }
+  function leaveSample() {
+    const T = COACH_TEXT.tour.sample, own = hasOwn();
+    askFirst({ title: T.title, body: own ? T.own : T.fresh, ok: T.go(own), cancel: T.no, yes: leaveTour });
+  }
+  // The open after it, before anything reads the settings. The look picked at the
+  // end is the one thing that comes along, and only to a phone with no plan yet.
+  let fromTour = null;
+  function backFromTour() {
+    try {
+      const raw = sessionStorage.getItem('forge_tour_after');
+      if (raw === null) return;
+      sessionStorage.removeItem('forge_tour_after');
+      fromTour = JSON.parse(raw) || {};
+    } catch (e) { return; }
+    Store.set('tour', 'seen');
+    if (!fromTour.view || !isFreshPhone()) return;
+    const settings = Store.getSettings();
+    settings.theme = fromTour.theme === 'light' ? 'light' : 'dark';
+    settings.view = fromTour.view === 'ez' ? 'ez' : 'classic';
+    Store.saveSettings(settings);
+  }
+  // Made up, said on Home, Tracker and PRs too while someone looks around.
+  function sampleLine() {
+    if (!inSample() || tour) return '';
+    const T = COACH_TEXT.tour.sample;
+    return `<button class="backup-nudge sample-line" onclick="FORGE.leaveSample()">
+      <i class="ti ti-flask"></i><span>${T.line}</span><span class="backup-nudge-go">${T.go(hasOwn())}</span>
+    </button>`;
+  }
+
+  // ----- The strip and its stops -----
+  // Each beat: its stop, its line, what glows, and what the screen looks like once
+  // it is done. One function looks at the screen a few times a second, so nothing
+  // else in the app knows about the tour, and a sheet closed by a swipe, Back or a
+  // tap above it all count the same.
+  //
+  // TO ADD WHEN THEY SHIP (Jonny: both must be in the tour, and it never shows what
+  // isn't there):
+  //   - different reps on the left and the right (backlog 161): a beat after Add a
+  //     set if it fits the squat's screen, else one line on stop 5, whose move can
+  //     be a one-sided one.
+  //   - "My gym doesn't have this" (backlog 122): on stop 5, in swapOpen and swapHow.
+  let tour = null, tourWatch = null;   // tour = { at, end, h: the strip's height, shown, till: what is being kept in view, and how long }
+  const tourUp = id => !!document.getElementById(id);
+  const sheetUp = () => document.getElementById('info-panel').classList.contains('open');
+  const sheetHas = sel => sheetUp() && !!document.querySelector('#info-panel ' + sel);
+  const prUp = () => document.getElementById('pr-overlay').classList.contains('active');
+  const tourMove = () => (BEATS[tour.at].stop === 5 ? TOUR_NEXT : TOUR_LIFT);
+  const tourEntry = id => state.workoutActive && state.activeWorkoutLog ? state.activeWorkoutLog.exercises.find(e => e.id === id) : null;
+  const onTourMove = () => state.workoutActive && state.workoutPhase === 'exercise' && !!document.querySelector('#main-content .exercise-header')
+    && (state.activeWorkoutLog.exercises[state.currentExerciseIndex] || {}).id === tourMove();
+  const squat = () => tourEntry(TOUR_LIFT) || { sets: [] };
+  const setRecord = () => { const p = Store.getPRs()[TOUR_LIFT]; return !!(p && p.date) && localDateOf(p.date) === todayLocal(); };
+  const BEATS = [
+    { stop: 1, say: 'up', ring: '#coach-yes', done: () => !tourUp('coach-overlay') },
+    { stop: 2, say: 'tips', ring: '.exercise-actions [onclick*="showInfo"]', done: () => sheetHas('ol.tip-steps') },
+    { stop: 2, say: 'tipsOpen', ring: '#tour-next', done: () => !sheetUp() },
+    { stop: 3, say: 'set', ring: '.save-set-btn', done: () => squat().sets.length > 0 && !prUp() },
+    // Add a set only shows once the last planned set is in, and someone who used
+    // FORGE every day never found it. So the sets left are filled in, and this beat
+    // comes up after Next too.
+    { stop: 3, say: 'add', ring: '.add-set-btn', always: true, anywhere: true, before: fillSets, done: () => squat().moreSets > 0 || !!squat().completed },
+    { stop: 4, say: () => setRecord() ? 'trendRec' : 'trend', ring: '.stat-tap', done: () => sheetHas('.hist-seg-btn') },
+    { stop: 4, say: 'trendOpen', ring: '#tour-next', done: () => !sheetUp() },
+    { stop: 5, say: 'swap', ring: '#swap-btn', done: () => sheetHas('#swap-sheet') },
+    { stop: 5, say: () => tourUp('swap-today') ? 'swapHow' : 'swapOpen', ring: () => tourUp('swap-today') ? '#swap-today' : '.swap-row:not(.taken)',
+      back: () => !sheetUp(), anywhere: true, done: () => { const e = tourEntry(TOUR_NEXT); return state.workoutActive && (!e || !!e.cut); } }
+  ];
+  const STOPS = BEATS[BEATS.length - 1].stop;
+
+  // The rest of the squat's sets, like the one they saved, or as the box stands
+  // after a Next. No record is claimed for these.
+  function fillSets() {
+    const ex = activeExercises()[state.currentExerciseIndex], log = squat();
+    if (!ex || ex.id !== TOUR_LIFT || !log.sets) return;
+    const box = id => parseFloat((document.getElementById(id) || {}).value);
+    const w = box('weight-input') > 0 ? typedW() : 135, r = box('reps-input') > 0 ? box('reps-input') : 8;
+    const like = log.sets[log.sets.length - 1] || { weight: w, entered: w, reps: r, repsDisplay: String(r), display: `${lbText(w)} \u00d7 ${r}` };
+    while (log.sets.length < slotCount(ex, log)) log.sets.push(Object.assign({}, like, { timestamp: Date.now() }));
+    state.editingSetIndex = null;
+    state.inputDraft = null;
+    state.currentSetIndex = log.sets.length;
+    stopTimer();
+    renderExercise(document.getElementById('main-content'));
+    persistWorkoutState();
+  }
+
+  // Puts the app where a beat starts, whatever was tapped before.
+  function tourTo(i) {
+    tour.at = i;
+    ['coach-down-overlay', 'ask-overlay', 'stale-overlay'].forEach(id => { if (tourUp(id)) { if (id === 'ask-overlay') askAnswer(false); else closeCoach(id); } });
+    dropSheets();
+    if (state.workoutPhase === 'complete') resetWorkoutState();   // they finished it on the way
+    if (state.currentTab !== 'home') renderTab('home');
+    if (!tourEntry(tourMove())) { if (state.workoutActive) resetWorkoutState(); pickDay(TOUR_DAY); startWorkout(); }
+    const offered = () => { if (i > 0 && tourUp('coach-overlay')) coachAnswer(true); };   // Next on the offer takes it
+    offered();
+    if (!onTourMove()) goToExercise(state.activeWorkoutLog.exercises.indexOf(tourEntry(tourMove())));
+    offered();
+    if (BEATS[i].before) BEATS[i].before();
+    // No rest beeps over the last two stops.
+    if (BEATS[i].stop > 3 && state.timerRunning) { stopTimer(); renderExercise(document.getElementById('main-content')); }
+    sampleNote({ at: i });
+    paintTour();
+  }
+  function beginTour(at) {
+    const T = COACH_TEXT.tour, el = document.createElement('div');
+    el.id = 'tour';
+    el.className = 'tour';
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', T.again.btn);
+    el.innerHTML = `<div class="tour-top"><span class="tour-k" id="tour-k"></span>
+      <button class="skip-btn" id="tour-next" onclick="FORGE.tourNext()">${T.next} <i class="ti ti-arrow-right"></i></button>
+      <button class="skip-btn" id="tour-x" onclick="FORGE.leaveTour()" aria-label="${T.leave}"><i class="ti ti-x"></i></button></div>
+      <p class="tour-say" id="tour-say" aria-live="polite"></p>`;
+    document.body.prepend(el);   // first on the screen, so first for a screen reader
+    document.body.classList.add('touring');
+    tour = { at: 0, end: 0, h: 0, shown: null, till: 0 };
+    tourTo(BEATS[at] ? at : 0);
+    tourWatch = setInterval(watchTour, 200);
+  }
+  function endTour() {
+    clearInterval(tourWatch);
+    tour = tourWatch = null;
+    unring();
+    closeCoach('tour');
+    document.body.classList.remove('touring');
+    stopTimer();
+    sampleNote({ at: null });
+  }
+  function unring(but) { document.querySelectorAll('.tour-ring').forEach(e => { if (e !== but) e.classList.remove('tour-ring'); }); }
+  // Next goes to the next stop, or back to this one when they have wandered off.
+  function tourNext() {
+    if (!tour || prUp()) return;
+    if (tour.end) { showTurn(); return; }
+    if (tourLost()) { tourTo(tour.at); return; }
+    const stop = BEATS[tour.at].stop, i = BEATS.findIndex((b, k) => k > tour.at && (b.stop > stop || b.always));
+    if (i < 0) showTurn(); else tourTo(i);
+  }
+  const TOUR_BEAT = 2200;   // the new move is seen in its place before the last card
+  function watchTour() {
+    if (!tour || Sandbox.frozen) return;
+    const b = BEATS[tour.at];
+    if (tour.end) { if (Date.now() - tour.end > TOUR_BEAT) { showTurn(); return; } }
+    else if (b.back && !b.done() && b.back()) tour.at--;   // closed the list without picking
+    else if (state.workoutActive && (b.anywhere || onTourMove()) && b.done()) {   // a sheet of some other move or tab isn't it
+      const next = BEATS[tour.at + 1];
+      if (!next) tour.end = Date.now();
+      else if (next.stop !== b.stop || next.before) {
+        // Quicker than this look at the screen: the next thing is done already, and
+        // setting its beat up would close the sheet they just opened.
+        tour.at++;
+        if (next.before || !onTourMove() || !next.done()) { tourTo(tour.at); return; }
+        sampleNote({ at: tour.at });
+      }
+      else { tour.at++; sampleNote({ at: tour.at }); }
+    }
+    paintTour();
+  }
+  const tourVal = v => typeof v === 'function' ? v() : v;
+  function tourRing() { const r = tourVal(BEATS[tour.at].ring); return document.querySelector(r); }
+  function tourLost() { return !onTourMove() || !tourRing(); }
+  function paintTour() {
+    const T = COACH_TEXT.tour, b = BEATS[tour.at], lost = !tour.end && tourLost(), t = lost || tour.end ? null : tourRing();
+    const put = (id, s) => { const e = document.getElementById(id); if (e && e.textContent !== s) e.textContent = s; };
+    put('tour-say', T[tour.end ? 'swapped' : lost ? 'lost' : tourVal(b.say)]);
+    put('tour-k', T.where(b.stop, STOPS));
+    unring(t);
+    const h = document.getElementById('tour').offsetHeight;
+    if (h !== tour.h) { tour.h = h; document.body.style.setProperty('--tour-h', h + 'px'); }
+    if (!t) { tour.shown = null; return; }
+    t.classList.add('tour-ring');
+    // Only for its first second (letters that load late can push it away again), and
+    // not while a sheet is still on its way out over it.
+    if (sheetUp() && !t.closest('#info-panel')) return;
+    if (tour.shown !== t) { tour.shown = t; tour.till = Date.now() + 1000; }
+    if (Date.now() < tour.till && t.closest('#main-content, .release-card')) t.scrollIntoView({ block: 'nearest' });
+  }
+
+  // The end: their own look, then their own plan. Light or dark is asked here and
+  // not in setup (Jonny, Dec 19).
+  function showTurn() {
+    if (tour) endTour();
+    closeCoach('coach-overlay');
+    dropSheets();
+    if (!hasOwn()) sampleNote({ picked: true });
+    // They have had it all: closing FORGE from here on never brings the question back.
+    // The one thing written past the sandbox, and not when a plain one is waiting.
+    try { if (sessionStorage.getItem('forge_tour_back') === null) localStorage.setItem('forge_tour', '"seen"'); } catch (e) {}
+    if (coachOverlay('turn-overlay', '')) paintTurn();
+  }
+  function paintTurn() {
+    const T = COACH_TEXT.tour.turn, own = hasOwn(), pair = (k, now, list) => `<span class="fig-pick theme-pick" id="turn-${k}">${list.map(([v, name]) => pickBtn(now === v, `FORGE.turnLook('${k}', '${v}')`, name)).join('')}</span>`;
+    document.querySelector('#turn-overlay .release-card').innerHTML = `
+      <div class="release-tag">${T.tag}</div>
+      <h2 class="release-title" id="turn-overlay-title">${T.title}</h2>
+      <p class="quiz-sub coach-body">${T.body}</p>
+      ${own ? '' : `<div class="tour-look"><span class="settings-k">${T.look}</span>
+        ${pair('view', viewSetting(), VIEWS)}${pair('theme', themeSetting(), [['dark', 'Dark'], ['light', 'Light']])}</div>`}
+      <button class="release-btn" id="turn-go" onclick="FORGE.leaveTour()">${own ? T.own : T.fresh} <i class="ti ti-arrow-right"></i></button>
+      <button class="action-btn quiz-own" id="turn-stay" onclick="FORGE.turnStay()">${T.stay}</button>`;
+  }
+  function turnLook(what, v) {
+    if (what === 'view') setView(v); else setTheme(v);
+    paintTurn();
+  }
+  // Right where they were, without the strip. The header says Sample and is the way out.
+  function turnStay() {
+    closeCoach('turn-overlay');
+    if (state.workoutActive) renderWorkoutView();
   }
 
   // ===== NAVIGATION =====
@@ -2626,6 +2982,16 @@
     }
   }
 
+  // Every sheet at once, the one under another too (the EZ bar over Plates): the tour
+  // goes on from wherever someone is.
+  function dropSheets() {
+    if (!document.querySelector('.info-panel.open')) return;
+    if (!sheetUnder || !panelPushed || Date.now() - panelLeaving < 500) { dismissPanel(); return; }
+    sheetUnder = null;
+    panelLeaving = Date.now();
+    history.go(-2);
+  }
+
   window.addEventListener('popstate', function() {
     askAnswer(false);          // a question over the sheet goes with it, as a No
     panelLeaving = 0;
@@ -2753,7 +3119,7 @@
         <div class="ro-meta">${day.label} · ${exs.length} movements · ~${minutesNow(workout, (state.activeWorkoutLog && state.activeWorkoutLog.size) || state.workoutSize)} min</div>
         ${doneLine}
       </section>
-      ${renderBackupNudge()}
+      ${renderBackupNudge()}${sampleLine()}
       ${renderWeekStrip(typeClass)}
       ${renderDayPicker(scheduled, day, typeClass)}
       ${renderSizePicker(workout, typeClass)}
@@ -3995,7 +4361,8 @@
   // still a signal. Any other figure loads when its tip is opened.
   function saveDayFigures(day, workout, ids) {
     const warm = ((workout.warmup || {}).movements || []).flatMap(m => (m && m.fig) || []);
-    if (window.ForgeFigures) window.ForgeFigures.fetchDay(warm.concat(ids), figOpts(day));
+    // v0.73: the tour opens one tip and one swap list, so on a weak signal only those come.
+    if (window.ForgeFigures) window.ForgeFigures.fetchDay(inSample() ? [TOUR_LIFT] : warm.concat(ids), figOpts(day));
   }
 
   function renderWorkoutView() {
@@ -5967,7 +6334,7 @@
   // True when the question is up, so whatever was tapped waits for the answer.
   function askStale() {
     const log = state.activeWorkoutLog;
-    if (!state.workoutActive || state.workoutPhase === 'complete' || !log) return false;
+    if (!state.workoutActive || state.workoutPhase === 'complete' || !log || inSample()) return false;
     if (document.getElementById('stale-overlay')) return true;
     const last = lastSetAt();
     const back = (log.away || []).reduce((n, g) => Math.max(n, g[1]), 0);
@@ -6273,7 +6640,7 @@
   // fills in is in the email, where the tester can read, change or delete it.
   // On only while config.js has an address. All the words are COACH_TEXT.feedback.
   function feedbackTo() {
-    return (typeof FORGE_CONFIG !== 'undefined' && FORGE_CONFIG.feedbackEmail) || '';
+    return (!inSample() && typeof FORGE_CONFIG !== 'undefined' && FORGE_CONFIG.feedbackEmail) || '';
   }
   // Only what a web page can really tell. No model and no system version: iPhone
   // never gives the model, and both now report a made-up version.
@@ -9656,6 +10023,7 @@
 
     el.innerHTML = `
       <h1 class="page-title">Tracker</h1>
+      ${sampleLine()}
       ${renderCalendar()}
       ${renderRecent()}
     `;
@@ -9815,7 +10183,7 @@
 
     el.innerHTML = `
       <h1 class="page-title">Personal records</h1>
-
+      ${sampleLine()}
       ${section('Weighted', weighted, pr => row(
         pr,
         prSetDisplay(pr),
@@ -9856,7 +10224,7 @@
     if (key === 'plan') { const c = programChoice(), p = PROGRAMS[c.id] || PROGRAMS['ph-ppl']; return `${p.title || p.name}, ${p.askDays && c.days ? c.days + ' days a week' : p.perWeek}`; }
     if (key === 'look') return `${viewSetting() === 'ez' ? 'EZ View' : 'Classic View'}, ${themeSetting()}, ${s.figure === 'female' ? 'female' : 'male'} figures`;
     if (key === 'rest') return [{ short: 'Short', recommended: 'Recommended', long: 'Long' }[restPreset()], restVolume() ? 'volume ' + restVolume() : 'silent', restVibrateOn() && 'vibrate', celebrationSoundOn() && 'PR sounds'].filter(Boolean).join(', ');   // a switch that is off is left out
-    if (key === 'about') return `Breathing, disclaimer, privacy, ${APP_VERSION}`;
+    if (key === 'about') return `Tour, breathing, disclaimer, privacy, ${APP_VERSION}`;
     return 'Clear today, or everything';
   }
   function paintLines() {
@@ -9907,7 +10275,12 @@
     el.innerHTML = `
       <h1 class="page-title">Settings</h1>
       <div class="settings-list">
-        ${Sandbox.on ? `
+        ${inSample() ? `
+        <div class="warmup-card sandbox-card">
+          <span class="settings-k"><i class="ti ti-flask"></i> ${COACH_TEXT.tour.sample.pill}</span>
+          <div class="settings-help">${COACH_TEXT.tour.sample.settings}</div>
+          <button class="action-btn" id="sample-leave" onclick="FORGE.leaveSample()">${COACH_TEXT.tour.sample.go(hasOwn())} <i class="ti ti-arrow-right"></i></button>
+        </div>` : Sandbox.on ? `
         <div class="warmup-card sandbox-card">
           <span class="settings-k"><i class="ti ti-flask"></i> Sandbox</span>
           <div class="settings-help">
@@ -9922,7 +10295,8 @@
           </button>
         </div>` : ''}
         <div class="warmup-card settings-field set-data" id="set-data">
-          <div class="settings-row"><span class="set-name">Your data</span><span class="settings-help backup-status${b.overdue ? ' overdue' : ''}">${last}</span></div>
+          <div class="settings-row"><span class="set-name">Your data</span>${inSample() ? '' : `<span class="settings-help backup-status${b.overdue ? ' overdue' : ''}">${last}</span>`}</div>
+          ${inSample() ? `<div class="settings-help">${COACH_TEXT.tour.sample.data}</div>` : `
           <button class="start-btn" id="backup-btn" onclick="FORGE.exportData()"><i class="ti ti-share"></i> Back up data</button>
           <div class="settings-help">Sends a copy to Drive, email or a text, so a lost phone doesn't take your history with it.</div>
           <button class="action-btn" onclick="FORGE.pickBackup()"><i class="ti ti-upload"></i> Restore from backup</button>
@@ -9934,7 +10308,7 @@
           <details class="set-more"${state.setMore ? ' open' : ''} ontoggle="FORGE.setMore(this.open)">
             <summary>What's in a backup <i class="ti ti-chevron-down"></i></summary>
             <div class="settings-help">Your workouts and sets, records, calendar, exercise notes, the order of your workouts, exercises you swapped, and settings, including age, body weight and units. Use it to move to another phone, or to keep a copy off this one.</div>
-          </details>
+          </details>`}
         </div>
         ${folder('you', `
           <label for="settings-bw">Body weight (${wUnit()})</label>
@@ -9985,6 +10359,8 @@
             0 turns the rest sound off. Vibration is its own switch, and only buzzes while the screen is on. PR sounds are the hammer on a new record and on a PR day's finish banner. On iPhone, the silent switch can mute all of these, the rest sound too, and there is no vibration.
           </div>`)}
         ${folder('about', `
+          <button class="action-btn" id="tour-again" onclick="FORGE.startTour(this)"><i class="ti ti-flask"></i> <span>${COACH_TEXT.tour.again.btn}</span></button>
+          <div class="settings-help">${COACH_TEXT.tour.again.help}</div>
           <button class="action-btn" id="breathe-open" onclick="FORGE.openBreathing()">
             <i class="ti ti-info-circle"></i> ${BREATHING.title}
           </button>
@@ -9993,7 +10369,7 @@
           </button>
           <div class="app-version" id="app-version">FORGE ${APP_VERSION}</div>`)}
         <div class="set-gap"></div>
-        ${folder('over', `
+        ${inSample() ? '' : folder('over', `
           <button class="action-btn warn" onclick="FORGE.clearToday()">
             <i class="ti ti-rotate-2"></i> Clear today's workout
           </button>
@@ -10625,7 +11001,7 @@
     plateApply,
     plateEz, openEzBar, saveEzBar,
     updatePairTotal,
-    exitSandbox, sandboxNewUser, setTheme, setRestPreset, cancelSettings, pickAngle,
+    exitSandbox, sandboxNewUser, startTour, offerNo, tourNext, leaveTour, leaveSample, turnLook, turnStay, setTheme, setRestPreset, cancelSettings, pickAngle,
     setView, viewSlide, viewSlid, quizView, quizAnswer, quizBack, quizFinish, quizSkip, quizCancel, quizPickOwn, quizPick, openProgramSheet, pickProgram, pickProgramGoal, pickProgramDays, startProgramDays, retakeQuiz, setFigure, setUnits
   };
 

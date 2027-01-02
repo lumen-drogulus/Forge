@@ -159,7 +159,7 @@ test('sandbox: Start as a new user opens the first-run quiz, and real data is un
   await expect(page.locator('#quiz-overlay')).toBeVisible();          // the new-user flow
   await expect(page.locator('#sandbox-pill')).toBeVisible();          // still in the sandbox
   expect(await theme(page)).toBeNull();                               // a new user starts on Dark
-  expect(await page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('forge_sandbox'))).length)).toBeLessThan(3);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('forge_sandbox'))).length)).toBeLessThan(4);   // settings, seenRelease, and since v0.73 tour
   expect(await real()).toEqual(before);                               // real data byte for byte
   // It can be done again from inside, after skipping the quiz.
   await page.evaluate(() => FORGE.quizSkip && FORGE.quizSkip());

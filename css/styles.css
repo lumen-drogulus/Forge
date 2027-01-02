@@ -2426,3 +2426,50 @@ body.sandbox .header-date { display: none; }
 .act-free { margin: 0 0 12px; }
 #act-sheet .load-need { margin: 0 0 10px; }
 #act-sheet .release-btn + .action-btn { margin-top: 8px; }
+
+/* ===== THE TOUR (v0.73) =====
+   The strip takes the header's place, over sheets and pop-ups. Everything else is
+   parts FORGE has already. Amber, never a day color: it belongs to no workout. */
+[data-quiet] .splash { display: none; }   /* the tour's own way in and out: no second logo */
+.sample-line .backup-nudge-go { white-space: nowrap; }
+.tour {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 300;
+  max-width: 480px; margin: 0 auto; padding: calc(6px + env(safe-area-inset-top, 0px)) 16px 10px;
+  background: var(--bg-sheet); border-bottom: 2px solid var(--amber-line);
+}
+body:has(#pr-overlay.active) .tour { visibility: hidden; }   /* the celebration stays as it is */
+.tour-top { display: flex; align-items: center; gap: 8px; }
+.tour-k { flex: 1; font-family: var(--font-mono); font-size: var(--t13); letter-spacing: calc(1px * var(--track)); text-transform: var(--caps); color: var(--amber-ink); white-space: nowrap; }
+.tour .skip-btn { min-width: 44px; height: 44px; justify-content: center; }
+.tour-say { margin: 2px 0 0; font-size: var(--t16); line-height: 1.35; color: var(--text-primary); }
+.touring .header { visibility: hidden; height: calc(var(--tour-h, 88px) - 1px); margin: 0; padding: 0; border: 0; }
+.touring .release-overlay { padding-top: calc(var(--tour-h, 88px) + 12px); }
+.touring .info-panel.open { max-height: min(calc((100vh - var(--kb, 0px)) * 0.82), calc(100vh - var(--kb, 0px) - var(--tour-h, 88px) - 8px)); }
+/* What to tap glows in and out (Jonny, Dec 29: "slowly flashing with a transitionary
+   effect. Almost glowing"). A layer of its own where only the opacity changes, so
+   nothing moves and a slow phone stays smooth. Steady with Reduce Motion on. */
+.tour-ring { --glow: #F5A524; --glow-soft: rgba(245, 165, 36, .6); }
+.tour-ring { position: relative; }   /* the pinned Save set keeps its sticky, by a stronger rule */
+.tour-ring::after {
+  content: ''; position: absolute; inset: -5px; z-index: 1; pointer-events: none;
+  border: 2px solid var(--glow); border-radius: inherit;
+  box-shadow: 0 0 6px 1px var(--glow-soft), 0 0 16px 4px var(--glow-soft), inset 0 0 8px 0 var(--glow-soft);
+  animation: tour-glow 1.8s ease-in-out infinite alternate;
+}
+@keyframes tour-glow { from { opacity: .12; } to { opacity: 1; } }
+:root[data-theme="light"] .tour-ring { --glow: #D97A00; --glow-soft: rgba(224, 130, 0, .55); }
+@media (prefers-reduced-motion: reduce) { .tour-ring::after { animation: none; } }
+/* Room for the glow: the page cuts off what hangs below it. Same weight as the rule
+   that locks Save set to the bottom, plus one. */
+.touring .main:has(.exercise-header) > .save-set-btn.tour-ring:last-child { bottom: 10px; margin-bottom: 10px; }
+/* ...and nothing of the page shows through that room, or at its round corners. */
+.touring .main:has(.exercise-header) > .save-set-btn.tour-ring:last-child::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  box-shadow: 0 0 0 22px var(--bg-primary); -webkit-clip-path: inset(50% -5px -10px); clip-path: inset(50% -5px -10px);
+}
+.touring .add-set-btn.tour-ring { margin-bottom: 10px; }
+.tour-ring { scroll-margin: 10px; }
+.tour-note { margin: 12px 0 0; text-align: center; font-size: var(--t14); color: var(--text-secondary); }
+.tour-look { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.tour-look .theme-pick { margin-top: 0; }
+.tour-look .action-btn { flex: 1; }
