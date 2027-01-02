@@ -1890,6 +1890,10 @@
   // v0.61.4 and v0.61.5 are about web testing only, so a copy with the feedback button off
   // doesn't get a note about something it doesn't have.
   const RELEASES = [
+    { id: 'v0.72.1', items: [
+      ['Activity icons', 'Hikes, runs, yoga and the rest each have their own icon on the calendar and in the Tracker list.'],
+      ['Busy days', '+2 means two more activities that day.'],
+    ] },
     { id: 'v0.72', items: [
       ['New plate calculator', 'Round plates, with the weight on every one. Tap a plate to take it off both sides.'],
       ['Your EZ bar', 'Tap EZ bar and type what yours weighs. FORGE remembers it.'],
@@ -2249,7 +2253,7 @@
   const RELEASE = RELEASES[0];
   // Shown at the bottom of Settings (v0.51). Bump with CACHE_VERSION and
   // APP_VERSION in sw.js, which takes no app.js that says something else (v0.70.4).
-  const APP_VERSION = 'v0.72';
+  const APP_VERSION = 'v0.72.1';
   const RELEASE_SHOW_MAX = 5;
   // Shown only on a copy whose earlier dumbbell entries were totals and just got
   // halved. It sits under v0.28, the release that explains one-dumbbell entry.
@@ -2854,7 +2858,7 @@
   // the day sheet (same as the calendar). One with nothing on it has a faint
   // plus, which opens the activities (v0.71). Days ahead are blank and do nothing.
   function renderWeekStrip(typeClass) {
-    const byDate = entriesByDate(), acted = new Set(Store.getActivities().done.map(a => a.on));
+    const byDate = entriesByDate(), acted = actsByDate();
     const now = new Date();
     const DOW = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
     let cells = '';
@@ -2863,12 +2867,12 @@
       const ds = dateStrOf(d);
       const entries = byDate[ds] || [];
       const mark = dayMark(entries);
-      const past = off <= 0, did = past && acted.has(ds);
-      const codes = mark.html + (did ? ACT_MARK : '') || (past ? '<i class="ti ti-plus day-add"></i>' : '');
+      const past = off <= 0, did = past && acted[ds];
+      const codes = mark.html + (did ? actMarks(did, !!mark.html) : '') || (past ? '<i class="ti ti-plus day-add"></i>' : '');
       const cls = (off === 0 ? 'wk-day today' : off > 0 ? 'wk-day future' : 'wk-day') + mark.cls + (did ? ' acted' : '');
       const inner = `<span class="wk-dow">${DOW[d.getDay()]}</span><span class="wk-date">${String(d.getDate()).padStart(2, '0')}</span><span class="wk-codes">${codes}</span>`;
       cells += past || mark.html
-        ? `<button class="${cls}" onclick="FORGE.openDaySheet('${ds}')" aria-label="${ds}">${inner}</button>`
+        ? `<button class="${cls}" onclick="FORGE.openDaySheet('${ds}')" aria-label="${ds}"${did ? ` aria-description="${noteEsc([...new Set(did.map(actName))].join(', '))}"` : ''}>${inner}</button>`
         : `<div class="${cls}" aria-label="${ds}">${inner}</div>`;
     }
     return `
@@ -3370,7 +3374,7 @@
     const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
     // A date can hold several entries (a workout plus a bonus core session, say).
-    const byDate = entriesByDate(), acted = new Set(Store.getActivities().done.map(a => a.on));
+    const byDate = entriesByDate(), acted = actsByDate();
 
     let grid = '<div class="calendar-grid">';
     ['S','M','T','W','T','F','S'].forEach(d => { grid += `<div class="cal-day-header">${d}</div>`; });
@@ -3390,9 +3394,9 @@
 
       const mark = dayMark(entries);
       cls += mark.cls;
-      const did = !isFuture && acted.has(dateStr);   // v0.71: today and every past day can be tapped
+      const did = !isFuture && acted[dateStr];   // v0.71: today and every past day can be tapped
       if (did) cls += ' acted';
-      const marks = mark.html + (did ? ACT_MARK : '');
+      const marks = mark.html + (did ? actMarks(did, !!mark.html) : '');
       const body = `<div class="cal-date">${d}</div>${marks ? `<div class="cal-marks">${marks}</div>` : ''}`;
 
       grid += marks || !isFuture
@@ -3431,10 +3435,15 @@
       <div class="info-panel-title">Calendar key</div>
       <div class="key-grid">
         <div class="key-row"><span class="key-cell"><span class="day-mark pwr"><i class="ti ti-check"></i></span></span><span>Worked out</span></div>
-        <div class="key-row"><span class="key-cell">${ACT_MARK}</span><span>Activity</span></div>
       </div>
 
-      <div class="sheet-section-label">Colour</div>
+      <div class="sheet-section-label">Activities</div>
+      <div class="key-grid" id="key-acts">
+        ${Object.keys(ACT_KINDS).map(id => [ACT_KINDS[id].icon, ACT_KINDS[id].name.split(' ')[0]]).concat([['star', 'Your own']])
+          .map(([icon, name]) => `<div class="key-row"><span class="key-cell"><span class="act-mark"><i class="ti ti-${icon}"></i></span></span><span>${name}</span></div>`).join('')}
+      </div>
+
+      <div class="sheet-section-label">Color</div>
       <div class="key-grid">
         <div class="key-row"><span class="key-swatch" style="background:var(--amber)"></span><span>Power</span></div>
         <div class="key-row"><span class="key-swatch" style="background:var(--cyan)"></span><span>Hypertrophy</span></div>
@@ -3444,7 +3453,7 @@
       </div>
 
       <div class="sheet-note">
-        Tap a marked day to see what you did. Tap any other day up to today to add a hike, run or other activity. Those never count as a workout.
+        Tap a day to see what you did or to add an activity. Activities never count as a workout. +2 means two more that day.
       </div>
     `;
     showPanel('info-panel');
@@ -3510,13 +3519,13 @@
   //     so a watch can fill one in some day (src says who did) with what FORGE doesn't show.
   //   own: { id, at, name, has: [what it keeps] }   the ones they typed, one tap the next time
   const ACT_KINDS = {
-    hike: { name: 'Hike', has: ['time', 'dist', 'up'] },
-    walk: { name: 'Walk', has: ['time', 'dist'] },
-    run: { name: 'Run', has: ['time', 'dist'], race: true },   // seconds too, and the pace worked out
-    bike: { name: 'Bike', has: ['time', 'dist'] },
-    swim: { name: 'Swim', has: ['time', 'dist'], pool: true },   // yards or meters
-    yoga: { name: 'Yoga or stretching', has: ['time'] },
-    sport: { name: 'Sport', has: ['time'], which: 'Which sport?' }
+    hike: { icon: 'mountain', name: 'Hike', has: ['time', 'dist', 'up'] },
+    walk: { icon: 'footsteps', name: 'Walk', has: ['time', 'dist'] },
+    run: { icon: 'run-sprint', name: 'Run', has: ['time', 'dist'], race: true },   // seconds too, and the pace worked out
+    bike: { icon: 'bike', name: 'Bike', has: ['time', 'dist'] },
+    swim: { icon: 'swimming', name: 'Swim', has: ['time', 'dist'], pool: true },   // yards or meters
+    yoga: { icon: 'sitting', name: 'Yoga or stretching', has: ['time'] },
+    sport: { icon: 'shirt-sport', name: 'Sport', has: ['time'], which: 'Which sport?' }
   };
   const ACT_HAS = [['time', 'Time'], ['dist', 'Distance'], ['up', 'Elevation gain'], ['effort', 'Effort'], ['note', 'Note']];
   const ACT_ON_FORM = ['kind', 'name', 'secs', 'dist', 'up', 'effort', 'note'];
@@ -3558,7 +3567,29 @@
 
   function actsOn(ds) { return Store.getActivities().done.filter(a => a.on === ds); }   // in the order they were added
   function actName(a) { const k = actKind(a.kind); return a.name || (k ? k.name : 'Activity'); }
-  const ACT_MARK = '<span class="act-mark" role="img" aria-label="Activity"><i class="ti ti-walk"></i></span>';
+  // Each kind has its own icon (v0.72.1), and so do the sports that have a clear
+  // one at 15px. Any other sport is the jersey, any other they typed the star.
+  const ACT_ICONS = [[/pickle|ping.?pong|table tennis/i, 'ping-pong'], [/tennis/i, 'ball-tennis'], [/basketball/i, 'ball-basketball'],
+    [/soccer/i, 'ball-football'], [/football/i, 'ball-american-football'], [/golf/i, 'golf']];
+  function actIcon(a) {
+    const k = actKind(a.kind), sport = (!k || k.which) && ACT_ICONS.find(s => s[0].test(actName(a)));
+    return sport ? sport[1] : k ? k.icon : 'star';
+  }
+  const actMarkOf = (icon, label) => `<span class="act-mark" role="img" aria-label="${noteEsc(label)}"><i class="ti ti-${icon}"></i></span>`;
+  const actMark = a => actMarkOf(actIcon(a), 'Activity');   // beside its name, so the name isn't read twice
+  // A day on the calendar has room for two marks. With more than that, the first
+  // one stays (the workout, or what was added first) and +2 stands for the rest.
+  // The same icon twice is one mark.
+  function actMarks(list, worked) {
+    const icons = [...new Set(list.map(actIcon))], names = of => [...new Set(list.filter(a => of.includes(actIcon(a))).map(actName))].join(', ');
+    const show = icons.length + (worked ? 1 : 0) <= 2 ? icons : worked ? [] : icons.slice(0, 1), rest = list.filter(a => !show.includes(actIcon(a)));
+    return show.map(i => actMarkOf(i, names([i]))).join('') + (rest.length ? `<span class="act-more" role="img" aria-label="${noteEsc(names(rest.map(actIcon)))}">${rest.length > 9 ? '9+' : '+' + rest.length}</span>` : '');
+  }
+  function actsByDate() {
+    const by = {};
+    Store.getActivities().done.forEach(a => { (by[a.on] = by[a.on] || []).push(a); });
+    return by;
+  }
   const prettyDay = ds => new Date(ds + 'T12:00:00').toLocaleDateString('default', { weekday: 'long', month: 'short', day: 'numeric' });
 
   // Distance and height in the lifter's own units. f turns the shown number into meters.
@@ -3587,7 +3618,7 @@
   function actRows(list) {
     return list.map(a => `
           <div class="day-stat act-stat" data-id="${a.id}">
-            <div class="day-stat-head">${ACT_MARK}<span class="day-stat-name">${noteEsc(actName(a))}</span>
+            <div class="day-stat-head">${actMark(a)}<span class="day-stat-name">${noteEsc(actName(a))}</span>
               <button class="skip-btn act-change" onclick="FORGE.actChange('${a.id}')" aria-label="Change ${noteEsc(actName(a))}">Change</button></div>
             ${actFacts(a) ? `<div class="day-stat-meta">${actFacts(a)}</div>` : ''}
             ${a.note ? `<div class="act-note">${noteEsc(a.note)}</div>` : ''}
@@ -3611,7 +3642,7 @@
   function openActivity(ds) {
     if (!/^\d{4}-\d\d-\d\d$/.test(ds) || ds > todayLocal()) return;   // nothing to record in the future
     act = { on: ds };
-    const tile = (id, name) => `<button class="sheet-add act-tile" data-kind="${id}" onclick="FORGE.actPick('${id}')">${noteEsc(name)}</button>`;
+    const tile = (id, name) => `<button class="sheet-add act-tile" data-kind="${id}" onclick="FORGE.actPick('${id}')"><i class="ti ti-${actIcon({ kind: id, name: name })}"></i><span>${noteEsc(name)}</span></button>`;
     actSheet(`
       <div class="info-panel-title">${prettyDay(ds)}</div>
       <div class="act-ask">What did you do?</div>
@@ -9712,7 +9743,7 @@
         <div class="workout-history-entry hist-act">
           <button class="hist-row" data-act="${a.id}" onclick="FORGE.openDaySheet('${a.on}')">
             <span class="hist-top">
-              ${ACT_MARK}
+              ${actMark(a)}
               <span class="hist-name">${noteEsc(actName(a))}</span>
               <span class="hist-date">${date}</span>
               <i class="ti ti-chevron-right"></i>

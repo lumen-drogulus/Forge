@@ -1,6 +1,6 @@
 # FORGE brief: read this first
 
-Last updated: January 1, 2027 · v0.72 (round plates, your EZ bar, cache v112) is built
+Last updated: January 1, 2027 · v0.72.1 (an icon for each activity, cache v113) is built
 
 This is the short page that every Neon (Gemini) consult and every fresh Claude session reads before anything else. It says where FORGE stands, what is decided and what is open, so nobody spends a session catching up. Update it in the pull request of every release, and whenever Jonny decides something. Keep it under about 15 KB.
 
