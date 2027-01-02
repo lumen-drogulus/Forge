@@ -423,7 +423,7 @@ async function training(page) {
   out.home = await page.evaluate(() => ['.home-readout', '.move-table', '#home-dock', '.backup-nudge', '.day-picker-row'].map(s => (document.querySelector(s) || {}).textContent));
   out.checks = await page.locator('.wk-day.worked').evaluateAll(a => a.map(e => e.getAttribute('aria-label')));
   await page.click('.nav-item[data-tab="tracker"]');
-  out.recent = await page.evaluate(() => document.querySelector('.history-list, .empty-state').textContent);
+  out.recent = await page.locator('#history .workout-history-entry:not(.hist-act)').allTextContents();   // v0.71.1: activities stand between them
   await page.click('.nav-item[data-tab="prs"]');
   out.prs = await page.locator('#main-content').textContent();
   out.kept = await page.evaluate(() => ['logs', 'prs', 'completedDays', 'settings', 'welcomedFor', 'coachNo', 'answers'].map(k => localStorage.getItem('forge_' + k)));

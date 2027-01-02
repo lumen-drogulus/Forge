@@ -2353,6 +2353,11 @@ body.sandbox .header-date { display: none; }
 .act-change { margin-left: auto; }
 .act-stat .day-stat-name { min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
 .act-stat .day-stat-meta { margin-bottom: 0; line-height: 1.4; }
+.hist-act .hist-name { min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
+.hist-act .hist-date { flex-shrink: 0; white-space: nowrap; }
+.hist-act .hist-top > .act-mark .ti { font-size: inherit; color: inherit; }
+.hist-act .hist-top { min-height: calc(var(--d17) * 1.45); }   /* as tall as a workout's line */
+.hist-act .act-note { margin-top: 0; }
 .act-note { margin-top: 4px; font-size: var(--t14_5); line-height: 1.4; color: var(--text-soft); overflow-wrap: anywhere; }
 .act-ask { margin: -6px 0 10px; font-size: var(--t15); color: var(--text-secondary); }
 .act-title { overflow-wrap: anywhere; }
